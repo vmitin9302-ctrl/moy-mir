@@ -1,0 +1,230 @@
+[
+  {
+    "actor": "fox",
+    "take": 1,
+    "localVoices": 2,
+    "events": [
+      {
+        "type": "start",
+        "ms": 146,
+        "index": 0
+      },
+      {
+        "type": "boundary",
+        "ms": 280,
+        "index": 0
+      },
+      {
+        "type": "boundary",
+        "ms": 930,
+        "index": 8
+      },
+      {
+        "type": "boundary",
+        "ms": 2480,
+        "index": 16
+      },
+      {
+        "type": "boundary",
+        "ms": 2929,
+        "index": 22
+      },
+      {
+        "type": "boundary",
+        "ms": 3230,
+        "index": 27
+      },
+      {
+        "type": "boundary",
+        "ms": 3479,
+        "index": 31
+      },
+      {
+        "type": "boundary",
+        "ms": 3979,
+        "index": 38
+      },
+      {
+        "type": "end",
+        "ms": 5619,
+        "index": 0
+      }
+    ]
+  },
+  {
+    "actor": "fox",
+    "take": 2,
+    "localVoices": 2,
+    "events": [
+      {
+        "type": "start",
+        "ms": 20,
+        "index": 0
+      },
+      {
+        "type": "boundary",
+        "ms": 139,
+        "index": 0
+      },
+      {
+        "type": "boundary",
+        "ms": 842,
+        "index": 8
+      },
+      {
+        "type": "boundary",
+        "ms": 2390,
+        "index": 16
+      },
+      {
+        "type": "boundary",
+        "ms": 2789,
+        "index": 22
+      },
+      {
+        "type": "boundary",
+        "ms": 3139,
+        "index": 27
+      },
+      {
+        "type": "boundary",
+        "ms": 3339,
+        "index": 31
+      },
+      {
+        "type": "boundary",
+        "ms": 3888,
+        "index": 38
+      },
+      {
+        "type": "end",
+        "ms": 5489,
+        "index": 0
+      }
+    ]
+  },
+  {
+    "actor": "tractor",
+    "take": 1,
+    "localVoices": 2,
+    "events": [
+      {
+        "type": "start",
+        "ms": 51,
+        "index": 0
+      },
+      {
+        "type": "boundary",
+        "ms": 173,
+        "index": 0
+      },
+      {
+        "type": "boundary",
+        "ms": 1473,
+        "index": 6
+      },
+      {
+        "type": "boundary",
+        "ms": 1574,
+        "index": 8
+      },
+      {
+        "type": "boundary",
+        "ms": 1922,
+        "index": 14
+      },
+      {
+        "type": "boundary",
+        "ms": 2172,
+        "index": 18
+      },
+      {
+        "type": "boundary",
+        "ms": 3422,
+        "index": 25
+      },
+      {
+        "type": "boundary",
+        "ms": 3572,
+        "index": 28
+      },
+      {
+        "type": "boundary",
+        "ms": 4023,
+        "index": 34
+      },
+      {
+        "type": "boundary",
+        "ms": 4172,
+        "index": 37
+      },
+      {
+        "type": "end",
+        "ms": 5383,
+        "index": 0
+      }
+    ]
+  },
+  {
+    "actor": "tractor",
+    "take": 2,
+    "localVoices": 2,
+    "events": [
+      {
+        "type": "start",
+        "ms": 22,
+        "index": 0
+      },
+      {
+        "type": "boundary",
+        "ms": 138,
+        "index": 0
+      },
+      {
+        "type": "boundary",
+        "ms": 1438,
+        "index": 6
+      },
+      {
+        "type": "boundary",
+        "ms": 1539,
+        "index": 8
+      },
+      {
+        "type": "boundary",
+        "ms": 1888,
+        "index": 14
+      },
+      {
+        "type": "boundary",
+        "ms": 2138,
+        "index": 18
+      },
+      {
+        "type": "boundary",
+        "ms": 3388,
+        "index": 25
+      },
+      {
+        "type": "boundary",
+        "ms": 3539,
+        "index": 28
+      },
+      {
+        "type": "boundary",
+        "ms": 3988,
+        "index": 34
+      },
+      {
+        "type": "boundary",
+        "ms": 4138,
+        "index": 37
+      },
+      {
+        "type": "end",
+        "ms": 5349,
+        "index": 0
+      }
+    ]
+  }
+]

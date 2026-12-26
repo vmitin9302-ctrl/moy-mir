@@ -88,6 +88,13 @@ test('Ракета и кнопки героев помещаются в экра
     )
     await expect(page.locator('.world-fox')).toBeInViewport({ ratio: 0.94 })
     await expect(page.locator('.rocket-box')).toBeInViewport()
+    if (width <= 390) {
+      await expect(page.locator('.world-tractor')).toHaveAttribute('hidden', '')
+      await expect(page.locator('.world-tractor')).toBeHidden()
+      await expect(page.getByRole('button', { name: 'Трактор Тоша' })).toHaveCount(0)
+    } else if (width >= 1366) {
+      await expect(page.getByRole('button', { name: 'Трактор Тоша' })).toBeVisible()
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
     await expect(stage).toHaveAttribute('data-live', 'true')
     await page.screenshot({ path: 'test-results/world' + width + '.png' })

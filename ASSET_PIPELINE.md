@@ -1,4 +1,10 @@
-# Подготовка моделей · 0.15.1
+# Подготовка моделей
+
+## Технический пилот
+
+[Десять героев](docs/CHARACTERS_PILOT.md) поставляются с редактируемыми исходниками. Генератор дополнительных персонажей — `tools/blender/ensemble.py`. Проверка экспортов включает `node tools/blender/motion.mjs` и `node tools/blender/contact.mjs`. Обложка рендерится в Blender Cycles через `blender -b --factory-startup --python tools/blender/cover.py -- 1640 16`. После упаковки GLB выполните `pnpm art:posters` при установленном Chrome. Сценарий повторно рендерит статические виды всех 12 миров с горизонтальной и вертикальной камерами, а также 70 предметов. Повторите `pnpm build` после обновления ресурсов.
+
+## Исходная мастерская
 
 [Генератор предметов](tools/blender/workshop_models.py) используется через мастерскую. Выполните `blender -b --factory-startup --python-exit-code 1 -P packages/lesson-engine/workshop.py -- --glb` из корня проекта для обновления [70 отдельных моделей](docs/WORKSHOP_MODELS.md). Общая проверка `node tools/blender/validate.cjs` включает их валидацию. Инструкция по настройке валидатора ниже. Для запуска платформы Blender не требуется.
 

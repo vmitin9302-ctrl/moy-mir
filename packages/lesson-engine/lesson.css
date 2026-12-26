@@ -41,6 +41,10 @@
   background: white;
   padding: clamp(8px, 1vw, 30px) 3vw;
 }
+/* Keep invisible stage actors out of pointer and keyboard navigation on narrow screens. */
+.mm-lesson button[hidden] {
+  display: none !important;
+}
 .mm-lesson button:not(.farm-hit),
 .mm-menu select {
   display: inline-flex;

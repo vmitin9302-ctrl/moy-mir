@@ -1,0 +1,3140 @@
+{
+  "viewport": [
+    1366,
+    768
+  ],
+  "units": "startup, duration, p95, max in ms. Memory in bytes. End snapshots in run order low, auto.",
+  "summary": {
+    "auto": {
+      "fps": {
+        "min": 59.7,
+        "mean": 60.027,
+        "median": 60,
+        "p95": 60.3,
+        "max": 60.3
+      },
+      "startup": {
+        "min": 162,
+        "mean": 295.91,
+        "median": 228,
+        "p95": 474,
+        "max": 1883
+      },
+      "max": {
+        "min": 21.2,
+        "mean": 22.293,
+        "median": 22.1,
+        "p95": 23.7,
+        "max": 30.7
+      },
+      "p95": {
+        "min": 20.9,
+        "mean": 21.274,
+        "median": 21.25,
+        "p95": 21.5,
+        "max": 21.9
+      }
+    },
+    "low": {
+      "fps": {
+        "min": 28.1,
+        "mean": 30.027,
+        "median": 30,
+        "p95": 30.3,
+        "max": 30.3
+      },
+      "startup": {
+        "min": 116,
+        "mean": 279.89,
+        "median": 212,
+        "p95": 439,
+        "max": 2006
+      },
+      "max": {
+        "min": 35.1,
+        "mean": 40.025,
+        "median": 36.150000000000006,
+        "p95": 42.6,
+        "max": 257.9
+      },
+      "p95": {
+        "min": 34.9,
+        "mean": 35.642,
+        "median": 35.4,
+        "p95": 37.3,
+        "max": 42.6
+      }
+    }
+  },
+  "end": [
+    {
+      "lessons": 100,
+      "created": 201,
+      "lost": 201,
+      "canvases": 0,
+      "usedSize": 10284496,
+      "backingStorageSize": 2278641,
+      "nodes": 156,
+      "jsEventListeners": 320
+    },
+    {
+      "lessons": 100,
+      "created": 201,
+      "lost": 201,
+      "canvases": 0,
+      "usedSize": 10714980,
+      "backingStorageSize": 2541010,
+      "nodes": 156,
+      "jsEventListeners": 320
+    }
+  ],
+  "results": [
+    {
+      "id": "harvest",
+      "mode": "low",
+      "screen": [
+        1080,
+        479
+      ],
+      "startup": 1483,
+      "duration": 3100.7,
+      "frames": 93,
+      "fps": 30,
+      "p95": 38,
+      "max": 43,
+      "live": 1
+    },
+    {
+      "id": "shapes",
+      "mode": "low",
+      "screen": [
+        1056,
+        468
+      ],
+      "startup": 2006,
+      "duration": 3104.2,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.6,
+      "max": 38.1,
+      "live": 1
+    },
+    {
+      "id": "habitats",
+      "mode": "low",
+      "screen": [
+        1056,
+        468
+      ],
+      "startup": 382,
+      "duration": 3104.2,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.5,
+      "max": 41.6,
+      "live": 1
+    },
+    {
+      "id": "letters",
+      "mode": "low",
+      "screen": [
+        1056,
+        468
+      ],
+      "startup": 334,
+      "duration": 3104.5,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.6,
+      "max": 41,
+      "live": 1
+    },
+    {
+      "id": "counting",
+      "mode": "low",
+      "screen": [
+        1056,
+        468
+      ],
+      "startup": 340,
+      "duration": 3103.6,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.6,
+      "max": 37.7,
+      "live": 1
+    },
+    {
+      "id": "emotions",
+      "mode": "low",
+      "screen": [
+        1056,
+        468
+      ],
+      "startup": 334,
+      "duration": 3104.4,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.6,
+      "max": 41.1,
+      "live": 1
+    },
+    {
+      "id": "routine",
+      "mode": "low",
+      "screen": [
+        1056,
+        468
+      ],
+      "startup": 473,
+      "duration": 3100.7,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.6,
+      "max": 41.8,
+      "live": 1
+    },
+    {
+      "id": "compare",
+      "mode": "low",
+      "screen": [
+        1056,
+        468
+      ],
+      "startup": 242,
+      "duration": 3102.9,
+      "frames": 94,
+      "fps": 30.3,
+      "p95": 35.4,
+      "max": 36.4,
+      "live": 1
+    },
+    {
+      "id": "travel",
+      "mode": "low",
+      "screen": [
+        1056,
+        468
+      ],
+      "startup": 292,
+      "duration": 3101.4,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.2,
+      "max": 35.5,
+      "live": 1
+    },
+    {
+      "id": "market",
+      "mode": "low",
+      "screen": [
+        1056,
+        468
+      ],
+      "startup": 383,
+      "duration": 3101.4,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.5,
+      "max": 35.7,
+      "live": 1
+    },
+    {
+      "id": "seasons",
+      "mode": "low",
+      "screen": [
+        1056,
+        468
+      ],
+      "startup": 306,
+      "duration": 3104.6,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.6,
+      "max": 41.7,
+      "live": 1
+    },
+    {
+      "id": "palette",
+      "mode": "low",
+      "screen": [
+        1056,
+        468
+      ],
+      "startup": 215,
+      "duration": 3102.6,
+      "frames": 94,
+      "fps": 30.3,
+      "p95": 35.5,
+      "max": 41.7,
+      "live": 1
+    },
+    {
+      "id": "reef",
+      "mode": "low",
+      "screen": [
+        1056,
+        468
+      ],
+      "startup": 223,
+      "duration": 3101.2,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.2,
+      "max": 35.6,
+      "live": 1
+    },
+    {
+      "id": "jetty",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 1476,
+      "duration": 3106.6,
+      "frames": 94,
+      "fps": 30.3,
+      "p95": 35.4,
+      "max": 39.4,
+      "live": 1
+    },
+    {
+      "id": "lift",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 282,
+      "duration": 3102.3,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.3,
+      "max": 42,
+      "live": 1
+    },
+    {
+      "id": "ducklings",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 203,
+      "duration": 3103.2,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.2,
+      "max": 35.5,
+      "live": 1
+    },
+    {
+      "id": "banquet",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 439,
+      "duration": 3101.6,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.1,
+      "max": 35.4,
+      "live": 1
+    },
+    {
+      "id": "measure",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 399,
+      "duration": 3102.7,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.3,
+      "max": 42.4,
+      "live": 1
+    },
+    {
+      "id": "podium",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 195,
+      "duration": 3103.6,
+      "frames": 94,
+      "fps": 30.3,
+      "p95": 35.3,
+      "max": 35.4,
+      "live": 1
+    },
+    {
+      "id": "cargo",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 207,
+      "duration": 3103.5,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.2,
+      "max": 35.4,
+      "live": 1
+    },
+    {
+      "id": "pizza",
+      "mode": "low",
+      "screen": [
+        1160,
+        287
+      ],
+      "startup": 217,
+      "duration": 3100.9,
+      "frames": 94,
+      "fps": 30.3,
+      "p95": 35.3,
+      "max": 39.8,
+      "live": 1
+    },
+    {
+      "id": "vowels",
+      "mode": "low",
+      "screen": [
+        1160,
+        258
+      ],
+      "startup": 363,
+      "duration": 3105.4,
+      "frames": 94,
+      "fps": 30.3,
+      "p95": 35.2,
+      "max": 40.2,
+      "live": 1
+    },
+    {
+      "id": "syllable",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 361,
+      "duration": 3106.7,
+      "frames": 94,
+      "fps": 30.3,
+      "p95": 35.2,
+      "max": 42.1,
+      "live": 1
+    },
+    {
+      "id": "wagon",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 187,
+      "duration": 3107.4,
+      "frames": 94,
+      "fps": 30.3,
+      "p95": 35.1,
+      "max": 41.8,
+      "live": 1
+    },
+    {
+      "id": "tail",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 374,
+      "duration": 3100.5,
+      "frames": 87,
+      "fps": 28.1,
+      "p95": 35.5,
+      "max": 257.9,
+      "live": 1
+    },
+    {
+      "id": "swap",
+      "mode": "low",
+      "screen": [
+        1160,
+        287
+      ],
+      "startup": 217,
+      "duration": 3100.1,
+      "frames": 93,
+      "fps": 30,
+      "p95": 40.5,
+      "max": 41.9,
+      "live": 1
+    },
+    {
+      "id": "sign",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 308,
+      "duration": 3104.4,
+      "frames": 93,
+      "fps": 30,
+      "p95": 37.3,
+      "max": 42.8,
+      "live": 1
+    },
+    {
+      "id": "rhymes",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 277,
+      "duration": 3109.7,
+      "frames": 94,
+      "fps": 30.2,
+      "p95": 42.6,
+      "max": 45.9,
+      "live": 1
+    },
+    {
+      "id": "names",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 290,
+      "duration": 3100.6,
+      "frames": 93,
+      "fps": 30,
+      "p95": 36.2,
+      "max": 41.9,
+      "live": 1
+    },
+    {
+      "id": "spaceword",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 255,
+      "duration": 3107.5,
+      "frames": 94,
+      "fps": 30.2,
+      "p95": 40.9,
+      "max": 42.6,
+      "live": 1
+    },
+    {
+      "id": "note",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 328,
+      "duration": 3102.7,
+      "frames": 93,
+      "fps": 30,
+      "p95": 40.8,
+      "max": 42,
+      "live": 1
+    },
+    {
+      "id": "dots",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 222,
+      "duration": 3101.4,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.4,
+      "max": 41.9,
+      "live": 1
+    },
+    {
+      "id": "verbs",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 184,
+      "duration": 3103.1,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.6,
+      "max": 41.8,
+      "live": 1
+    },
+    {
+      "id": "taste",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 248,
+      "duration": 3105.4,
+      "frames": 93,
+      "fps": 29.9,
+      "p95": 35.2,
+      "max": 42.1,
+      "live": 1
+    },
+    {
+      "id": "many",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 192,
+      "duration": 3101,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.3,
+      "max": 41.7,
+      "live": 1
+    },
+    {
+      "id": "reverse",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 168,
+      "duration": 3101.9,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.3,
+      "max": 43.5,
+      "live": 1
+    },
+    {
+      "id": "question",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 193,
+      "duration": 3106.6,
+      "frames": 93,
+      "fps": 29.9,
+      "p95": 35.7,
+      "max": 41.6,
+      "live": 1
+    },
+    {
+      "id": "cause",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 275,
+      "duration": 3101.9,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.7,
+      "max": 42,
+      "live": 1
+    },
+    {
+      "id": "retell",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 272,
+      "duration": 3106.5,
+      "frames": 93,
+      "fps": 29.9,
+      "p95": 35.6,
+      "max": 41.4,
+      "live": 1
+    },
+    {
+      "id": "small",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 268,
+      "duration": 3105,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.9,
+      "max": 42.2,
+      "live": 1
+    },
+    {
+      "id": "category",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 228,
+      "duration": 3100.8,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.4,
+      "max": 41.9,
+      "live": 1
+    },
+    {
+      "id": "sprout",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 177,
+      "duration": 3100.6,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.2,
+      "max": 35.8,
+      "live": 1
+    },
+    {
+      "id": "rain",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 203,
+      "duration": 3105.3,
+      "frames": 93,
+      "fps": 29.9,
+      "p95": 35,
+      "max": 35.4,
+      "live": 1
+    },
+    {
+      "id": "birds",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 240,
+      "duration": 3102.1,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.1,
+      "max": 35.5,
+      "live": 1
+    },
+    {
+      "id": "spacewalk",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 173,
+      "duration": 3102.8,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35,
+      "max": 35.8,
+      "live": 1
+    },
+    {
+      "id": "materials",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 265,
+      "duration": 3104.6,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.3,
+      "max": 35.9,
+      "live": 1
+    },
+    {
+      "id": "helpers",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 172,
+      "duration": 3102.8,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.1,
+      "max": 35.3,
+      "live": 1
+    },
+    {
+      "id": "tracks",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 192,
+      "duration": 3105,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.2,
+      "max": 41.9,
+      "live": 1
+    },
+    {
+      "id": "machine",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 162,
+      "duration": 3101.1,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.5,
+      "max": 36.8,
+      "live": 1
+    },
+    {
+      "id": "bridges",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 188,
+      "duration": 3101.6,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.2,
+      "max": 35.5,
+      "live": 1
+    },
+    {
+      "id": "locker",
+      "mode": "low",
+      "screen": [
+        1160,
+        258
+      ],
+      "startup": 168,
+      "duration": 3104.5,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.1,
+      "max": 35.7,
+      "live": 1
+    },
+    {
+      "id": "rules",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 183,
+      "duration": 3104.6,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.8,
+      "max": 36.4,
+      "live": 1
+    },
+    {
+      "id": "chain",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 133,
+      "duration": 3103.7,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35,
+      "max": 35.4,
+      "live": 1
+    },
+    {
+      "id": "mirror",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 119,
+      "duration": 3101.5,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35,
+      "max": 35.5,
+      "live": 1
+    },
+    {
+      "id": "orders",
+      "mode": "low",
+      "screen": [
+        1160,
+        202
+      ],
+      "startup": 174,
+      "duration": 3103.9,
+      "frames": 94,
+      "fps": 30.3,
+      "p95": 35.3,
+      "max": 35.9,
+      "live": 1
+    },
+    {
+      "id": "matrix",
+      "mode": "low",
+      "screen": [
+        1160,
+        282
+      ],
+      "startup": 191,
+      "duration": 3101.9,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.3,
+      "max": 36.7,
+      "live": 1
+    },
+    {
+      "id": "why",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 168,
+      "duration": 3106.8,
+      "frames": 93,
+      "fps": 29.9,
+      "p95": 35.8,
+      "max": 36.6,
+      "live": 1
+    },
+    {
+      "id": "stash",
+      "mode": "low",
+      "screen": [
+        1160,
+        383
+      ],
+      "startup": 264,
+      "duration": 3100.7,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.5,
+      "max": 36,
+      "live": 1
+    },
+    {
+      "id": "echo",
+      "mode": "low",
+      "screen": [
+        1160,
+        383
+      ],
+      "startup": 199,
+      "duration": 3103.2,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.1,
+      "max": 35.7,
+      "live": 1
+    },
+    {
+      "id": "search",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 186,
+      "duration": 3103.1,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.2,
+      "max": 35.9,
+      "live": 1
+    },
+    {
+      "id": "errands",
+      "mode": "low",
+      "screen": [
+        1160,
+        383
+      ],
+      "startup": 200,
+      "duration": 3101.6,
+      "frames": 93,
+      "fps": 30,
+      "p95": 34.9,
+      "max": 35.1,
+      "live": 1
+    },
+    {
+      "id": "places",
+      "mode": "low",
+      "screen": [
+        1160,
+        383
+      ],
+      "startup": 179,
+      "duration": 3101.5,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.6,
+      "max": 36.5,
+      "live": 1
+    },
+    {
+      "id": "switch",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 198,
+      "duration": 3100.2,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.4,
+      "max": 35.6,
+      "live": 1
+    },
+    {
+      "id": "reversecode",
+      "mode": "low",
+      "screen": [
+        1160,
+        383
+      ],
+      "startup": 205,
+      "duration": 3102.3,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.2,
+      "max": 35.4,
+      "live": 1
+    },
+    {
+      "id": "editor",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 203,
+      "duration": 3101.1,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.3,
+      "max": 36.1,
+      "live": 1
+    },
+    {
+      "id": "body",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 173,
+      "duration": 3101.6,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.1,
+      "max": 35.4,
+      "live": 1
+    },
+    {
+      "id": "cloud",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 120,
+      "duration": 3104.1,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.5,
+      "max": 35.9,
+      "live": 1
+    },
+    {
+      "id": "spark",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 263,
+      "duration": 3101.2,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.6,
+      "max": 35.9,
+      "live": 1
+    },
+    {
+      "id": "storm",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 747,
+      "duration": 3104.1,
+      "frames": 94,
+      "fps": 30.3,
+      "p95": 35.3,
+      "max": 35.7,
+      "live": 1
+    },
+    {
+      "id": "newday",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 280,
+      "duration": 3101.5,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.9,
+      "max": 36.7,
+      "live": 1
+    },
+    {
+      "id": "scale",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 198,
+      "duration": 3102.6,
+      "frames": 94,
+      "fps": 30.3,
+      "p95": 35.6,
+      "max": 36,
+      "live": 1
+    },
+    {
+      "id": "twofeelings",
+      "mode": "low",
+      "screen": [
+        1160,
+        258
+      ],
+      "startup": 285,
+      "duration": 3105.2,
+      "frames": 93,
+      "fps": 29.9,
+      "p95": 35.6,
+      "max": 35.9,
+      "live": 1
+    },
+    {
+      "id": "hello",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 350,
+      "duration": 3101.7,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.3,
+      "max": 35.8,
+      "live": 1
+    },
+    {
+      "id": "queue",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 191,
+      "duration": 3101.6,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.5,
+      "max": 36.2,
+      "live": 1
+    },
+    {
+      "id": "ask",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 208,
+      "duration": 3101,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.5,
+      "max": 36,
+      "live": 1
+    },
+    {
+      "id": "stop",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 248,
+      "duration": 3102.9,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.4,
+      "max": 35.8,
+      "live": 1
+    },
+    {
+      "id": "invite",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 174,
+      "duration": 3104.5,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.5,
+      "max": 36.7,
+      "live": 1
+    },
+    {
+      "id": "repair",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 229,
+      "duration": 3103.2,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35,
+      "max": 35.3,
+      "live": 1
+    },
+    {
+      "id": "together",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 179,
+      "duration": 3101.1,
+      "frames": 94,
+      "fps": 30.3,
+      "p95": 35.1,
+      "max": 35.4,
+      "live": 1
+    },
+    {
+      "id": "listen",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 237,
+      "duration": 3104.1,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.4,
+      "max": 36.6,
+      "live": 1
+    },
+    {
+      "id": "desk",
+      "mode": "low",
+      "screen": [
+        1160,
+        258
+      ],
+      "startup": 184,
+      "duration": 3100.5,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.4,
+      "max": 36.8,
+      "live": 1
+    },
+    {
+      "id": "laundry",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 219,
+      "duration": 3104.9,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.4,
+      "max": 36,
+      "live": 1
+    },
+    {
+      "id": "clock",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 247,
+      "duration": 3100.9,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.3,
+      "max": 36,
+      "live": 1
+    },
+    {
+      "id": "table",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 176,
+      "duration": 3102.4,
+      "frames": 94,
+      "fps": 30.3,
+      "p95": 35.1,
+      "max": 35.7,
+      "live": 1
+    },
+    {
+      "id": "packing",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 173,
+      "duration": 3104.4,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.1,
+      "max": 36.7,
+      "live": 1
+    },
+    {
+      "id": "clean",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 127,
+      "duration": 3101.6,
+      "frames": 94,
+      "fps": 30.3,
+      "p95": 35.2,
+      "max": 36.3,
+      "live": 1
+    },
+    {
+      "id": "shopping",
+      "mode": "low",
+      "screen": [
+        1160,
+        258
+      ],
+      "startup": 178,
+      "duration": 3100.1,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.4,
+      "max": 36.1,
+      "live": 1
+    },
+    {
+      "id": "street",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 165,
+      "duration": 3100.3,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.4,
+      "max": 36.5,
+      "live": 1
+    },
+    {
+      "id": "lost",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 217,
+      "duration": 3101.5,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.2,
+      "max": 35.7,
+      "live": 1
+    },
+    {
+      "id": "hot",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 182,
+      "duration": 3103.7,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.5,
+      "max": 36,
+      "live": 1
+    },
+    {
+      "id": "water",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 200,
+      "duration": 3100.7,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.1,
+      "max": 36.1,
+      "live": 1
+    },
+    {
+      "id": "secret",
+      "mode": "low",
+      "screen": [
+        1160,
+        258
+      ],
+      "startup": 116,
+      "duration": 3105.7,
+      "frames": 94,
+      "fps": 30.3,
+      "p95": 35.4,
+      "max": 36.8,
+      "live": 1
+    },
+    {
+      "id": "mystery",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 225,
+      "duration": 3102.8,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.5,
+      "max": 35.9,
+      "live": 1
+    },
+    {
+      "id": "mosaic",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 179,
+      "duration": 3105,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.1,
+      "max": 35.3,
+      "live": 1
+    },
+    {
+      "id": "story",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 187,
+      "duration": 3102.1,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.1,
+      "max": 35.5,
+      "live": 1
+    },
+    {
+      "id": "beat",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 171,
+      "duration": 3102,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.2,
+      "max": 35.4,
+      "live": 1
+    },
+    {
+      "id": "hands",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 295,
+      "duration": 3101,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.7,
+      "max": 36.6,
+      "live": 1
+    },
+    {
+      "id": "trail",
+      "mode": "low",
+      "screen": [
+        1160,
+        202
+      ],
+      "startup": 277,
+      "duration": 3101.9,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35.7,
+      "max": 36.1,
+      "live": 1
+    },
+    {
+      "id": "dance",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 209,
+      "duration": 3100.6,
+      "frames": 94,
+      "fps": 30.3,
+      "p95": 35.6,
+      "max": 36,
+      "live": 1
+    },
+    {
+      "id": "both",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 197,
+      "duration": 3104.8,
+      "frames": 93,
+      "fps": 30,
+      "p95": 35,
+      "max": 35.9,
+      "live": 1
+    },
+    {
+      "id": "harvest",
+      "mode": "auto",
+      "screen": [
+        1366,
+        606
+      ],
+      "startup": 1529,
+      "duration": 3105.9,
+      "frames": 186,
+      "fps": 59.9,
+      "p95": 21.4,
+      "max": 22.1,
+      "live": 1
+    },
+    {
+      "id": "shapes",
+      "mode": "auto",
+      "screen": [
+        1366,
+        606
+      ],
+      "startup": 1883,
+      "duration": 3100.4,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.4,
+      "max": 22.2,
+      "live": 1
+    },
+    {
+      "id": "habitats",
+      "mode": "auto",
+      "screen": [
+        1366,
+        606
+      ],
+      "startup": 412,
+      "duration": 3106.3,
+      "frames": 186,
+      "fps": 59.9,
+      "p95": 21.6,
+      "max": 22.3,
+      "live": 1
+    },
+    {
+      "id": "letters",
+      "mode": "auto",
+      "screen": [
+        1366,
+        606
+      ],
+      "startup": 375,
+      "duration": 3103.4,
+      "frames": 186,
+      "fps": 59.9,
+      "p95": 21.5,
+      "max": 22.7,
+      "live": 1
+    },
+    {
+      "id": "counting",
+      "mode": "auto",
+      "screen": [
+        1366,
+        606
+      ],
+      "startup": 335,
+      "duration": 3102.3,
+      "frames": 187,
+      "fps": 60.3,
+      "p95": 21.5,
+      "max": 22.8,
+      "live": 1
+    },
+    {
+      "id": "emotions",
+      "mode": "auto",
+      "screen": [
+        1366,
+        606
+      ],
+      "startup": 389,
+      "duration": 3101.1,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.1,
+      "max": 21.8,
+      "live": 1
+    },
+    {
+      "id": "routine",
+      "mode": "auto",
+      "screen": [
+        1366,
+        606
+      ],
+      "startup": 485,
+      "duration": 3101.7,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.2,
+      "max": 22,
+      "live": 1
+    },
+    {
+      "id": "compare",
+      "mode": "auto",
+      "screen": [
+        1366,
+        606
+      ],
+      "startup": 263,
+      "duration": 3104.8,
+      "frames": 186,
+      "fps": 59.9,
+      "p95": 21.2,
+      "max": 22.8,
+      "live": 1
+    },
+    {
+      "id": "travel",
+      "mode": "auto",
+      "screen": [
+        1366,
+        606
+      ],
+      "startup": 280,
+      "duration": 3105,
+      "frames": 186,
+      "fps": 59.9,
+      "p95": 21.6,
+      "max": 24.5,
+      "live": 1
+    },
+    {
+      "id": "market",
+      "mode": "auto",
+      "screen": [
+        1366,
+        606
+      ],
+      "startup": 448,
+      "duration": 3101,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.3,
+      "max": 21.7,
+      "live": 1
+    },
+    {
+      "id": "seasons",
+      "mode": "auto",
+      "screen": [
+        1366,
+        606
+      ],
+      "startup": 289,
+      "duration": 3101.3,
+      "frames": 187,
+      "fps": 60.3,
+      "p95": 21.3,
+      "max": 21.7,
+      "live": 1
+    },
+    {
+      "id": "palette",
+      "mode": "auto",
+      "screen": [
+        1366,
+        606
+      ],
+      "startup": 260,
+      "duration": 3104.5,
+      "frames": 186,
+      "fps": 59.9,
+      "p95": 21.4,
+      "max": 21.9,
+      "live": 1
+    },
+    {
+      "id": "reef",
+      "mode": "auto",
+      "screen": [
+        1366,
+        606
+      ],
+      "startup": 260,
+      "duration": 3102.5,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.3,
+      "max": 22.3,
+      "live": 1
+    },
+    {
+      "id": "jetty",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 1476,
+      "duration": 3101.4,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.5,
+      "max": 22,
+      "live": 1
+    },
+    {
+      "id": "lift",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 351,
+      "duration": 3106.7,
+      "frames": 187,
+      "fps": 60.2,
+      "p95": 21.1,
+      "max": 21.7,
+      "live": 1
+    },
+    {
+      "id": "ducklings",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 345,
+      "duration": 3104.1,
+      "frames": 186,
+      "fps": 59.9,
+      "p95": 21.3,
+      "max": 21.9,
+      "live": 1
+    },
+    {
+      "id": "banquet",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 386,
+      "duration": 3105.2,
+      "frames": 186,
+      "fps": 59.9,
+      "p95": 21.2,
+      "max": 21.9,
+      "live": 1
+    },
+    {
+      "id": "measure",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 399,
+      "duration": 3100.8,
+      "frames": 187,
+      "fps": 60.3,
+      "p95": 21.2,
+      "max": 21.8,
+      "live": 1
+    },
+    {
+      "id": "podium",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 292,
+      "duration": 3101.4,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.2,
+      "max": 22.5,
+      "live": 1
+    },
+    {
+      "id": "cargo",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 268,
+      "duration": 3101.5,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.6,
+      "max": 22.1,
+      "live": 1
+    },
+    {
+      "id": "pizza",
+      "mode": "auto",
+      "screen": [
+        1366,
+        339
+      ],
+      "startup": 582,
+      "duration": 3106.8,
+      "frames": 186,
+      "fps": 59.9,
+      "p95": 21.1,
+      "max": 22.5,
+      "live": 1
+    },
+    {
+      "id": "vowels",
+      "mode": "auto",
+      "screen": [
+        1366,
+        304
+      ],
+      "startup": 406,
+      "duration": 3101.1,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.3,
+      "max": 22,
+      "live": 1
+    },
+    {
+      "id": "syllable",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 347,
+      "duration": 3106.1,
+      "frames": 186,
+      "fps": 59.9,
+      "p95": 21.2,
+      "max": 22.1,
+      "live": 1
+    },
+    {
+      "id": "wagon",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 220,
+      "duration": 3100.7,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.3,
+      "max": 22.5,
+      "live": 1
+    },
+    {
+      "id": "tail",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 349,
+      "duration": 3104.8,
+      "frames": 187,
+      "fps": 60.2,
+      "p95": 21.4,
+      "max": 22.2,
+      "live": 1
+    },
+    {
+      "id": "swap",
+      "mode": "auto",
+      "screen": [
+        1366,
+        339
+      ],
+      "startup": 181,
+      "duration": 3101.1,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.2,
+      "max": 22.5,
+      "live": 1
+    },
+    {
+      "id": "sign",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 226,
+      "duration": 3106.7,
+      "frames": 187,
+      "fps": 60.2,
+      "p95": 21.2,
+      "max": 21.7,
+      "live": 1
+    },
+    {
+      "id": "rhymes",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 220,
+      "duration": 3102.5,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.3,
+      "max": 22.3,
+      "live": 1
+    },
+    {
+      "id": "names",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 209,
+      "duration": 3105.4,
+      "frames": 186,
+      "fps": 59.9,
+      "p95": 21.4,
+      "max": 22,
+      "live": 1
+    },
+    {
+      "id": "spaceword",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 197,
+      "duration": 3103.2,
+      "frames": 187,
+      "fps": 60.3,
+      "p95": 21.4,
+      "max": 21.8,
+      "live": 1
+    },
+    {
+      "id": "note",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 222,
+      "duration": 3103.3,
+      "frames": 186,
+      "fps": 59.9,
+      "p95": 21.4,
+      "max": 22.3,
+      "live": 1
+    },
+    {
+      "id": "dots",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 230,
+      "duration": 3104.4,
+      "frames": 186,
+      "fps": 59.9,
+      "p95": 21,
+      "max": 21.3,
+      "live": 1
+    },
+    {
+      "id": "verbs",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 208,
+      "duration": 3102,
+      "frames": 187,
+      "fps": 60.3,
+      "p95": 21.1,
+      "max": 22,
+      "live": 1
+    },
+    {
+      "id": "taste",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 218,
+      "duration": 3106.8,
+      "frames": 187,
+      "fps": 60.2,
+      "p95": 21.1,
+      "max": 21.6,
+      "live": 1
+    },
+    {
+      "id": "many",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 222,
+      "duration": 3102.7,
+      "frames": 186,
+      "fps": 59.9,
+      "p95": 21.4,
+      "max": 24.8,
+      "live": 1
+    },
+    {
+      "id": "reverse",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 200,
+      "duration": 3105.8,
+      "frames": 187,
+      "fps": 60.2,
+      "p95": 21.1,
+      "max": 22.1,
+      "live": 1
+    },
+    {
+      "id": "question",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 202,
+      "duration": 3102,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.2,
+      "max": 21.8,
+      "live": 1
+    },
+    {
+      "id": "cause",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 217,
+      "duration": 3103,
+      "frames": 187,
+      "fps": 60.3,
+      "p95": 21.2,
+      "max": 21.9,
+      "live": 1
+    },
+    {
+      "id": "retell",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 229,
+      "duration": 3100.7,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.4,
+      "max": 22.1,
+      "live": 1
+    },
+    {
+      "id": "small",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 198,
+      "duration": 3100.6,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21,
+      "max": 22.7,
+      "live": 1
+    },
+    {
+      "id": "category",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 203,
+      "duration": 3102.7,
+      "frames": 186,
+      "fps": 59.9,
+      "p95": 21.1,
+      "max": 21.2,
+      "live": 1
+    },
+    {
+      "id": "sprout",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 285,
+      "duration": 3100.6,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.3,
+      "max": 30.7,
+      "live": 1
+    },
+    {
+      "id": "rain",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 223,
+      "duration": 3105.6,
+      "frames": 186,
+      "fps": 59.9,
+      "p95": 21.2,
+      "max": 21.5,
+      "live": 1
+    },
+    {
+      "id": "birds",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 251,
+      "duration": 3101,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.2,
+      "max": 22,
+      "live": 1
+    },
+    {
+      "id": "spacewalk",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 193,
+      "duration": 3103.2,
+      "frames": 186,
+      "fps": 59.9,
+      "p95": 21.4,
+      "max": 21.7,
+      "live": 1
+    },
+    {
+      "id": "materials",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 200,
+      "duration": 3100.4,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.1,
+      "max": 21.9,
+      "live": 1
+    },
+    {
+      "id": "helpers",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 171,
+      "duration": 3101.5,
+      "frames": 187,
+      "fps": 60.3,
+      "p95": 21.2,
+      "max": 22,
+      "live": 1
+    },
+    {
+      "id": "tracks",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 218,
+      "duration": 3102.6,
+      "frames": 186,
+      "fps": 59.9,
+      "p95": 21.4,
+      "max": 22.2,
+      "live": 1
+    },
+    {
+      "id": "machine",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 190,
+      "duration": 3106.4,
+      "frames": 186,
+      "fps": 59.9,
+      "p95": 21.3,
+      "max": 22.7,
+      "live": 1
+    },
+    {
+      "id": "bridges",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 226,
+      "duration": 3101.9,
+      "frames": 187,
+      "fps": 60.3,
+      "p95": 21.3,
+      "max": 22,
+      "live": 1
+    },
+    {
+      "id": "locker",
+      "mode": "auto",
+      "screen": [
+        1366,
+        304
+      ],
+      "startup": 252,
+      "duration": 3101.1,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.2,
+      "max": 21.8,
+      "live": 1
+    },
+    {
+      "id": "rules",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 206,
+      "duration": 3104.3,
+      "frames": 186,
+      "fps": 59.9,
+      "p95": 21.3,
+      "max": 22.6,
+      "live": 1
+    },
+    {
+      "id": "chain",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 215,
+      "duration": 3102.6,
+      "frames": 187,
+      "fps": 60.3,
+      "p95": 21.2,
+      "max": 21.7,
+      "live": 1
+    },
+    {
+      "id": "mirror",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 245,
+      "duration": 3102.4,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.2,
+      "max": 22.2,
+      "live": 1
+    },
+    {
+      "id": "orders",
+      "mode": "auto",
+      "screen": [
+        1366,
+        238
+      ],
+      "startup": 208,
+      "duration": 3101.6,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.3,
+      "max": 22.9,
+      "live": 1
+    },
+    {
+      "id": "matrix",
+      "mode": "auto",
+      "screen": [
+        1366,
+        333
+      ],
+      "startup": 256,
+      "duration": 3102.4,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.1,
+      "max": 21.9,
+      "live": 1
+    },
+    {
+      "id": "why",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 213,
+      "duration": 3100.7,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.3,
+      "max": 22.4,
+      "live": 1
+    },
+    {
+      "id": "stash",
+      "mode": "auto",
+      "screen": [
+        1366,
+        452
+      ],
+      "startup": 239,
+      "duration": 3100.9,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.6,
+      "max": 24.2,
+      "live": 1
+    },
+    {
+      "id": "echo",
+      "mode": "auto",
+      "screen": [
+        1366,
+        452
+      ],
+      "startup": 218,
+      "duration": 3101.9,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.1,
+      "max": 21.9,
+      "live": 1
+    },
+    {
+      "id": "search",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 243,
+      "duration": 3101.3,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.2,
+      "max": 27.2,
+      "live": 1
+    },
+    {
+      "id": "errands",
+      "mode": "auto",
+      "screen": [
+        1366,
+        452
+      ],
+      "startup": 242,
+      "duration": 3102.4,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.2,
+      "max": 21.7,
+      "live": 1
+    },
+    {
+      "id": "places",
+      "mode": "auto",
+      "screen": [
+        1366,
+        452
+      ],
+      "startup": 209,
+      "duration": 3101.5,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.2,
+      "max": 22,
+      "live": 1
+    },
+    {
+      "id": "switch",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 196,
+      "duration": 3100.9,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.4,
+      "max": 22.3,
+      "live": 1
+    },
+    {
+      "id": "reversecode",
+      "mode": "auto",
+      "screen": [
+        1366,
+        452
+      ],
+      "startup": 242,
+      "duration": 3101.9,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.2,
+      "max": 22.2,
+      "live": 1
+    },
+    {
+      "id": "editor",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 288,
+      "duration": 3102.3,
+      "frames": 187,
+      "fps": 60.3,
+      "p95": 21.2,
+      "max": 21.9,
+      "live": 1
+    },
+    {
+      "id": "body",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 229,
+      "duration": 3102.7,
+      "frames": 187,
+      "fps": 60.3,
+      "p95": 21.5,
+      "max": 22.5,
+      "live": 1
+    },
+    {
+      "id": "cloud",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 228,
+      "duration": 3100.1,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.9,
+      "max": 22.2,
+      "live": 1
+    },
+    {
+      "id": "spark",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 306,
+      "duration": 3103.6,
+      "frames": 186,
+      "fps": 59.9,
+      "p95": 21.2,
+      "max": 22.8,
+      "live": 1
+    },
+    {
+      "id": "storm",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 474,
+      "duration": 3100.6,
+      "frames": 185,
+      "fps": 59.7,
+      "p95": 21.1,
+      "max": 22.3,
+      "live": 1
+    },
+    {
+      "id": "newday",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 216,
+      "duration": 3100.6,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.1,
+      "max": 22.5,
+      "live": 1
+    },
+    {
+      "id": "scale",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 192,
+      "duration": 3103.1,
+      "frames": 186,
+      "fps": 59.9,
+      "p95": 21.1,
+      "max": 21.7,
+      "live": 1
+    },
+    {
+      "id": "twofeelings",
+      "mode": "auto",
+      "screen": [
+        1366,
+        304
+      ],
+      "startup": 203,
+      "duration": 3103.8,
+      "frames": 186,
+      "fps": 59.9,
+      "p95": 21.1,
+      "max": 21.5,
+      "live": 1
+    },
+    {
+      "id": "hello",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 180,
+      "duration": 3101.1,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.3,
+      "max": 22.2,
+      "live": 1
+    },
+    {
+      "id": "queue",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 262,
+      "duration": 3101.1,
+      "frames": 187,
+      "fps": 60.3,
+      "p95": 21.5,
+      "max": 22.1,
+      "live": 1
+    },
+    {
+      "id": "ask",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 223,
+      "duration": 3101.9,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.2,
+      "max": 22.5,
+      "live": 1
+    },
+    {
+      "id": "stop",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 205,
+      "duration": 3103.2,
+      "frames": 186,
+      "fps": 59.9,
+      "p95": 21.3,
+      "max": 22.3,
+      "live": 1
+    },
+    {
+      "id": "invite",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 213,
+      "duration": 3101.3,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.2,
+      "max": 21.8,
+      "live": 1
+    },
+    {
+      "id": "repair",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 203,
+      "duration": 3100.3,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.2,
+      "max": 21.9,
+      "live": 1
+    },
+    {
+      "id": "together",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 212,
+      "duration": 3103.7,
+      "frames": 187,
+      "fps": 60.3,
+      "p95": 21.3,
+      "max": 22.9,
+      "live": 1
+    },
+    {
+      "id": "listen",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 162,
+      "duration": 3101.6,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.2,
+      "max": 21.5,
+      "live": 1
+    },
+    {
+      "id": "desk",
+      "mode": "auto",
+      "screen": [
+        1366,
+        304
+      ],
+      "startup": 189,
+      "duration": 3102.2,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.1,
+      "max": 21.5,
+      "live": 1
+    },
+    {
+      "id": "laundry",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 216,
+      "duration": 3100.2,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.3,
+      "max": 21.6,
+      "live": 1
+    },
+    {
+      "id": "clock",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 213,
+      "duration": 3101.9,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.1,
+      "max": 21.9,
+      "live": 1
+    },
+    {
+      "id": "table",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 209,
+      "duration": 3103.6,
+      "frames": 187,
+      "fps": 60.3,
+      "p95": 21.4,
+      "max": 23.7,
+      "live": 1
+    },
+    {
+      "id": "packing",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 211,
+      "duration": 3105.3,
+      "frames": 187,
+      "fps": 60.2,
+      "p95": 21.2,
+      "max": 21.9,
+      "live": 1
+    },
+    {
+      "id": "clean",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 184,
+      "duration": 3101.2,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.5,
+      "max": 22.2,
+      "live": 1
+    },
+    {
+      "id": "shopping",
+      "mode": "auto",
+      "screen": [
+        1366,
+        304
+      ],
+      "startup": 278,
+      "duration": 3101.1,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.4,
+      "max": 22.9,
+      "live": 1
+    },
+    {
+      "id": "street",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 239,
+      "duration": 3104.5,
+      "frames": 187,
+      "fps": 60.2,
+      "p95": 21.4,
+      "max": 22.2,
+      "live": 1
+    },
+    {
+      "id": "lost",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 228,
+      "duration": 3100.1,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.1,
+      "max": 22,
+      "live": 1
+    },
+    {
+      "id": "hot",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 209,
+      "duration": 3101.5,
+      "frames": 186,
+      "fps": 60,
+      "p95": 20.9,
+      "max": 21.5,
+      "live": 1
+    },
+    {
+      "id": "water",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 254,
+      "duration": 3104.6,
+      "frames": 186,
+      "fps": 59.9,
+      "p95": 21.2,
+      "max": 21.5,
+      "live": 1
+    },
+    {
+      "id": "secret",
+      "mode": "auto",
+      "screen": [
+        1366,
+        304
+      ],
+      "startup": 212,
+      "duration": 3100.4,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.3,
+      "max": 22.7,
+      "live": 1
+    },
+    {
+      "id": "mystery",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 276,
+      "duration": 3100.8,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.1,
+      "max": 21.7,
+      "live": 1
+    },
+    {
+      "id": "mosaic",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 225,
+      "duration": 3101,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.4,
+      "max": 22.3,
+      "live": 1
+    },
+    {
+      "id": "story",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 235,
+      "duration": 3103.6,
+      "frames": 186,
+      "fps": 59.9,
+      "p95": 21.2,
+      "max": 21.7,
+      "live": 1
+    },
+    {
+      "id": "beat",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 251,
+      "duration": 3105.2,
+      "frames": 186,
+      "fps": 59.9,
+      "p95": 21.5,
+      "max": 22.1,
+      "live": 1
+    },
+    {
+      "id": "hands",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 279,
+      "duration": 3101.1,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.3,
+      "max": 22.1,
+      "live": 1
+    },
+    {
+      "id": "trail",
+      "mode": "auto",
+      "screen": [
+        1366,
+        238
+      ],
+      "startup": 222,
+      "duration": 3104.3,
+      "frames": 187,
+      "fps": 60.2,
+      "p95": 21.4,
+      "max": 22.1,
+      "live": 1
+    },
+    {
+      "id": "dance",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 275,
+      "duration": 3102.6,
+      "frames": 186,
+      "fps": 59.9,
+      "p95": 21.3,
+      "max": 21.7,
+      "live": 1
+    },
+    {
+      "id": "both",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 238,
+      "duration": 3100.1,
+      "frames": 186,
+      "fps": 60,
+      "p95": 21.3,
+      "max": 21.6,
+      "live": 1
+    }
+  ],
+  "additional": [
+    {
+      "id": "tail",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 1592,
+      "duration": 9004.7,
+      "frames": 270,
+      "fps": 30,
+      "p95": 35.4,
+      "max": 36.1,
+      "live": 1
+    },
+    {
+      "id": "wagon",
+      "mode": "low",
+      "screen": [
+        1160,
+        307
+      ],
+      "startup": 436,
+      "duration": 9001.2,
+      "frames": 270,
+      "fps": 30,
+      "p95": 35.4,
+      "max": 36.6,
+      "live": 1
+    },
+    {
+      "id": "wagon",
+      "mode": "auto",
+      "screen": [
+        1366,
+        362
+      ],
+      "startup": 1804,
+      "duration": 9002.2,
+      "frames": 540,
+      "fps": 60,
+      "p95": 21.3,
+      "max": 47.6,
+      "live": 1
+    }
+  ]
+}
