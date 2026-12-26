@@ -7,7 +7,7 @@
     "db:setup": "node packages/database/cli.mjs setup",
     "account": "node packages/database/cli.mjs",
     "db:invite": "node packages/database/cli.mjs invite",
-    "test:pg": "node --test tests/integration/postgres.test.mjs",
+    "test:pg": "node --test tests/integration/*.test.mjs tests/attachments/*.test.mjs",
     "school": "node apps/api/serve-school.mjs",
     "dev": "vite apps/web",
     "build": "tsc --noEmit && vite build apps/web",
@@ -24,6 +24,7 @@
     "qrcode.react": "4.2.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "sharp": "0.35.6",
     "three": "0.188.0"
   },
   "devDependencies": {

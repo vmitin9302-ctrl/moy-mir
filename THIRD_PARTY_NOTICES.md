@@ -23,6 +23,11 @@
 
 | Компонент и источник | Версия | Условия |
 | --- | --- | --- |
+| [@img/colour](https://github.com/lovell/colour) | 1.1.0 | [MIT](docs/licenses/img-colour.txt) |
+| [@img/sharp-win32-x64](https://github.com/lovell/sharp) | 0.35.6 | [Apache-2.0 AND LGPL-3.0-or-later](docs/licenses/img-sharp-win32-x64.txt) |
+| [detect-libc](https://github.com/lovell/detect-libc) | 2.1.2 | [Apache-2.0](docs/licenses/detect-libc.txt) |
+| [semver](https://github.com/npm/node-semver) | 7.8.6 | [ISC](docs/licenses/semver.txt) |
+| [sharp](https://github.com/lovell/sharp) | 0.35.6 | [Apache-2.0](docs/licenses/sharp.txt) |
 | [OTPAuth](https://github.com/hectorm/otpauth) | 9.6.0 | [MIT](docs/licenses/otpauth.txt) |
 | [@noble/hashes](https://github.com/paulmillr/noble-hashes) | 2.4.0 | [MIT](docs/licenses/noble-hashes.txt) |
 | [@types/pg](https://github.com/DefinitelyTyped/DefinitelyTyped) | 8.23.1 | [MIT](docs/licenses/types-pg.txt) |
@@ -40,6 +45,8 @@
 | [postgres-interval](https://github.com/bendrucker/postgres-interval) | 1.2.0 | [MIT](docs/licenses/postgres-interval.txt) |
 | [split2](https://github.com/mcollina/split2) | 4.2.0 | [ISC](docs/licenses/split2.txt) |
 | [xtend](https://github.com/Raynos/xtend) | 4.0.2 | [MIT](docs/licenses/xtend.txt) |
+
+Сервер проверяет и перекодирует изображения в sharp. Для проверенной сборки Windows x64 сохранён [реестр нативных библиотек поставщика](docs/licenses/sharp-windows-notices.md), включая libvips 8.18.8. В репозиторий входят исходники приложения и манифест зависимостей. Перед передачей готовых бинарных сборок проверьте лицензии для каждой платформы, включая условия [GNU LGPLv3](https://www.gnu.org/licenses/lgpl-3.0.html) о распространении библиотек, доступности соответствующих исходников и возможности замены библиотек. Поставщик публикует [процесс сборки libvips](https://github.com/lovell/sharp-libvips).
 
 При распространении серверных пакетов приложите их тексты лицензий и уведомления об авторских правах. Для pg-types и pgpass тексты лицензий взяты из README соответствующих пакетов.
 

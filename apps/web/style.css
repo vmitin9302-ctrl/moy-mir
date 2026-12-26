@@ -412,3 +412,46 @@ body {
     margin-top: 8px;
   }
 }
+
+.mm .sections,
+.mm .family-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 16px 0;
+  width: fit-content;
+  max-width: 100%;
+}
+.mm .family-bar {
+  gap: 18px;
+  align-items: center;
+}
+.mm .family-bar summary {
+  cursor: pointer;
+  color: #07675f;
+  font-weight: 800;
+  padding: 12px 0;
+}
+.mm .family-bar label,
+.mm .family-bar details {
+  min-width: 0;
+  max-width: 100%;
+}
+.mm .family-bar form {
+  background: #fff;
+  padding: 16px;
+  border-radius: 16px;
+  max-width: 460px;
+}
+.mm .family-bar input,
+.mm .family-bar select {
+  padding: 10px;
+  max-width: 100%;
+  min-width: 0;
+  font: inherit;
+  border: 1px solid #82aaa5;
+  border-radius: 12px;
+}
+.mm .family-bar form button {
+  margin-top: 12px;
+}

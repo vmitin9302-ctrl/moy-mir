@@ -5,6 +5,9 @@ import { transaction } from '../../packages/database/connect.ts'
 import { encode, matches, validPassword } from './password.ts'
 import { admin } from './admin.ts'
 import { challenge, complete, mandatory, getTicket, verify, type Account as Identity } from './mfa.ts'
+import { routes } from './routes.ts'
+import { specialist } from './specialist.ts'
+import { attachment } from './attachments.ts'
 import { diary } from './diary.ts'
 import type { Action } from '../../packages/contracts/index.ts'
 
@@ -21,9 +24,22 @@ const accountSql = `SELECT a.id,a.school,a.login,a.role,a.password_hash,a.totp_s
   JOIN classes g ON g.school=p.school AND g.id=p.class_id
   WHERE m.account=a.id AND m.active AND NOT p.archived AND NOT g.archived AND a.role NOT IN ('admin','director')
  ) scope WHERE a.active AND (a.role='admin' OR NOT s.archived) AND `
-const view = (u: Identity, id: string, until: number) => ({
+const profile = (u: Identity) => ({
+  school: u.name,
+  schoolId: u.school,
+  pupils: u.pupils,
+  role: u.role,
+  children: u.children,
+})
+const linked =
+  accountSql + "a.role='parent' AND a.id IN (SELECT member_id FROM family_links WHERE owner_id=$1)"
+const view = async (c: PoolClient, u: Identity, id: string, until: number) => ({
+  family:
+    u.role === 'parent'
+      ? (await c.query(linked + ' ORDER BY a.school', [u.id])).rows.map(profile)
+      : undefined,
   mfa: !!u.totp_secret,
-  profile: { school: u.name, schoolId: u.school, pupils: u.pupils, role: u.role, children: u.children },
+  profile: profile(u),
   login: u.login,
   context: context(id),
   until,
@@ -49,7 +65,7 @@ async function issue(c: PoolClient, user: Identity, old: string, event: string):
     [digest(id), user.id, !!user.totp_secret],
   )
   await audit(c, event, user)
-  return { status: 200, cookie: id, value: view(user, id, rows[0].expires.getTime()) }
+  return { status: 200, cookie: id, value: await view(c, user, id, rows[0].expires.getTime()) }
 }
 
 async function route(
@@ -57,6 +73,7 @@ async function route(
   path: string,
   id: string,
   csrf: string | undefined,
+  school: string | undefined,
   data?: Input,
 ): Promise<Result> {
   if (path === 'mfa') {
@@ -123,13 +140,68 @@ async function route(
   )
   if (mandatory(user) && !user.totp_secret) return { status: 401 }
   if (!rows.length) return { status: 401 }
-  if (path === 'session') return { status: 200, value: view(user, id, rows[0].expires.getTime()) }
+  if (path === 'session')
+    return { status: 200, value: await view(c, user, id, rows[0].expires.getTime()) }
   if (csrf !== context(id)) return { status: 403 }
   if (path === 'admin') {
     if (!mandatory(user)) return { status: 403 }
     return admin(c, user, data)
   }
-  if (path === 'journal') return diary(c, user, data)
+  if (path === 'family') {
+    if (user.role !== 'parent') return { status: 403 }
+    const code = data?.code
+    if (typeof code !== 'string' || code.length > 128 || !code.trim()) return { status: 400 }
+    const member: Identity | undefined = (
+      await c.query(
+        accountSql +
+          `a.invite_hash=$1 AND a.invite_until>clock_timestamp() AND a.role='parent'
+       AND a.school<>$2 AND a.password_hash IS NULL AND a.totp_secret IS NULL
+       AND NOT EXISTS (SELECT 1 FROM family_links WHERE owner_id=$3 AND school=a.school)
+       FOR UPDATE OF a`,
+        [digest(code.trim()), user.school, user.id],
+      )
+    ).rows[0]
+    if (!member || !member.children.length) {
+      await audit(c, 'family.failed', user)
+      return { status: 400 }
+    }
+    await c.query('UPDATE accounts SET invite_hash=NULL,invite_until=NULL WHERE id=$1', [member.id])
+    await c.query('DELETE FROM sessions WHERE account=$1', [member.id])
+    await c.query('INSERT INTO family_links(owner_id,member_id,school) VALUES($1,$2,$3)', [
+      user.id,
+      member.id,
+      member.school,
+    ])
+    await audit(c, 'family.link', user)
+    await audit(c, 'family.member', member)
+    return { status: 200, value: await view(c, user, id, rows[0].expires.getTime()) }
+  }
+  if (['journal', 'routes', 'specialist', 'attachment'].includes(path)) {
+    let actor = user
+    if (school !== undefined && school !== String(user.school)) {
+      if (user.role !== 'parent' || !/^[1-9][0-9]{0,9}$/.test(school) || Number(school) > 2147483647)
+        return { status: 403 }
+      const member = (
+        await c.query(linked + ' AND a.school=$2 FOR UPDATE OF a', [user.id, Number(school)])
+      ).rows[0]
+      // Recheck after acquiring the lock in case an invitation was reissued concurrently.
+      if (
+        !member ||
+        !(
+          await c.query('SELECT 1 FROM family_links WHERE owner_id=$1 AND member_id=$2', [
+            user.id,
+            member.id,
+          ])
+        ).rowCount
+      )
+        return { status: 403 }
+      actor = member
+    }
+    if (path === 'journal') return diary(c, actor, data)
+    if (path === 'routes') return routes(c, actor, data)
+    if (path === 'specialist') return specialist(c, actor, data)
+    return attachment(c, actor, data)
+  }
   if (path === 'password') {
     if (
       !validPassword(data?.password) ||
@@ -175,7 +247,7 @@ export function schoolApi(pool: Pool): Connect.NextHandleFunction {
     if (
       !['GET', 'POST'].includes(req.method ?? '') ||
       (post && path === 'session') ||
-      (!post && !['journal', 'admin', 'session'].includes(path))
+      (!post && !['journal', 'admin', 'session', 'routes', 'specialist'].includes(path))
     )
       return send(405)
     if ((post || req.headers.origin) && req.headers.origin !== 'http://' + req.headers.host)
@@ -194,7 +266,8 @@ export function schoolApi(pool: Pool): Connect.NextHandleFunction {
         req.setEncoding('utf8')
         for await (const chunk of req) {
           raw += chunk
-          if (raw.length > 8000) return send(413)
+          if (raw.length > (path === 'journal' ? 1_410_000 : path === 'routes' ? 24000 : 8000))
+            return send(413)
         }
         data = JSON.parse(raw)
         if (!data || typeof data !== 'object' || Array.isArray(data)) return send(400)
@@ -202,7 +275,7 @@ export function schoolApi(pool: Pool): Connect.NextHandleFunction {
         return send(400)
       }
     }
-    const auth = ['password', 'login', 'activate', 'mfa'].includes(path)
+    const auth = ['password', 'login', 'activate', 'mfa', 'family'].includes(path)
     if (auth) {
       while (failures.length && failures[0] < Date.now() - 60000) failures.shift()
       if (failures.length >= 10 || working >= 2) return send(429)
@@ -210,7 +283,14 @@ export function schoolApi(pool: Pool): Connect.NextHandleFunction {
     }
     try {
       const result = await transaction(pool, (c) =>
-        route(c, path, id, req.headers['x-context'] as string | undefined, data),
+        route(
+          c,
+          path,
+          id,
+          req.headers['x-context'] as string | undefined,
+          req.headers['x-school'] as string | undefined,
+          data,
+        ),
       )
       if (auth && result.status >= 400) failures.push(Date.now())
       if (result.cookie !== undefined)

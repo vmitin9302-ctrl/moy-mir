@@ -7,6 +7,9 @@ const allowed: Record<Role, Kind[]> = {
   director: [],
   teacher: ['school', 'task', 'note'],
   parent: ['result', 'reply'],
+  tutor: [],
+  speech: [],
+  psychologist: [],
   expert: ['tip'],
 }
 export function journal(path: string) {

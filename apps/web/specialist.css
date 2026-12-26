@@ -1,0 +1,107 @@
+.sp-work {
+  margin-top: 24px;
+  overflow-wrap: anywhere;
+}
+.mm .sp-work h2 {
+  margin: 0;
+}
+.mm .sp-work p {
+  font-size: 16px;
+  max-width: none;
+  margin: 8px 0 14px;
+}
+.mm .sp-work .desk {
+  margin-top: 20px;
+  gap: 22px;
+}
+.sp-work form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.sp-work .panel > strong {
+  font-size: 20px;
+  font-weight: 850;
+}
+.sp-work .sp-instruction {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 15px;
+  font-size: 16px;
+  border-radius: 16px;
+  background: #e3f4ee;
+}
+.sp-work svg {
+  flex-shrink: 0;
+}
+.sp-work .sp-speech {
+  background: #e3f1fc;
+}
+.sp-work .sp-psychologist {
+  background: #f2eaff;
+}
+.mm .sp-work .sp-family {
+  background: #fffaeb;
+  border-color: #f3e9cb;
+  margin-bottom: 20px;
+}
+.sp-work .sp-family button {
+  text-align: left;
+}
+.sp-log ol {
+  padding: 0;
+  list-style: none;
+  margin-block: 12px;
+}
+.sp-log li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 9px 12px;
+  margin-bottom: 5px;
+  color: #154c49;
+  font-size: 16px;
+  font-weight: 750;
+  border-radius: 10px;
+  background: #edf6f4;
+}
+.sp-log time {
+  font-size: 14px;
+  font-weight: 600;
+}
+.mm .sp-log label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  font-size: 16px;
+}
+.mm .sp-log input {
+  width: 20px;
+  height: 20px;
+  accent-color: #08746d;
+}
+.sp-log article {
+  margin-top: 12px;
+}
+.mm .sp-work article strong {
+  font-size: 17px;
+}
+.mm .sp-work .panel {
+  min-width: 0;
+}
+.mm .sp-work textarea {
+  font-weight: 500;
+}
+@media (max-width: 460px) {
+  .sp-work .panel button {
+    font-size: 15px;
+  }
+  .sp-work .panel select {
+    font-size: 16px;
+    min-height: 46px;
+    padding: 8px;
+  }
+}

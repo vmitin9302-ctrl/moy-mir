@@ -8,10 +8,12 @@ if (process.env.MM_TEST_DIR) {
 }
 const pool = runtime()
 const version = await pool.query(
-  "SELECT to_regclass('diary_versions') IS NOT NULL AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='accounts'::regclass AND attname='totp_secret') AS ready",
+  "SELECT to_regclass('family_links') IS NOT NULL AND to_regclass('diary_versions') IS NOT NULL AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='accounts'::regclass AND attname='totp_secret') AS ready",
 )
 if (!version.rows[0].ready) throw Error('Выполните pnpm db:setup')
-const check = await pool.query("SELECT row_security_active('entries') AS rls")
+const check = await pool.query(
+  "SELECT bool_and(row_security_active(t::regclass)) AS rls FROM unnest(ARRAY['entries','diary_versions','route_goals','route_updates','diary_files','specialist_notes']) t",
+)
 if (!check.rows[0].rls) throw Error('Требуется роль PostgreSQL с активной защитой строк')
 const server = await preview({
   root: 'apps/web',

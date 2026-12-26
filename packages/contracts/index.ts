@@ -1,6 +1,9 @@
 export const roles = {
   teacher: 'Учитель',
   parent: 'Родитель',
+  speech: 'Логопед',
+  tutor: 'Тьютор',
+  psychologist: 'Психолог',
   expert: 'Дефектолог',
   director: 'Директор',
   admin: 'Администратор',
@@ -17,7 +20,14 @@ export const categories = {
   advice: 'Рекомендации',
 }
 export type Category = keyof typeof categories
+export type DiaryUpload = {
+  name: string
+  mime: 'image/png' | 'image/jpeg' | 'text/plain'
+  base64: string
+}
+export type DiaryFile = Omit<DiaryUpload, 'base64'> & { id: number; size: number }
 export type DiaryOptions = {
+  attachments?: DiaryUpload[]
   category?: Category
   visibility?: 'family' | 'staff'
   replyTo?: number
@@ -27,6 +37,7 @@ export type Role = keyof typeof roles
 export const children = ['Аня', 'Миша']
 export type Kind = 'school' | 'task' | 'result' | 'note' | 'tip' | 'reply'
 export type Entry = {
+  attachments?: DiaryFile[]
   category?: Category
   visibility?: 'family' | 'staff'
   replyTo?: number | null
@@ -54,6 +65,7 @@ export type SchoolProfile = {
   pupils: Pupil[]
 }
 export type SchoolSession = {
+  family?: SchoolProfile[]
   mfa: boolean
   login: string
   profile: SchoolProfile

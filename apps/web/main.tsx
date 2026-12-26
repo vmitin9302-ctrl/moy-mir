@@ -28,6 +28,10 @@ import {
   type Kind,
   type DiaryOptions,
 } from '../../packages/contracts'
+import { Family } from './Family'
+import { AttachmentPicker, readAttachments } from './Attachments'
+const Routes = lazy(() => import('./Routes'))
+const Specialist = lazy(() => import('./Specialist'))
 const Admin = lazy(() => import('./Admin'))
 const Lesson = lazy(() => import('../../packages/lesson-engine/Lesson'))
 const title = 'Поможем Тоше собрать урожай'
@@ -38,6 +42,9 @@ const profiles = [
 ] as const
 const templates = {
   teacher: 'Сегодня различали фрукты и овощи, искали пары и считали до трёх.',
+  tutor: 'Предложите выбрать, какое дело выполнить самостоятельно, а какое вместе.',
+  speech: 'Назовите знакомый предмет и дайте ребёнку время ответить словом или жестом.',
+  psychologist: 'Обсудите вместе, что сегодня порадовало ребёнка.',
   expert: 'Предложите ребёнку разложить яблоки и морковь по двум мискам. Сначала покажите один пример.',
   parent: 'Дома повторили счёт с настоящими яблоками.',
 }
@@ -52,8 +59,22 @@ function Brand() {
     </strong>
   )
 }
-function App({ session, logout, account, expire, refresh }: Partial<SchoolActions>) {
-  const profile = session?.profile
+function SchoolDesk(actions: SchoolActions) {
+  const [school, change] = useState(actions.session.profile.schoolId)
+  const profile = actions.session.family?.find((p) => p.schoolId === school) ?? actions.session.profile
+  return <App key={profile.schoolId} {...actions} currentSchool={profile.schoolId} change={change} />
+}
+function App({
+  session,
+  logout,
+  account,
+  expire,
+  refresh,
+  currentSchool,
+  change,
+}: Partial<SchoolActions> & { currentSchool?: number; change?: (school: number) => void }) {
+  const profile = session?.family?.find((p) => p.schoolId === currentSchool) ?? session?.profile
+  const [tab, setTab] = useState('Дневник')
   const pupils = profile
     ? profile.pupils
     : children.map((name, child) => ({ name, child, className: '' }))
@@ -66,6 +87,7 @@ function App({ session, logout, account, expire, refresh }: Partial<SchoolAction
   const [text, write] = useState('')
   const [help, setHelp] = useState('Самостоятельно')
   const [error, fail] = useState(false)
+  const [fileError, fileWarning] = useState(false)
   const [practice, train] = useState(false)
   const [busy, lock] = useState(false)
   const [done, finish] = useState(false)
@@ -77,7 +99,9 @@ function App({ session, logout, account, expire, refresh }: Partial<SchoolAction
       const r = await fetch(session ? '/api/journal' : '/api/demo', {
         method: kind ? 'POST' : 'GET',
         headers: {
-          ...(session ? { 'X-Context': current!.context } : { 'X-Demo': key }),
+          ...(session
+            ? { 'X-Context': current!.context, 'X-School': String(profile!.schoolId) }
+            : { 'X-Demo': key }),
           'Content-Type': 'application/json',
         },
         body: kind
@@ -93,6 +117,11 @@ function App({ session, logout, account, expire, refresh }: Partial<SchoolAction
       })
       if (session && [401, 403].includes(r.status)) {
         expire?.()
+        return false
+      }
+      fileWarning(false)
+      if ((r.status === 400 || r.status === 413) && options?.attachments?.length) {
+        fileWarning(true)
         return false
       }
       if (!r.ok) throw Error()
@@ -421,8 +450,26 @@ function App({ session, logout, account, expire, refresh }: Partial<SchoolAction
         </>
       ) : (
         <>
+          {fileError && (
+            <p role="alert">
+              Запись не сохранена. Проверьте файлы. Нужен непустой текст UTF-8 или изображение до 8
+              мегапикселей. Каждый файл должен занимать до 512 КБ после обработки.
+            </p>
+          )}
           <div className="top">
-            <h1>{teacher ? 'Кабинет учителя' : home ? 'Семейный дневник' : 'Кабинет дефектолога'}</h1>
+            <h1>
+              {teacher
+                ? 'Кабинет учителя'
+                : home
+                  ? 'Семейный дневник'
+                  : role === 'tutor'
+                    ? 'Кабинет тьютора'
+                    : role === 'speech'
+                      ? 'Кабинет логопеда'
+                      : role === 'psychologist'
+                        ? 'Кабинет психолога'
+                        : 'Кабинет дефектолога'}
+            </h1>
             <div className="switch">
               {pupils.map(({ name, className, child: i }) => (
                 <button
@@ -431,6 +478,7 @@ function App({ session, logout, account, expire, refresh }: Partial<SchoolAction
                   disabled={busy}
                   aria-pressed={i === child}
                   onClick={() => {
+                    fileWarning(false)
                     pick(i)
                     write('')
                     finish(false)
@@ -443,6 +491,57 @@ function App({ session, logout, account, expire, refresh }: Partial<SchoolAction
               ))}
             </div>
           </div>
+          {home && session && profile && change && expire && refresh && (
+            <Family
+              session={session}
+              current={profile.schoolId}
+              busy={busy}
+              change={change}
+              expire={expire}
+              refresh={refresh}
+            />
+          )}
+          {selected && session && (
+            <nav className="switch sections" aria-label="Разделы ученика">
+              {['Дневник', 'Индивидуальный маршрут', ...(!teacher && !home ? ['Практика'] : [])].map(
+                (name) => (
+                  <button
+                    key={name}
+                    disabled={busy}
+                    aria-pressed={tab === name}
+                    onClick={() => {
+                      if (tab !== name) {
+                        if (text && !confirm('Перейти в другой раздел и удалить черновик записи?'))
+                          return
+                        write('')
+                        setTab(name)
+                      }
+                    }}
+                  >
+                    {name}
+                  </button>
+                ),
+              )}
+            </nav>
+          )}
+          {selected && session && profile && expire && tab !== 'Дневник' && (
+            <Suspense fallback={<p>Открываем раздел…</p>}>
+              {tab === 'Практика' ? (
+                <Specialist
+                  key={child}
+                  session={{ ...session, profile }}
+                  pupil={selected}
+                  expire={expire}
+                  recommend={(value) => {
+                    write(value)
+                    setTab('Дневник')
+                  }}
+                />
+              ) : (
+                <Routes key={child} session={{ ...session, profile }} pupil={selected} expire={expire} />
+              )}
+            </Suspense>
+          )}
           {!selected && <p>Нет доступных учеников. Обратитесь к директору школы.</p>}
           {selected && done && (
             <p className="success" role="status">
@@ -452,7 +551,7 @@ function App({ session, logout, account, expire, refresh }: Partial<SchoolAction
                 : 'Урок завершён. Можно назначить задание и заполнить дневник.'}
             </p>
           )}
-          {selected && (
+          {selected && tab === 'Дневник' && (
             <section className="desk">
               <div>
                 {(teacher || (home && open)) && (
@@ -505,7 +604,14 @@ function App({ session, logout, account, expire, refresh }: Partial<SchoolAction
                   className="panel"
                   onSubmit={async (e) => {
                     e.preventDefault()
-                    const fields = new FormData(e.currentTarget)
+                    const form = e.currentTarget
+                    const fields = new FormData(form)
+                    lock(true)
+                    const attachments = profile ? await readAttachments(form) : []
+                    if (!attachments) {
+                      lock(false)
+                      return
+                    }
                     if (
                       await sync(
                         teacher ? 'note' : home ? 'reply' : 'tip',
@@ -513,13 +619,16 @@ function App({ session, logout, account, expire, refresh }: Partial<SchoolAction
                         session,
                         profile
                           ? {
+                              attachments,
                               category: fields.get('category') as DiaryOptions['category'],
                               visibility: fields.get('visibility') === 'staff' ? 'staff' : 'family',
                             }
                           : undefined,
                       )
-                    )
+                    ) {
+                      form.reset()
                       write('')
+                    }
                   }}
                 >
                   {profile && (
@@ -554,6 +663,7 @@ function App({ session, logout, account, expire, refresh }: Partial<SchoolAction
                       </select>
                     </label>
                   )}
+                  {profile && <AttachmentPicker disabled={busy} />}
                   <textarea
                     aria-label="Текст записи"
                     maxLength={900}
@@ -566,7 +676,15 @@ function App({ session, logout, account, expire, refresh }: Partial<SchoolAction
                       type="button"
                       className="back"
                       onClick={() =>
-                        write(teacher ? templates.teacher : home ? templates.parent : templates.expert)
+                        write(
+                          teacher
+                            ? templates.teacher
+                            : home
+                              ? templates.parent
+                              : role === 'tutor' || role === 'speech' || role === 'psychologist'
+                                ? templates[role]
+                                : templates.expert,
+                        )
                       }
                     >
                       Вставить шаблон
@@ -589,6 +707,8 @@ function App({ session, logout, account, expire, refresh }: Partial<SchoolAction
                 </h2>
                 <Diary
                   key={child}
+                  context={session?.context}
+                  schoolId={profile?.schoolId}
                   school={!!profile}
                   list={list}
                   busy={busy}
@@ -614,7 +734,7 @@ createRoot(document.getElementById('root')!).render(
             <Admin {...actions} />
           </Suspense>
         ) : (
-          <App {...actions} />
+          <SchoolDesk {...actions} />
         )
       }
     </School>

@@ -36,7 +36,10 @@ try {
     Invoke-StudySql $source "CREATE ROLE $role NOLOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT;"
     $roleCreated = $true
     $env:PGCLIENTENCODING = 'UTF8'
-    $updates = foreach ($file in @('002_admin','003_diary','004_mfa')) {
+    $updates = foreach ($file in @(
+        '002_admin','003_diary','004_mfa','005_family',
+        '006_routes','007_attachments','008_specialist'
+    )) {
         $sql = [IO.File]::ReadAllText((Join-Path $root "packages/database/$file.sql"))
         $sql.Replace('@schema','moy_mir').Replace('@runtime',$role)
         "INSERT INTO migrations(version) VALUES ($([int]$file.Substring(0,3)));"
@@ -59,6 +62,20 @@ INSERT INTO accounts(login,school,role) VALUES ('synthetic.parent',1,'parent');
 INSERT INTO membership(account,school,child) VALUES (2,1,0);
 INSERT INTO entries(school,child,author,kind,body,visibility) VALUES (1,0,1,'note','Staff only','staff');
 INSERT INTO diary_versions(entry,body) VALUES (2,'Edited note');
+INSERT INTO schools(name) VALUES ('Second school');
+INSERT INTO accounts(login,school,role) VALUES ('second.parent',2,'parent'),('synthetic.speech',1,'speech');
+INSERT INTO family_links(owner_id,member_id,school) VALUES (2,3,2);
+INSERT INTO membership(account,school,child) VALUES (4,1,0);
+INSERT INTO route_goals(school,child,author,title,steps,starts,ends)
+VALUES (1,0,1,'Sort fruit',ARRAY['Apple','Pear'],'2026-01-01','2026-02-01');
+INSERT INTO route_updates(school,child,author,goal,kind,body,completed,recommendation)
+VALUES (1,0,4,1,'review','Apple',1,'Try pear');
+INSERT INTO route_updates(school,child,author,goal,kind,body)
+VALUES (1,0,2,1,'observation','Home practice');
+INSERT INTO diary_files(entry,slot,name,mime,content)
+VALUES (2,1,'note.txt','text/plain',convert_to('Staff attachment','UTF8'));
+INSERT INTO specialist_notes(school,child,author,discipline,skill,exercise,level,note)
+VALUES (1,0,4,'speech','Naming','Picture','hint','Private note');
 "@
     & (Join-Path $bin 'pg_dump.exe') @connection -Fc --schema=moy_mir -f $archive -d $source
     if ($LASTEXITCODE) { throw 'pg_dump failed.' }
@@ -73,18 +90,51 @@ SELECT count(*) FROM sessions WHERE verified;
 SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid = 'entries'::regclass;
 SELECT count(*) FROM pg_policies WHERE schemaname = 'moy_mir' AND tablename = 'entries';
 SELECT count(*) FROM pg_tables WHERE schemaname = 'moy_mir';
+SELECT count(*) FROM pg_class WHERE relnamespace='moy_mir'::regnamespace
+  AND relrowsecurity AND relforcerowsecurity
+  AND relname IN ('entries','diary_versions','route_goals','route_updates','diary_files','specialist_notes');
 SET ROLE $role;
 SELECT has_table_privilege('entries','INSERT') AND NOT has_table_privilege('entries','DELETE');
+SELECT count(*) FROM unnest(ARRAY['route_goals','route_updates','diary_files','specialist_notes']) AS obj
+  WHERE has_table_privilege(obj,'SELECT') AND has_table_privilege(obj,'INSERT')
+  AND NOT has_table_privilege(obj,'UPDATE') AND NOT has_table_privilege(obj,'DELETE');
+SELECT count(*) FROM family_links WHERE owner_id=2 AND member_id=3 AND school=2;
 SET mm.account = 1;
 SELECT count(*) FROM entries;
 SELECT body FROM diary_versions;
+SELECT convert_from(content,'UTF8') FROM diary_files;
+SELECT count(*) FROM specialist_notes;
+SELECT body FROM route_updates WHERE kind='observation';
 SET mm.account = 2;
 SELECT body FROM entries;
 SELECT count(*) FROM diary_versions;
+SELECT count(*) FROM diary_files;
+SELECT count(*) FROM specialist_notes;
+SELECT g.title,g.steps[u.completed],u.recommendation FROM route_goals g
+  JOIN route_updates u ON u.goal=g.id WHERE u.kind='review';
 SET mm.account = 3;
 SELECT count(*) FROM entries;
+SELECT count(*) FROM route_goals;
+SELECT count(*) FROM route_updates;
+SET mm.account = 4;
+SELECT note FROM specialist_notes;
+RESET ROLE;
+UPDATE accounts SET active=false WHERE id=3;
+SELECT count(*) FROM family_links;
 "@
-    if (($checks -join '|') -ne '1,2,3,4|1|2|0|t|4|10|t|2|Edited note|Synthetic note|0|0') { throw 'Restored schema, grants, data or RLS checks failed.' }
+    $expected = @(
+        '1,2,3,4,5,6,7,8','1','4','0','t','4','15','6',
+        't','4','1',
+        '2','Edited note','Staff attachment','0','Home practice',
+        'Synthetic note','0','0','0','Sort fruit|Apple|Try pear',
+        '0','0','0','Private note','0'
+    )
+    if ($checks.Count -ne $expected.Count) { throw "Unexpected number of verification rows: $($checks.Count)" }
+    for ($i = 0; $i -lt $expected.Count; $i++) {
+        if ($checks[$i] -cne $expected[$i]) {
+            throw "Restored-data check $($i+1) expected '$($expected[$i])', got '$($checks[$i])'."
+        }
+    }
 } finally {
     try {
         foreach ($db in $databaseCreated) { Invoke-StudySql postgres "DROP DATABASE $db;" }
@@ -95,4 +145,4 @@ SELECT count(*) FROM entries;
         $env:PGCLIENTENCODING = $oldEncoding
     }
 }
-Write-Host 'Restored synthetic data, migrations 1-4, 10 tables, grants and RLS. Temporary databases, role and archive removed.'
+Write-Host 'Restored synthetic data, migrations 1-8, 15 tables, grants and RLS. Temporary databases, role and archive removed.'

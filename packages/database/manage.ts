@@ -81,7 +81,15 @@ export async function manage(
           writeFileSync(invitesFile + '.pending', JSON.stringify(invites, null, 2), { mode: 0o600 })
           await c.query('INSERT INTO migrations(version) VALUES(1)')
         }
-        for (const file of ['002_admin', '003_diary', '004_mfa']) {
+        for (const file of [
+          '002_admin',
+          '003_diary',
+          '004_mfa',
+          '005_family',
+          '006_routes',
+          '007_attachments',
+          '008_specialist',
+        ]) {
           const version = Number(file.slice(0, 3))
           if ((await c.query('SELECT 1 FROM migrations WHERE version=$1', [version])).rowCount) continue
           const sql = readFileSync('packages/database/' + file + '.sql', 'utf8')
@@ -121,7 +129,7 @@ export async function manage(
           if (
             !/^[a-z0-9][a-z0-9._-]{2,63}$/.test(login) ||
             !kind ||
-            !['teacher', 'expert', 'parent'].includes(kind) ||
+            !['teacher', 'expert', 'speech', 'psychologist', 'tutor', 'parent'].includes(kind) ||
             !scope ||
             !/^\d+(,\d+)*$/.test(scope)
           )

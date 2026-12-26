@@ -6,6 +6,7 @@ if (!/^school-test-[a-f0-9-]{36}$/.test(process.env.MM_TEST_DIR)) {
   throw new Error('Для школьных тестов нужен отдельный каталог school-test-<UUID>.')
 }
 export default defineConfig({
+  workers: 1,
   testDir: '.',
   outputDir: resolve('test-results', 'school-run'),
   timeout: 90000,

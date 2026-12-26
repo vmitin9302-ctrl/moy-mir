@@ -1,3 +1,4 @@
+import { AttachmentPicker, DownloadFile, readAttachments } from './Attachments'
 import { useState } from 'react'
 import { categories, roles, type DiaryOptions, type Entry, type Kind } from '../../packages/contracts'
 import './diary.css'
@@ -22,10 +23,12 @@ type Props = {
   list: Entry[]
   busy: boolean
   school: boolean
+  context?: string
+  schoolId?: number
   submit: (kind: Kind, body: string, options: DiaryOptions) => Promise<boolean>
 }
 
-export function Diary({ list, busy, school, submit }: Props) {
+export function Diary({ list, busy, school, context, schoolId, submit }: Props) {
   const [query, search] = useState('')
   const [filter, select] = useState('')
   const [draft, compose] = useState<{ id: number; edit: boolean }>()
@@ -87,6 +90,10 @@ export function Diary({ list, busy, school, submit }: Props) {
               <strong>{e.replyTo ? 'Ответ' : labels[e.kind]}</strong>
               {e.replyTo && <blockquote>{lookup.get(e.replyTo)?.body.slice(0, 100)}</blockquote>}
               <div>{e.body}</div>
+              {context &&
+                e.attachments?.map((file) => (
+                  <DownloadFile key={file.id} file={file} context={context} schoolId={schoolId} />
+                ))}
               {!!e.history?.length && (
                 <details>
                   <summary>История изменений ({e.history.length})</summary>
@@ -105,12 +112,14 @@ export function Diary({ list, busy, school, submit }: Props) {
                     onSubmit={async (event) => {
                       event.preventDefault()
                       const body = String(new FormData(event.currentTarget).get('body')).trim()
+                      const attachments = draft.edit ? [] : await readAttachments(event.currentTarget)
                       if (
+                        attachments &&
                         body &&
                         (await submit(
                           draft.edit ? e.kind : 'reply',
                           body,
-                          draft.edit ? { editId: e.id } : { replyTo: e.id },
+                          draft.edit ? { editId: e.id } : { replyTo: e.id, attachments },
                         ))
                       )
                         compose(undefined)
@@ -129,6 +138,7 @@ export function Diary({ list, busy, school, submit }: Props) {
                       maxLength={1000}
                       defaultValue={draft.edit ? e.body : ''}
                     />
+                    {!draft.edit && <AttachmentPicker disabled={busy} />}
                     <div className="row">
                       <button
                         disabled={busy}

@@ -31,6 +31,9 @@ const labels = {
   teacher: 'Учитель',
   parent: 'Родитель',
   expert: 'Дефектолог',
+  speech: 'Логопед',
+  tutor: 'Тьютор',
+  psychologist: 'Психолог',
 }
 type Section = keyof typeof sections
 type Account = AdminState['accounts'][number]
@@ -490,6 +493,9 @@ export default function Admin({ session, logout, account, expire }: SchoolAction
                             <option value="teacher">Учитель</option>
                             <option value="parent">Родитель</option>
                             <option value="expert">Дефектолог</option>
+                            <option value="speech">Логопед</option>
+                            <option value="tutor">Тьютор</option>
+                            <option value="psychologist">Психолог</option>
                           </select>
                         </label>
                       )}

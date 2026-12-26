@@ -1,3 +1,4 @@
+import { prepareFiles, saveFiles } from './attachments.ts'
 import type { PoolClient } from 'pg'
 import {
   categories,
@@ -11,6 +12,9 @@ const allowed: Record<Role, Kind[]> = {
   teacher: ['note', 'task', 'school', 'reply'],
   parent: ['reply', 'result'],
   expert: ['tip', 'reply'],
+  tutor: ['tip', 'reply'],
+  speech: ['tip', 'reply'],
+  psychologist: ['tip', 'reply'],
   admin: [],
   director: [],
 }
@@ -58,6 +62,9 @@ export async function diary(c: PoolClient, user: Identity, action?: Omit<Action,
       return { status: 400 }
     if (visibility === 'staff' && (user.role === 'parent' || !['tip', 'note', 'reply'].includes(kind)))
       return { status: 403 }
+    const files = await prepareFiles(action.attachments)
+    if (!files || (files.length && (editId !== undefined || !['note', 'tip', 'reply'].includes(kind))))
+      return { status: 400 }
     if (replyTo !== undefined) {
       const original = (
         await c.query('SELECT category,visibility FROM entries WHERE school=$1 AND child=$2 AND id=$3', [
@@ -104,8 +111,8 @@ export async function diary(c: PoolClient, user: Identity, action?: Omit<Action,
       }
     }
     if (!duplicate && !editId) {
-      await c.query(
-        'INSERT INTO entries(school,child,author,kind,body,assignment,category,visibility,reply_to) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+      const inserted = await c.query(
+        'INSERT INTO entries(school,child,author,kind,body,assignment,category,visibility,reply_to) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id',
         [
           user.school,
           child,
@@ -118,11 +125,14 @@ export async function diary(c: PoolClient, user: Identity, action?: Omit<Action,
           replyTo ?? null,
         ],
       )
+      await saveFiles(c, inserted.rows[0].id, files)
       await c.query('INSERT INTO audit(account,event) VALUES($1,$2)', [user.id, 'journal.' + kind])
     }
   }
   const { rows } = await c.query(
     `SELECT e.id,e.child,e.kind,e.body,e.assignment,a.role, e.category,e.visibility,e.reply_to AS "replyTo", e.author=$3 AS mine,
+  ARRAY(SELECT json_build_object('id',f.id,'name',f.name,'mime',f.mime,'size',octet_length(f.content))
+        FROM diary_files f WHERE f.entry=e.id ORDER BY f.slot) AS attachments,
   ARRAY(SELECT json_build_object('body',v.body,'created',floor(extract(epoch from v.created)*1000)::double precision)
         FROM diary_versions v WHERE v.entry=e.id ORDER BY v.id DESC) AS versions,
   floor(extract(epoch from e.created)*1000)::double precision AS created

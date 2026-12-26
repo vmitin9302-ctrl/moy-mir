@@ -7,7 +7,7 @@ export type AdminPupil = {
   classId: number
   archived: boolean
 }
-export type ManagedRole = 'teacher' | 'parent' | 'expert' | 'director'
+export type ManagedRole = 'teacher' | 'parent' | 'expert' | 'speech' | 'psychologist' | 'tutor' | 'director'
 export type AdminAccount = {
   id: number
   school: number

@@ -5,7 +5,7 @@ import type { Identity } from './diary.ts'
 
 const numeric = (x: unknown, min = 1): x is number =>
   typeof x === 'number' && Number.isInteger(x) && x >= min && x <= 2147483647
-const staff = ['teacher', 'parent', 'expert']
+const staff = ['teacher', 'parent', 'expert', 'speech', 'psychologist', 'tutor']
 class Rejected extends Error {
   status: number
   constructor(status: number) {
@@ -44,8 +44,8 @@ async function snapshot(c: PoolClient, school: number, platform: boolean): Promi
       `SELECT a.id,a.login,a.role,a.school,a.active,
       ARRAY(SELECT child FROM membership m WHERE m.account=a.id AND m.active ORDER BY child) AS children
       FROM accounts a WHERE ($1 AND a.role='director')
-      OR (NOT $1 AND a.school=$2 AND a.role IN ('teacher','parent','expert')) ORDER BY a.id`,
-      [platform, school],
+      OR (NOT $1 AND a.school=$2 AND a.role=ANY($3::text[])) ORDER BY a.id`,
+      [platform, school, staff],
     )
   ).rows
   return { schools, classes, pupils, accounts }
@@ -168,9 +168,9 @@ async function change(c: PoolClient, user: Identity, platform: boolean, cmd: Adm
         await c.query(
           `SELECT a.login,a.active FROM accounts a JOIN schools s ON s.id=a.school
           WHERE a.id=$1 AND NOT s.archived AND
-          (($2 AND a.role='director') OR (NOT $2 AND a.school=$3 AND a.role IN ('teacher','parent','expert')))
+          (($2 AND a.role='director') OR (NOT $2 AND a.school=$3 AND a.role=ANY($4::text[])))
           FOR UPDATE OF a`,
-          [target, platform, school],
+          [target, platform, school, staff],
         )
       ).rows[0]
       check(row, 403)
