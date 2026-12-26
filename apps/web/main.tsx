@@ -30,6 +30,7 @@ import {
 } from '../../packages/contracts'
 import { Family } from './Family'
 import { AttachmentPicker, readAttachments } from './Attachments'
+const Schedule = lazy(() => import('./Schedule'))
 const Routes = lazy(() => import('./Routes'))
 const Specialist = lazy(() => import('./Specialist'))
 const Admin = lazy(() => import('./Admin'))
@@ -503,30 +504,39 @@ function App({
           )}
           {selected && session && (
             <nav className="switch sections" aria-label="Разделы ученика">
-              {['Дневник', 'Индивидуальный маршрут', ...(!teacher && !home ? ['Практика'] : [])].map(
-                (name) => (
-                  <button
-                    key={name}
-                    disabled={busy}
-                    aria-pressed={tab === name}
-                    onClick={() => {
-                      if (tab !== name) {
-                        if (text && !confirm('Перейти в другой раздел и удалить черновик записи?'))
-                          return
-                        write('')
-                        setTab(name)
-                      }
-                    }}
-                  >
-                    {name}
-                  </button>
-                ),
-              )}
+              {[
+                'Дневник',
+                'Расписание',
+                'Индивидуальный маршрут',
+                ...(!teacher && !home ? ['Практика'] : []),
+              ].map((name) => (
+                <button
+                  key={name}
+                  disabled={busy}
+                  aria-pressed={tab === name}
+                  onClick={() => {
+                    if (tab !== name) {
+                      if (text && !confirm('Перейти в другой раздел и удалить черновик записи?')) return
+                      write('')
+                      setTab(name)
+                    }
+                  }}
+                >
+                  {name}
+                </button>
+              ))}
             </nav>
           )}
           {selected && session && profile && expire && tab !== 'Дневник' && (
             <Suspense fallback={<p>Открываем раздел…</p>}>
-              {tab === 'Практика' ? (
+              {tab === 'Расписание' ? (
+                <Schedule
+                  key={child}
+                  session={{ ...session, profile }}
+                  pupil={selected}
+                  expire={expire}
+                />
+              ) : tab === 'Практика' ? (
                 <Specialist
                   key={child}
                   session={{ ...session, profile }}

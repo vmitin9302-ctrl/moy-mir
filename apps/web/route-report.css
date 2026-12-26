@@ -1,0 +1,154 @@
+.mm .route-report {
+  max-width: 900px;
+  margin: 24px auto;
+}
+.report-controls,
+.report-summary,
+.report-title,
+.report-update > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.report-controls {
+  align-items: end;
+  margin-bottom: 20px;
+}
+.report-controls label {
+  flex: 1 1 165px;
+  font-size: 15px;
+  min-width: 0;
+}
+.mm .report-controls input {
+  margin-bottom: 0;
+  min-height: 48px;
+  min-width: 0;
+}
+.report-sheet {
+  background: white;
+  border: 1px solid #dbe8e5;
+  border-radius: 24px;
+  padding: clamp(18px, 4vw, 42px);
+}
+.mm .report-sheet h2 {
+  margin: 12px 0;
+  font-size: clamp(26px, 4vw, 36px);
+}
+.report-id {
+  font-size: 20px;
+  font-weight: 800;
+}
+.report-summary {
+  background: #e5f5f0;
+  border-radius: 18px;
+  padding: 18px;
+  color: #115750;
+  font-weight: 700;
+  margin: 22px 0 12px;
+}
+.report-summary strong {
+  display: block;
+  font-size: 22px;
+}
+.report-summary progress {
+  display: block;
+  width: 100%;
+  height: 12px;
+  accent-color: #087869;
+  margin: 5px 0;
+}
+.mm .report-sheet p,
+.mm .routes .report-help {
+  margin-top: 10px;
+}
+.mm .routes .report-help {
+  color: #526d7e;
+  font-size: 15px;
+}
+.report-goal {
+  border-top: 2px solid #dcebe7;
+  margin-top: 26px;
+  padding-top: 20px;
+}
+.report-title h3 {
+  font-size: 22px;
+  margin: 0;
+  flex: 1 1 200px;
+}
+.report-title b {
+  color: #0a7068;
+}
+.report-update {
+  margin-top: 18px;
+  padding-left: 14px;
+  border-left: 3px solid #c8e3da;
+}
+.mm .report-update p {
+  white-space: pre-wrap;
+  margin-top: 4px;
+}
+.mm .report-update .report-advice {
+  color: #0c605b;
+}
+@media (max-width: 640px) {
+  .report-controls label {
+    flex: 1 1 175px;
+  }
+  .report-controls button {
+    width: 100%;
+  }
+}
+@media print {
+  /* Keep only the ancestry of the live report and its printable content. */
+  body:has(.route-report) > :not(:has(.route-report)),
+  body :has(.route-report) > :not(.route-report):not(:has(.route-report)),
+  .route-report .report-controls,
+  .route-report .report-help,
+  .report-summary progress {
+    display: none !important;
+  }
+  body:has(.route-report),
+  body :has(.route-report),
+  .mm .route-report,
+  .report-sheet {
+    display: block !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    width: auto !important;
+    max-width: none !important;
+    overflow: visible !important;
+    border: 0 !important;
+    background: white !important;
+  }
+  .mm .route-report,
+  .mm .route-report * {
+    color: #111 !important;
+    font-size: 11pt;
+  }
+  .mm .report-sheet h2 {
+    font-size: 20pt;
+  }
+  .mm .report-title h3,
+  .mm .report-summary strong {
+    font-size: 14pt;
+  }
+  .report-summary {
+    border: 1px solid #777;
+    padding: 10px;
+  }
+  .report-summary,
+  .report-update {
+    break-inside: avoid;
+  }
+  .report-title,
+  .report-goal > small,
+  .report-update > div {
+    break-after: avoid;
+  }
+  .report-update p {
+    orphans: 3;
+    widows: 3;
+  }
+}

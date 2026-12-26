@@ -1,0 +1,331 @@
+.mm-week {
+  overflow-wrap: anywhere;
+}
+.mm .week-head,
+.week-controls,
+.week-tools,
+.week-room,
+.week-day h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.mm .week-head {
+  gap: 12px;
+  margin: 24px 0 18px;
+}
+.mm .week-head h2 {
+  margin: 0 auto 0 0;
+  line-height: 1.2;
+}
+.mm-week svg {
+  flex-shrink: 0;
+}
+.mm .week-head h2 svg {
+  color: #08756d;
+}
+.mm .week-controls {
+  gap: 0;
+  background: white;
+  box-shadow: 0 0 0 1px #d9e6e3;
+  border-radius: 16px;
+}
+.mm .week-controls button {
+  display: grid;
+  place-items: center;
+  min-width: 46px;
+  padding: 0 10px;
+  color: #116962;
+  background: none;
+}
+.mm .week-controls button:hover:not(:disabled),
+.mm .week-strip button:hover:not([aria-pressed='true']) {
+  background: #e3f3ef;
+}
+.mm .mm-week p {
+  font-size: 16px;
+  max-width: none;
+  margin: 0;
+}
+.mm .mm-week > p {
+  margin: 12px 0;
+}
+.week-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 20px;
+  align-items: start;
+}
+.mm .mm-week h3 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 850;
+}
+.mm .mm-week aside {
+  background: linear-gradient(150deg, #ebfaf4, white 70%);
+}
+.mm .mm-week aside dl {
+  display: grid;
+  gap: 12px;
+  margin: 20px 0;
+  font-size: 16px;
+}
+.mm .mm-week aside dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mm .mm-week aside dd {
+  margin: 0;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: #086761;
+}
+.mm .mm-week aside p {
+  border-top: 1px solid #d9e9e5;
+  padding-top: 14px;
+  font-size: 15px;
+}
+.week-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.mm .week-strip button {
+  display: grid;
+  place-items: center;
+  gap: 2px;
+  padding: 8px 0;
+  background: #f1f6f6;
+  font-size: 15px;
+  line-height: 1.25;
+  font-weight: 650;
+  border: 2px solid transparent;
+}
+.mm .week-strip button[aria-current='date'] {
+  border-color: #168375;
+}
+.mm .week-strip button[aria-pressed='true'] {
+  background: #09766e;
+  color: #fff;
+}
+.week-strip b {
+  font-size: 21px;
+  font-weight: 850;
+}
+.week-dots {
+  display: flex;
+  height: 6px;
+  gap: 3px;
+  margin-top: 3px;
+}
+.week-dots i {
+  width: 5px;
+  height: 5px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.mm .week-empty {
+  padding: 32px 0 14px;
+  text-align: center;
+}
+.mm .week-empty strong {
+  display: block;
+  font-size: 19px;
+  margin-bottom: 6px;
+}
+.mm .week-day {
+  margin-top: 22px;
+}
+.mm .week-day h3 {
+  padding-bottom: 10px;
+  border-bottom: 1px solid #dcebe7;
+  margin-bottom: 15px;
+  color: #146d65;
+  display: block;
+}
+.week-day h3::first-letter {
+  text-transform: uppercase;
+}
+.mm .week-day h3 span,
+.week-status,
+.week-off {
+  display: inline-block;
+  font-size: 14px;
+  font-weight: 800;
+  color: #09685e;
+  background: #e0f6ec;
+  border-radius: 10px;
+  padding: 5px 10px;
+}
+.mm .week-day h3 span {
+  margin-left: 12px;
+}
+.mm .week-day article {
+  display: grid;
+  grid-template-columns: 75px minmax(0, 1fr) minmax(152px, 31%);
+  gap: 14px;
+  align-items: start;
+  white-space: normal;
+}
+.week-time {
+  display: grid;
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.week-time b {
+  font-weight: 850;
+  font-size: 19px;
+}
+.week-info {
+  border-left: 3px solid #a3dcd0;
+  padding-left: 14px;
+}
+.mm .week-info strong {
+  margin: 0;
+  line-height: 1.3;
+}
+.week-room {
+  gap: 4px;
+  flex-wrap: nowrap;
+  color: #435f71;
+  font-size: 15px;
+  margin-top: 4px;
+}
+.week-tools {
+  gap: 6px 14px;
+}
+.mm .week-tools .back {
+  font-size: 16px;
+}
+.week-mark {
+  justify-self: end;
+}
+.mm .week-mark select {
+  font-size: 16px;
+  font-weight: 700;
+  max-width: 100%;
+  margin: 0;
+  padding: 10px 8px;
+  background: #f3f8fa;
+  border-color: #cedee2;
+  color: #23495c;
+  min-height: 46px;
+}
+.mm .week-mark small {
+  font-size: 14px;
+  display: block;
+  margin-top: 5px;
+}
+.week-cancelled .week-info {
+  border-color: #d5dddf;
+}
+.week-cancelled .week-info strong {
+  color: #536779;
+}
+.week-off {
+  background: #edf1f5;
+  color: #4e6071;
+}
+.mm .mm-week dialog {
+  border: none;
+  border-radius: 24px;
+  box-shadow: 0 24px 60px #17344a25;
+  color: inherit;
+  width: min(500px, 94vw);
+  max-width: 94vw;
+  max-height: 90dvh;
+  padding: clamp(16px, 4vw, 28px);
+}
+.mm-week dialog::backdrop {
+  background: #18384d73;
+}
+.mm .mm-week dialog form,
+.mm .mm-week dialog h2 {
+  margin: 0;
+}
+.mm .mm-week dialog small {
+  display: block;
+  margin: 4px 0 18px;
+}
+.mm .mm-week dialog p {
+  margin: 12px 0;
+}
+.mm .mm-week dialog input {
+  min-width: 0;
+  max-width: 100%;
+}
+.mm .mm-week dialog .week-tools {
+  justify-content: space-between;
+  margin-top: 16px;
+}
+.week-times {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: 14px;
+}
+@media (max-width: 950px) {
+  .week-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mm .mm-week aside dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 26px;
+  }
+}
+@media (max-width: 660px) {
+  .mm .week-day article {
+    grid-template-columns: 61px minmax(0, 1fr);
+    gap: 8px;
+  }
+  .week-mark {
+    grid-column: 2;
+    justify-self: start;
+    max-width: 100%;
+    padding-left: 12px;
+  }
+  .mm .week-head {
+    margin-top: 18px;
+  }
+  .mm .week-head h2 {
+    width: 100%;
+  }
+  .mm .week-controls {
+    flex: 1;
+    justify-content: space-between;
+  }
+  .mm .week-strip {
+    gap: 3px;
+  }
+  .mm .week-strip button {
+    border-radius: 11px;
+  }
+  .mm .week-body {
+    padding: 14px;
+  }
+  .week-info {
+    padding-left: 10px;
+  }
+  .mm .week-tools {
+    gap: 0 14px;
+  }
+  .mm .mm-week aside dl {
+    grid-template-columns: 1fr;
+  }
+  .mm .week-controls button {
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 470px) {
+  .mm .week-head .primary {
+    width: 100%;
+  }
+  .week-times {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .mm .week-tools .primary {
+    padding-inline: 12px;
+  }
+}

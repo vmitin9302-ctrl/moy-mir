@@ -1,6 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   ArrowRight,
+  BookOpen,
+  X,
   Check,
   LockKeyhole,
   MessageCircle,
@@ -11,6 +13,7 @@ import {
 import type { Pupil, SchoolSession } from '../../packages/contracts'
 import {
   programs,
+  browse,
   levels,
   type Discipline,
   type Observation,
@@ -23,7 +26,7 @@ type Props = {
   expire: () => void
   recommend: (text: string) => void
 }
-const icons = { expert: Puzzle, speech: MessageCircle, psychologist: Sprout,tutor: ArrowRight }
+const icons = { expert: Puzzle, speech: MessageCircle, psychologist: Sprout, tutor: ArrowRight }
 
 export default function Specialist(props: Props) {
   const { session, pupil } = props
@@ -34,6 +37,104 @@ export default function Specialist(props: Props) {
     return null
   // Discard unfinished private notes when switching pupil or account.
   return <Workspace key={session.context + ':' + pupil.child} {...props} />
+}
+
+function Library({
+  role,
+  pick,
+}: {
+  role: Discipline
+  pick: (skill: string, exercise: string) => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [query, search] = useState('')
+  const [skillFilter, narrow] = useState('')
+  const matches = browse(role, query, skillFilter)
+  const Icon = icons[role]
+  return (
+    <>
+      <button className="back" type="button" onClick={() => dialog.current?.showModal()}>
+        <BookOpen size={20} />
+        Библиотека упражнений
+      </button>
+      <dialog className="sp-library" aria-labelledby="library-title" ref={dialog}>
+        <div className="sp-library-bar">
+          <div className="row">
+            <h2 id="library-title">Библиотека упражнений</h2>
+            <button
+              type="button"
+              className="back"
+              aria-label="Закрыть библиотеку"
+              onClick={() => dialog.current?.close()}
+            >
+              <X />
+            </button>
+          </div>
+          <div className="sp-library-search">
+            <input
+              type="search"
+              aria-label="Поиск упражнений"
+              placeholder="Название или ключевые слова"
+              value={query}
+              onChange={(e) => search(e.target.value)}
+            />
+            <select
+              aria-label="Фильтр по навыку"
+              value={skillFilter}
+              onChange={(e) => narrow(e.target.value)}
+            >
+              <option value="">Все навыки</option>
+              {programs[role].map((topic) => (
+                <option key={topic.id} value={topic.id}>
+                  {topic.title}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="row">
+            <small role="status">
+              {matches.length ? 'Найдено упражнений · ' + matches.length : 'Упражнений не найдено'}
+            </small>
+            {(query || skillFilter) && (
+              <button
+                type="button"
+                className="back"
+                onClick={() => {
+                  search('')
+                  narrow('')
+                }}
+              >
+                Сбросить
+              </button>
+            )}
+          </div>
+        </div>
+        <div className="sp-catalog" key={query + ':' + skillFilter}>
+          {matches.map(({ skill, item }) => (
+            <button
+              key={skill.id + ':' + item.id}
+              type="button"
+              aria-label={item.name}
+              onClick={() => {
+                pick(skill.id, item.id)
+                dialog.current?.close()
+              }}
+            >
+              <span className="sp-tag">
+                <Icon size={17} />
+                {skill.title}
+              </span>
+              <strong>{item.name}</strong>
+              <span>{item.focus}</span>
+              <span className="sp-tag">
+                Выбрать <ArrowRight size={17} />
+              </span>
+            </button>
+          ))}
+        </div>
+      </dialog>
+    </>
+  )
 }
 
 function Workspace({ session, pupil, expire, recommend }: Props) {
@@ -127,6 +228,16 @@ function Workspace({ session, pupil, expire, recommend }: Props) {
             <strong>
               {pupil.name} · {pupil.className}
             </strong>
+            <fieldset disabled={busy || !!note.trim()} className="sp-open">
+              <Library
+                role={role}
+                pick={(topic, exercise) => {
+                  chooseSkill(topic)
+                  chooseTask(exercise)
+                  mark(false)
+                }}
+              />
+            </fieldset>
             <label>
               Навык
               <select

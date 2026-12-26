@@ -53,6 +53,76 @@ test('PostgreSQL: семья, маршруты, файлы и специалис
     session.family.map((p) => [p.schoolId, p.children]),
     [[2, [1]]],
   )
+  const timetable = (h, data) => request('schedule', h, data)
+  await t.test('расписание защищено от пересечений у ребёнка и ведущего', async () => {
+    await manage('create', 'second.staff', 'Рябина', 'speech', '1')
+    const staff = await activate(JSON.parse(readFileSync(join(localDir(), 'reset.json'), 'utf8')).code)
+    const lesson = {
+      kind: 'create',
+      child: 1,
+      title: 'Осенний сад',
+      room: '12',
+      date: '2020-10-01',
+      start: '10:00',
+      minutes: 30,
+    }
+    for (const bad of [
+      { minutes: 0 },
+      { start: '23:59' },
+      { date: '2020-02-30' },
+      { title: ' ' },
+      { mark: 'present' },
+      { role: 'teacher' },
+    ])
+      assert.equal((await timetable(teacher, { ...lesson, ...bad })).status, 400)
+    assert.equal((await timetable(remote, lesson)).status, 403)
+    assert.equal((await timetable(staff, { ...lesson, child: 0 })).status, 403)
+    const simultaneous = await Promise.all([timetable(teacher, lesson), timetable(staff, lesson)])
+    assert.deepEqual(simultaneous.map((r) => r.status).sort(), [200, 409])
+    const [owner, other] = simultaneous[0].ok ? [teacher, staff] : [staff, teacher]
+    const [first] = await (await timetable(owner)).json()
+    const target = { id: first.id, child: 1, version: 1 }
+    assert.equal(first.mine, true)
+    assert.equal((await timetable(other, { ...target, kind: 'cancel' })).status, 403)
+    assert.equal((await timetable(teacher, { ...lesson, child: 0, start: '11:00' })).status, 200)
+    assert.equal((await timetable(teacher, { ...lesson, start: '11:15' })).status, 409)
+    assert.equal((await timetable(owner, { ...lesson, start: '10:30' })).status, 200)
+    assert.equal(
+      (await timetable(owner, { ...lesson, ...target, kind: 'edit', start: '10:15' })).status,
+      409,
+    )
+    assert.equal(
+      (await timetable(owner, { ...lesson, ...target, kind: 'edit', start: '09:30' })).status,
+      200,
+    )
+    const mark = { ...target, kind: 'attendance', mark: 'present' }
+    assert.equal((await timetable(owner, mark)).status, 409)
+    mark.version = 2
+    assert.equal((await timetable(remote, mark)).status, 403)
+    assert.equal((await timetable(other, mark)).status, 403)
+    assert.equal((await timetable(owner, { ...mark, mark: 'unknown' })).status, 400)
+    assert.equal((await timetable(owner, mark)).status, 200)
+    const fromHome = await (await timetable(remote)).json()
+    assert.equal(fromHome.length, 2)
+    assert.equal(fromHome[0].mine, false)
+    assert.equal(fromHome[0].mark, 'present')
+    assert.deepEqual(await (await timetable(home)).json(), [])
+    assert.equal((await timetable(owner, { ...target, version: 3, kind: 'cancel' })).status, 409)
+    assert.equal((await timetable(owner, { ...mark, version: 3, mark: null })).status, 200)
+    assert.equal((await timetable(owner, { ...target, version: 4, kind: 'cancel' })).status, 200)
+    assert.equal((await timetable(owner, { ...mark, version: 5 })).status, 409)
+    assert.equal((await timetable(other, { ...lesson, start: '09:30' })).status, 200)
+    const future = (await (await timetable(owner, { ...lesson, date: '2099-12-31' })).json()).at(-1)
+    assert.equal((await timetable(owner, { ...mark, id: future.id, version: 1 })).status, 409)
+    assert.equal((await pool.query('SELECT * FROM scheduled_lessons')).rowCount, 0)
+    await transaction(pool, async (c) => {
+      await c.query(
+        "SELECT set_config('mm.account',(SELECT id::text FROM accounts WHERE login=$1),true)",
+        [users[6].login],
+      )
+      assert.equal((await c.query("UPDATE scheduled_lessons SET mark='late'")).rowCount, 0)
+    })
+  })
   const material = {
     name: 'лист.txt',
     mime: 'text/plain',
@@ -109,6 +179,7 @@ test('PostgreSQL: семья, маршруты, файлы и специалис
   assert.equal((await request('specialist', remote)).status, 403)
   assert.equal((await request('specialist', teacher)).status, 403)
   await manage('invite', users[6].login)
+  assert.equal((await timetable(remote)).status, 403)
   assert.equal((await journal(remote)).status, 403)
   assert.equal((await request('attachment', remote, { id })).status, 403)
   const renewed = JSON.parse(readFileSync(join(localDir(), 'reset.json'), 'utf8'))

@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Check, Circle, ListChecks, Plus, Send, Sprout } from 'lucide-react'
+import { Check, Circle, FileText, ListChecks, Plus, Send, Sprout } from 'lucide-react'
+import RouteReport from './RouteReport'
 import { roles, type SchoolSession, type Pupil } from '../../packages/contracts'
 import type { RouteGoal, RouteAction } from '../../packages/contracts/routes'
 import './routes.css'
@@ -40,6 +41,7 @@ function PupilRoute({ session, pupil, expire }: Props) {
   const [problem, warn] = useState('')
   const [notice, notify] = useState('')
   const [ready, mark] = useState(false)
+  const [report, showReport] = useState(false)
   const parent = session.profile.role === 'parent'
   const goal = goals.find((g) => g.id === chosen) ?? goals[0]
   const count = goal ? progress(goal) : 0
@@ -179,202 +181,222 @@ function PupilRoute({ session, pupil, expire }: Props) {
   const creating = !parent && (adding || !goal)
   return (
     <section className="routes">
-      <div className="row route-header">
-        <h2>
-          <Sprout />
-          Маршрут · {pupil.name}
-        </h2>
-        {!parent && goal && !adding && (
-          <button
-            className="primary"
-            onClick={() => {
-              add(true)
-              resetMessages()
-            }}
-            disabled={saving}
-          >
-            <Plus />
-            Новая цель
-          </button>
-        )}
-      </div>
-      {notice && (
-        <p className="success" role="status">
-          <Check />
-          {notice}
-        </p>
+      {report && (
+        <RouteReport
+          school={session.profile.school}
+          pupil={pupil}
+          goals={goals}
+          close={() => showReport(false)}
+        />
       )}
-      <div className={goals.length ? 'route-columns' : 'route-empty'}>
-        {!!goals.length && (
-          <nav aria-label="Цели ученика">
-            {goals.map((g) => (
+      <div hidden={report}>
+        <div className="row route-header">
+          <h2>
+            <Sprout />
+            Маршрут · {pupil.name}
+          </h2>
+          <div className="row">
+            <button className="back" disabled={saving} onClick={() => showReport(true)}>
+              <FileText />
+              Отчёт
+            </button>
+            {!parent && goal && !adding && (
               <button
-                key={g.id}
-                aria-pressed={!creating && goal.id === g.id}
-                disabled={saving}
+                className="primary"
                 onClick={() => {
-                  select(g.id)
-                  add(false)
+                  add(true)
                   resetMessages()
                 }}
+                disabled={saving}
               >
-                <strong>{g.title}</strong>
-                <span>
-                  {progress(g)} из {g.steps.length} · до {formatted(g.end)}
-                </span>
+                <Plus />
+                Новая цель
               </button>
-            ))}
-          </nav>
+            )}
+          </div>
+        </div>
+        {notice && (
+          <p className="success" role="status">
+            <Check />
+            {notice}
+          </p>
         )}
-        {creating ? (
-          <form className="panel" onSubmit={create}>
-            <h2>Новая цель</h2>
-            <label>
-              Цель
-              <input
-                name="title"
-                maxLength={200}
-                placeholder="Например, различать фрукты и овощи"
-                required
-              />
-            </label>
-            <label>
-              Шаги
-              <textarea
-                name="steps"
-                rows={4}
-                maxLength={4820}
-                placeholder="По одному шагу на строке"
-                required
-                aria-describedby="step-help"
-              />
-            </label>
-            <small id="step-help">До 20 шагов. Каждый с новой строки, до 240 символов.</small>
-            <div className="route-dates">
-              <label>
-                Начало
-                <input type="date" name="start" required defaultValue={localDate(0)} />
-              </label>
-              <label>
-                Завершение
-                <input type="date" name="end" required defaultValue={localDate(28)} />
-              </label>
-            </div>
-            <p>Цель и записи увидят семья и сотрудники, работающие с ребёнком.</p>
-            {problem && <p role="alert">{problem}</p>}
-            <div className="row">
-              {goal && (
+        <div className={goals.length ? 'route-columns' : 'route-empty'}>
+          {!!goals.length && (
+            <nav aria-label="Цели ученика">
+              {goals.map((g) => (
                 <button
-                  type="button"
+                  key={g.id}
+                  aria-pressed={!creating && goal.id === g.id}
                   disabled={saving}
-                  className="back"
                   onClick={() => {
+                    select(g.id)
                     add(false)
                     resetMessages()
                   }}
                 >
-                  Отмена
+                  <strong>{g.title}</strong>
+                  <span>
+                    {progress(g)} из {g.steps.length} · до {formatted(g.end)}
+                  </span>
                 </button>
-              )}
-              <button className="primary" disabled={saving}>
-                <Plus />
-                Добавить цель
-              </button>
-            </div>
-          </form>
-        ) : !goal ? (
-          <p className="panel">
-            Когда педагог или специалист добавит первую цель, здесь появятся шаги и рекомендации.
-          </p>
-        ) : (
-          <div key={goal.id} className="route-current">
-            <div className="panel">
-              <small>
-                {roles[goal.role]} · {formatted(goal.start)} — {formatted(goal.end)}
-              </small>
-              <h2>{goal.title}</h2>
-              <div className="route-count">
-                <ListChecks />
-                Освоено {count} из {goal.steps.length}
-              </div>
-              <ol>
-                {goal.steps.map((step, i) => (
-                  <li key={i}>
-                    {i < count ? <Check aria-label="Освоено" /> : <Circle aria-label="В работе" />}
-                    <span>{step}</span>
-                  </li>
-                ))}
-              </ol>
-            </div>
-            <form className="panel" onSubmit={record} key={goal.updates.length}>
-              <h2>{parent ? 'Поделиться наблюдением' : 'Оценить прогресс'}</h2>
-              {!parent && (
-                <label>
-                  Освоено шагов
-                  <select name="completed" defaultValue={count}>
-                    {Array.from({ length: goal.steps.length + 1 }, (_, i) => (
-                      <option key={i} value={i}>
-                        {i} из {goal.steps.length}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
+              ))}
+            </nav>
+          )}
+          {creating ? (
+            <form className="panel" onSubmit={create}>
+              <h2>Новая цель</h2>
               <label>
-                {parent ? 'Наблюдение дома' : 'Результат'}
-                <textarea
-                  name="body"
+                Цель
+                <input
+                  name="title"
+                  maxLength={200}
+                  placeholder="Например, различать фрукты и овощи"
                   required
-                  maxLength={1000}
-                  placeholder="Что получилось? Где понадобилась помощь?"
                 />
               </label>
-              {!parent && (
+              <label>
+                Шаги
+                <textarea
+                  name="steps"
+                  rows={4}
+                  maxLength={4820}
+                  placeholder="По одному шагу на строке"
+                  required
+                  aria-describedby="step-help"
+                />
+              </label>
+              <small id="step-help">До 20 шагов. Каждый с новой строки, до 240 символов.</small>
+              <div className="route-dates">
                 <label>
-                  Рекомендация
+                  Начало
+                  <input type="date" name="start" required defaultValue={localDate(0)} />
+                </label>
+                <label>
+                  Завершение
+                  <input type="date" name="end" required defaultValue={localDate(28)} />
+                </label>
+              </div>
+              <p>Цель и записи увидят семья и сотрудники, работающие с ребёнком.</p>
+              {problem && <p role="alert">{problem}</p>}
+              <div className="row">
+                {goal && (
+                  <button
+                    type="button"
+                    disabled={saving}
+                    className="back"
+                    onClick={() => {
+                      add(false)
+                      resetMessages()
+                    }}
+                  >
+                    Отмена
+                  </button>
+                )}
+                <button className="primary" disabled={saving}>
+                  <Plus />
+                  Добавить цель
+                </button>
+              </div>
+            </form>
+          ) : !goal ? (
+            <p className="panel">
+              Когда педагог или специалист добавит первую цель, здесь появятся шаги и рекомендации.
+            </p>
+          ) : (
+            <div key={goal.id} className="route-current">
+              <div className="panel">
+                <small>
+                  {roles[goal.role]} · {formatted(goal.start)} — {formatted(goal.end)}
+                </small>
+                <h2>{goal.title}</h2>
+                <div className="route-count">
+                  <ListChecks />
+                  Освоено {count} из {goal.steps.length}
+                </div>
+                <ol>
+                  {goal.steps.map((step, i) => (
+                    <li key={i}>
+                      {i < count ? (
+                        <Check aria-label="Освоено" />
+                      ) : (
+                        <Circle aria-label="В работе" />
+                      )}
+                      <span>{step}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+              <form className="panel" onSubmit={record} key={goal.updates.length}>
+                <h2>{parent ? 'Поделиться наблюдением' : 'Оценить прогресс'}</h2>
+                {!parent && (
+                  <label>
+                    Освоено шагов
+                    <select name="completed" defaultValue={count}>
+                      {Array.from({ length: goal.steps.length + 1 }, (_, i) => (
+                        <option key={i} value={i}>
+                          {i} из {goal.steps.length}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <label>
+                  {parent ? 'Наблюдение дома' : 'Результат'}
                   <textarea
-                    name="recommendation"
-                    maxLength={1000}
+                    name="body"
                     required
-                    placeholder="Что попробовать дальше?"
+                    maxLength={1000}
+                    placeholder="Что получилось? Где понадобилась помощь?"
                   />
                 </label>
+                {!parent && (
+                  <label>
+                    Рекомендация
+                    <textarea
+                      name="recommendation"
+                      maxLength={1000}
+                      required
+                      placeholder="Что попробовать дальше?"
+                    />
+                  </label>
+                )}
+                {problem && <p role="alert">{problem}</p>}
+                <button className="primary" disabled={saving}>
+                  <Send />
+                  {parent ? 'Добавить наблюдение' : 'Сохранить оценку'}
+                </button>
+              </form>
+              {!!goal.updates.length && (
+                <div className="panel">
+                  <h2>История работы</h2>
+                  {goal.updates.map((u) => (
+                    <article key={u.id}>
+                      <small>
+                        {roles[u.role]} ·{' '}
+                        {new Date(u.created).toLocaleString('ru-RU', {
+                          dateStyle: 'short',
+                          timeStyle: 'short',
+                        })}
+                      </small>
+                      <strong>
+                        {u.kind === 'review'
+                          ? 'Освоено ' + u.completed + ' из ' + goal.steps.length
+                          : 'Наблюдение дома'}
+                      </strong>
+                      <div>{u.body}</div>
+                      {u.recommendation && (
+                        <p>
+                          <b>Рекомендация</b> · {u.recommendation}
+                        </p>
+                      )}
+                    </article>
+                  ))}
+                </div>
               )}
-              {problem && <p role="alert">{problem}</p>}
-              <button className="primary" disabled={saving}>
-                <Send />
-                {parent ? 'Добавить наблюдение' : 'Сохранить оценку'}
-              </button>
-            </form>
-            {!!goal.updates.length && (
-              <div className="panel">
-                <h2>История работы</h2>
-                {goal.updates.map((u) => (
-                  <article key={u.id}>
-                    <small>
-                      {roles[u.role]} ·{' '}
-                      {new Date(u.created).toLocaleString('ru-RU', {
-                        dateStyle: 'short',
-                        timeStyle: 'short',
-                      })}
-                    </small>
-                    <strong>
-                      {u.kind === 'review'
-                        ? 'Освоено ' + u.completed + ' из ' + goal.steps.length
-                        : 'Наблюдение дома'}
-                    </strong>
-                    <div>{u.body}</div>
-                    {u.recommendation && (
-                      <p>
-                        <b>Рекомендация</b> · {u.recommendation}
-                      </p>
-                    )}
-                  </article>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+            </div>
+          )}
+        </div>
       </div>
     </section>
   )

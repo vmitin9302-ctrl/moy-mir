@@ -2,6 +2,123 @@
   margin-top: 24px;
   overflow-wrap: anywhere;
 }
+.sp-work .sp-open {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+}
+.sp-work .sp-open > button {
+  padding: 10px 14px;
+  background: #e3f4ee;
+  text-align: left;
+  width: 100%;
+}
+.sp-open:disabled > button {
+  opacity: 0.55;
+  cursor: default;
+}
+.sp-library {
+  color: #19344a;
+  background: #f6f9f8;
+  border: none;
+  border-radius: 24px;
+  padding: 0;
+  width: min(94vw, 920px);
+  max-height: 94dvh;
+  overscroll-behavior: contain;
+}
+.sp-library[open] {
+  display: flex;
+  flex-direction: column;
+}
+.sp-library::backdrop {
+  background: #112c42aa;
+}
+.sp-library-bar {
+  background: white;
+  padding: 16px 22px 12px;
+  border-bottom: 1px solid #dce7e4;
+}
+.sp-library-bar .row {
+  flex-wrap: nowrap;
+  min-height: 40px;
+}
+.sp-library-bar button {
+  min-width: 44px;
+  justify-content: center;
+}
+.sp-library-search,
+.sp-catalog {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.sp-catalog {
+  grid-auto-rows: max-content;
+  align-content: start;
+  min-height: 0;
+  padding: 18px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.sp-catalog button {
+  min-width: 0;
+  min-height: max-content;
+  text-align: left;
+  border-radius: 18px;
+  border: 1px solid #dce7e4;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  font-weight: 500;
+  font-size: 16px;
+}
+.sp-catalog button:hover {
+  border-color: #09766e;
+  background: #fbfffd;
+}
+.sp-catalog strong {
+  font-size: 21px;
+  font-weight: 850;
+}
+.sp-tag {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #096b60;
+  font-size: 15px;
+  font-weight: 800;
+}
+.sp-tag:last-child {
+  margin-top: auto;
+  padding-top: 6px;
+}
+@media (max-width: 660px) {
+  .sp-library-search,
+  .sp-catalog {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .sp-library-bar,
+  .sp-catalog {
+    padding: 12px;
+  }
+  .sp-library .sp-library-search > * {
+    margin: 2px 0;
+    min-width: 0;
+    font-size: 16px;
+  }
+  .sp-library .row h2 {
+    font-size: 20px;
+  }
+}
+@media (max-height: 540px) {
+  .sp-library[open] {
+    display: block;
+  }
+}
 .mm .sp-work h2 {
   margin: 0;
 }

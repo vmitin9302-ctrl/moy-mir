@@ -2,7 +2,9 @@ import { test, expect } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { createSchool } from './fixture'
 
-test('логопед сохраняет личное наблюдение и отдельно передаёт рекомендацию семье', async ({ page }) => {
+test('логопед сохраняет личное наблюдение и отдельно передаёт рекомендацию семье', async ({
+  page,
+}) => {
   const invite = await createSchool('Лесная')
   const code = await invite('speech.' + randomUUID(), 'speech')
   const password = randomUUID()
@@ -15,7 +17,32 @@ test('логопед сохраняет личное наблюдение и о�
   await click('Активировать')
   await click('Практика')
   await expect(page.getByLabel('Навык', { exact: true })).toHaveValue('vocabulary')
-  await page.getByLabel('Упражнение', { exact: true }).selectOption('verb')
+  await click('Библиотека упражнений')
+  const library = page.getByRole('dialog', { name: 'Библиотека упражнений' })
+  await expect(library).toBeVisible()
+  const checkCards = async () => {
+    const cards = library.locator('.sp-catalog button')
+    await expect(cards).toHaveCount(16)
+    expect(await cards.evaluateAll(elements => elements.every(card =>
+      card.scrollHeight <= card.clientHeight + 1 && card.scrollWidth <= card.clientWidth + 1
+    ))).toBe(true)
+    expect(await library.evaluate(dialog=>dialog.scrollWidth<=dialog.clientWidth+1)).toBe(true)
+  }
+  await checkCards()
+  await page.screenshot({ path: 'test-results/library.png' })
+  await page.setViewportSize({width:375,height:800})
+  await checkCards()
+  await page.setViewportSize({width:1280,height:720})
+  await library.getByLabel('Фильтр по навыку').selectOption('phrase')
+  await library.getByLabel('Поиск упражнений').fill('ЕЩЕ или хватит')
+  await click('Ещё или хватит')
+  await expect(page.getByLabel('Навык', { exact: true })).toHaveValue('phrase')
+  await expect(page.getByLabel('Упражнение', { exact: true })).toHaveValue('more')
+  await click('Библиотека упражнений')
+  await click('Сбросить')
+  await library.getByLabel('Поиск упражнений').fill('игрушка едет')
+  await click('Кто что делает?')
+  await expect(page.getByLabel('Упражнение', { exact: true })).toHaveValue('verb')
   await page.getByLabel('Как получилось').selectOption('hint')
   const note = 'После показа выбрала карточку с движением.'
   await page.getByLabel('Личное наблюдение').fill(note)
@@ -43,7 +70,9 @@ test('логопед сохраняет личное наблюдение и о�
   await expect(field).toHaveValue(/как игрушка едет/)
   await expect(field).not.toHaveValue(new RegExp(note))
   await click('Сохранить')
-  await expect(page.locator('article').filter({ hasText: 'как игрушка едет' }).first()).toBeVisible()
+  await expect(
+    page.locator('article').filter({ hasText: 'как игрушка едет' }).first(),
+  ).toBeVisible()
   await expect(page.locator('article').filter({ hasText: note })).toHaveCount(0)
   await click('Выйти')
 })

@@ -5,6 +5,7 @@ import { transaction } from '../../packages/database/connect.ts'
 import { encode, matches, validPassword } from './password.ts'
 import { admin } from './admin.ts'
 import { challenge, complete, mandatory, getTicket, verify, type Account as Identity } from './mfa.ts'
+import { schedule } from './schedule.ts'
 import { routes } from './routes.ts'
 import { specialist } from './specialist.ts'
 import { attachment } from './attachments.ts'
@@ -176,7 +177,7 @@ async function route(
     await audit(c, 'family.member', member)
     return { status: 200, value: await view(c, user, id, rows[0].expires.getTime()) }
   }
-  if (['journal', 'routes', 'specialist', 'attachment'].includes(path)) {
+  if (['journal', 'routes', 'schedule', 'specialist', 'attachment'].includes(path)) {
     let actor = user
     if (school !== undefined && school !== String(user.school)) {
       if (user.role !== 'parent' || !/^[1-9][0-9]{0,9}$/.test(school) || Number(school) > 2147483647)
@@ -198,6 +199,7 @@ async function route(
       actor = member
     }
     if (path === 'journal') return diary(c, actor, data)
+    if (path === 'schedule') return schedule(c, actor, data)
     if (path === 'routes') return routes(c, actor, data)
     if (path === 'specialist') return specialist(c, actor, data)
     return attachment(c, actor, data)
@@ -247,7 +249,7 @@ export function schoolApi(pool: Pool): Connect.NextHandleFunction {
     if (
       !['GET', 'POST'].includes(req.method ?? '') ||
       (post && path === 'session') ||
-      (!post && !['journal', 'admin', 'session', 'routes', 'specialist'].includes(path))
+      (!post && !['journal', 'admin', 'session', 'routes', 'schedule', 'specialist'].includes(path))
     )
       return send(405)
     if ((post || req.headers.origin) && req.headers.origin !== 'http://' + req.headers.host)

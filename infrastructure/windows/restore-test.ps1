@@ -38,7 +38,7 @@ try {
     $env:PGCLIENTENCODING = 'UTF8'
     $updates = foreach ($file in @(
         '002_admin','003_diary','004_mfa','005_family',
-        '006_routes','007_attachments','008_specialist'
+        '006_routes','007_attachments','008_specialist','009_schedule'
     )) {
         $sql = [IO.File]::ReadAllText((Join-Path $root "packages/database/$file.sql"))
         $sql.Replace('@schema','moy_mir').Replace('@runtime',$role)
@@ -74,6 +74,8 @@ INSERT INTO route_updates(school,child,author,goal,kind,body)
 VALUES (1,0,2,1,'observation','Home practice');
 INSERT INTO diary_files(entry,slot,name,mime,content)
 VALUES (2,1,'note.txt','text/plain',convert_to('Staff attachment','UTF8'));
+INSERT INTO scheduled_lessons(school,child,author,title,room,starts,minutes,mark)
+VALUES(1,0,1,'Summer','Hall','2026-01-01 11:00',30,'present');
 INSERT INTO specialist_notes(school,child,author,discipline,skill,exercise,level,note)
 VALUES (1,0,4,'speech','Naming','Picture','hint','Private note');
 "@
@@ -92,7 +94,7 @@ SELECT count(*) FROM pg_policies WHERE schemaname = 'moy_mir' AND tablename = 'e
 SELECT count(*) FROM pg_tables WHERE schemaname = 'moy_mir';
 SELECT count(*) FROM pg_class WHERE relnamespace='moy_mir'::regnamespace
   AND relrowsecurity AND relforcerowsecurity
-  AND relname IN ('entries','diary_versions','route_goals','route_updates','diary_files','specialist_notes');
+  AND relname IN ('entries','diary_versions','route_goals','route_updates','diary_files','specialist_notes','scheduled_lessons');
 SET ROLE $role;
 SELECT has_table_privilege('entries','INSERT') AND NOT has_table_privilege('entries','DELETE');
 SELECT count(*) FROM unnest(ARRAY['route_goals','route_updates','diary_files','specialist_notes']) AS obj
@@ -106,6 +108,7 @@ SELECT convert_from(content,'UTF8') FROM diary_files;
 SELECT count(*) FROM specialist_notes;
 SELECT body FROM route_updates WHERE kind='observation';
 SET mm.account = 2;
+SELECT title,mark FROM scheduled_lessons;
 SELECT body FROM entries;
 SELECT count(*) FROM diary_versions;
 SELECT count(*) FROM diary_files;
@@ -113,6 +116,7 @@ SELECT count(*) FROM specialist_notes;
 SELECT g.title,g.steps[u.completed],u.recommendation FROM route_goals g
   JOIN route_updates u ON u.goal=g.id WHERE u.kind='review';
 SET mm.account = 3;
+SELECT count(*) FROM scheduled_lessons;
 SELECT count(*) FROM entries;
 SELECT count(*) FROM route_goals;
 SELECT count(*) FROM route_updates;
@@ -123,11 +127,11 @@ UPDATE accounts SET active=false WHERE id=3;
 SELECT count(*) FROM family_links;
 "@
     $expected = @(
-        '1,2,3,4,5,6,7,8','1','4','0','t','4','15','6',
+        '1,2,3,4,5,6,7,8,9','1','4','0','t','4','16','7',
         't','4','1',
         '2','Edited note','Staff attachment','0','Home practice',
-        'Synthetic note','0','0','0','Sort fruit|Apple|Try pear',
-        '0','0','0','Private note','0'
+        'Summer|present','Synthetic note','0','0','0','Sort fruit|Apple|Try pear',
+        '0','0','0','0','Private note','0'
     )
     if ($checks.Count -ne $expected.Count) { throw "Unexpected number of verification rows: $($checks.Count)" }
     for ($i = 0; $i -lt $expected.Count; $i++) {
@@ -145,4 +149,4 @@ SELECT count(*) FROM family_links;
         $env:PGCLIENTENCODING = $oldEncoding
     }
 }
-Write-Host 'Restored synthetic data, migrations 1-8, 15 tables, grants and RLS. Temporary databases, role and archive removed.'
+Write-Host 'Restored synthetic data, migrations 1-9, 16 tables, grants and RLS. Temporary databases, role and archive removed.'
