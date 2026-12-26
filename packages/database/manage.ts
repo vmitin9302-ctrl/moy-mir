@@ -11,6 +11,8 @@ const test = process.env.MM_TEST_DIR
 const schema = test ? 'mm_' + test.slice(12).replaceAll('-', '') : 'moy_mir'
 const role = schema + '_web'
 const urlFile = resolve(dir, 'postgres.url')
+const adminFile = resolve(dir, 'admin-invitations.json')
+const keyFile = resolve(dir, 'mfa.key')
 const invitesFile = resolve(dir, 'invitations.json')
 
 async function seed(c: PoolClient) {
@@ -79,6 +81,33 @@ export async function manage(
           writeFileSync(invitesFile + '.pending', JSON.stringify(invites, null, 2), { mode: 0o600 })
           await c.query('INSERT INTO migrations(version) VALUES(1)')
         }
+        for (const file of ['002_admin', '003_diary', '004_mfa']) {
+          const version = Number(file.slice(0, 3))
+          if ((await c.query('SELECT 1 FROM migrations WHERE version=$1', [version])).rowCount) continue
+          const sql = readFileSync('packages/database/' + file + '.sql', 'utf8')
+          await c.query(sql.replaceAll('@schema', schema).replaceAll('@runtime', role))
+          if (version === 4) {
+            const records = []
+            for (const [login, kind, school] of [
+              ['platform.admin', 'admin', 1],
+              ['sosna.director', 'director', 1],
+              ['ryabina.director', 'director', 2],
+            ]) {
+              const code = secret()
+              await c.query(
+                "INSERT INTO accounts(login,role,school,invite_hash,invite_until) VALUES($1,$2,$3,$4,now()+interval '24 hours')",
+                [login, kind, school, digest(code)],
+              )
+              records.push({ login, role: kind, code })
+            }
+            writeFileSync(adminFile + '.pending', JSON.stringify(records, null, 2), { mode: 0o600 })
+            if (!existsSync(keyFile))
+              writeFileSync(keyFile, randomBytes(32), { mode: 0o600, flag: 'wx' })
+          }
+          await c.query('INSERT INTO migrations(version) VALUES($1)', [version])
+        }
+        if (!existsSync(keyFile) || readFileSync(keyFile).length !== 32)
+          throw Error('Восстановите mfa.key из защищённой копии')
       } else if (action === 'disable' && login) {
         const row = await c.query(
           'UPDATE accounts SET active=false,password_hash=NULL,invite_hash=NULL,invite_until=NULL WHERE login=$1 RETURNING id',
@@ -87,9 +116,15 @@ export async function manage(
         if (!row.rowCount) throw Error('Неизвестный логин')
         await c.query('DELETE FROM sessions WHERE account=$1', [row.rows[0].id])
         await c.query("INSERT INTO audit(account,event) VALUES($1,'disable')", [row.rows[0].id])
-      } else if (['create', 'invite', 'enable'].includes(action) && login) {
+      } else if (['create', 'invite', 'enable', 'reset-mfa'].includes(action) && login) {
         if (action === 'create') {
-          if (!/^[a-z0-9][a-z0-9._-]{2,63}$/.test(login) || !scope || !/^(0|1|0,1)$/.test(scope))
+          if (
+            !/^[a-z0-9][a-z0-9._-]{2,63}$/.test(login) ||
+            !kind ||
+            !['teacher', 'expert', 'parent'].includes(kind) ||
+            !scope ||
+            !/^\d+(,\d+)*$/.test(scope)
+          )
             throw Error('Неверный профиль')
           const profile = await c.query(
             'INSERT INTO accounts(login,school,role) SELECT $1,id,$2 FROM schools WHERE name=$3 RETURNING id,school',
@@ -109,6 +144,8 @@ export async function manage(
           ])
           if (!result.rowCount) throw Error('Профиль не отключён')
         }
+        if (action === 'reset-mfa')
+          await c.query('UPDATE accounts SET totp_secret=NULL,totp_last=NULL WHERE login=$1', [login])
         const code = secret()
         const row = await c.query(
           "UPDATE accounts SET invite_hash=$1,invite_until=now()+interval '24 hours',password_hash=NULL WHERE login=$2 AND active RETURNING id",
@@ -123,7 +160,9 @@ export async function manage(
       } else throw Error('Укажите команду setup или invite и логин')
     })
     if (action === 'disable') return
-    for (const path of action === 'setup' ? [urlFile, invitesFile] : [resolve(dir, 'reset.json')]) {
+    for (const path of action === 'setup'
+      ? [urlFile, invitesFile, adminFile]
+      : [resolve(dir, 'reset.json')]) {
       if (existsSync(path + '.pending')) renameSync(path + '.pending', path)
     }
   } finally {

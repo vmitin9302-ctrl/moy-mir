@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, CircleUserRound, KeyRound, LogOut, X } from 'lucide-react'
+import { QRCodeSVG } from 'qrcode.react'
 import { roles, type SchoolSession } from '../../packages/contracts'
 import './school.css'
 
@@ -57,6 +58,7 @@ function PasswordFields() {
 
 export function School({ children }: { children: (actions: SchoolActions) => ReactNode }) {
   const [session, setSession] = useState<SchoolSession>()
+  const [challenge, challengeTo] = useState<{ ticket: string; uri?: string; secret?: string }>()
   const [mode, setMode] = useState<Mode>('login')
   const [restoring, restore] = useState(true)
   const [expired, lock] = useState(false)
@@ -89,6 +91,7 @@ export function School({ children }: { children: (actions: SchoolActions) => Rea
   }, [])
 
   function reset(next: Mode = 'login') {
+    challengeTo(undefined)
     setMode(next)
     setChanged(false)
     setError('')
@@ -118,7 +121,7 @@ export function School({ children }: { children: (actions: SchoolActions) => Rea
     if (changing) dialog.current?.showModal()
   }, [changing])
 
-  async function post(endpoint: string, payload: Record<string, string>) {
+  async function post(endpoint: string, payload: Record<string, string | boolean>) {
     return fetch('/api/' + endpoint, {
       method: 'POST',
       headers: {
@@ -156,21 +159,35 @@ export function School({ children }: { children: (actions: SchoolActions) => Rea
     const password = field('password')
     setChanged(false)
     setError('')
-    if (!authenticating && password !== field('repeat')) {
+    if (!challenge && !authenticating && password !== field('repeat')) {
       setError('Пароли не совпадают. Проверьте оба поля.')
       return
     }
     wait(true)
     try {
-      const response = authenticating
-        ? await post('login', { login: field('login').trim(), password })
-        : changing
-          ? await post('password', { currentPassword: field('currentPassword'), password })
-          : await post('activate', { code: field('code').trim(), password })
+      const response = challenge
+        ? await post('mfa', { ticket: challenge.ticket, otp: field('otp') })
+        : authenticating
+          ? await post('login', { login: field('login').trim(), password, enroll: fields.has('enroll') })
+          : changing
+            ? await post('password', { currentPassword: field('currentPassword'), password })
+            : await post('activate', {
+                code: field('code').trim(),
+                password,
+                enroll: fields.has('enroll'),
+              })
+      if (response.status === 202) {
+        const challengeData = await response.json()
+        form.reset()
+        challengeTo(challengeData)
+        return
+      }
       if (!response.ok) {
         if (changing && [401, 403].includes(response.status)) return expire()
         if (response.status === 429) setError('Слишком много попыток. Подождите и попробуйте снова.')
         else if (![400, 401, 403].includes(response.status)) throw Error()
+        else if (challenge)
+          setError('Нужен новый код из приложения. Если прошло 5 минут, начните вход заново.')
         else if (authenticating) setError('Проверьте логин и пароль.')
         else if (changing) setError('Проверьте текущий пароль и требования к новому.')
         else setError('Проверьте код и пароль. Если приглашение истекло, запросите новое в школе.')
@@ -215,6 +232,65 @@ export function School({ children }: { children: (actions: SchoolActions) => Rea
     )
 
   const feedback = error ? <p role="alert">{error}</p> : null
+  if (challenge)
+    return (
+      <main className="mm mfa-page">
+        <header>
+          <strong className="brand">
+            <img width="43" src="/mark.svg" alt="" />
+            Мой мир
+          </strong>
+        </header>
+        <section className="school-fields">
+          <button className="back" disabled={pending} onClick={() => reset()}>
+            <ArrowLeft />
+            Ко входу
+          </button>
+          <h1>{challenge.uri ? 'Подключите второй фактор' : 'Подтвердите вход'}</h1>
+          {challenge.uri ? (
+            <>
+              <p>
+                В приложении для одноразовых кодов добавьте аккаунт и отсканируйте QR-код. Не передавайте
+                этот ключ другим людям.
+              </p>
+              <QRCodeSVG
+                title="Код для настройки приложения"
+                value={challenge.uri}
+                size={180}
+                marginSize={3}
+              />
+              <details>
+                <summary>Ввести ключ вручную</summary>
+                <code>{challenge.secret}</code>
+              </details>
+            </>
+          ) : (
+            <p>
+              Введите текущий шестизначный код из приложения. Если вы уже вводили этот код, дождитесь
+              следующего.
+            </p>
+          )}
+          <form className="school-form" onSubmit={submit}>
+            <label>
+              Одноразовый код
+              <input
+                name="otp"
+                autoComplete="one-time-code"
+                inputMode="numeric"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                autoFocus
+                required
+              />
+            </label>
+            {feedback}
+            <button className="primary" disabled={pending}>
+              Подтвердить вход
+            </button>
+          </form>
+        </section>
+      </main>
+    )
   if (session)
     return (
       <>
@@ -251,7 +327,9 @@ export function School({ children }: { children: (actions: SchoolActions) => Rea
               <div>
                 <strong>{session.login}</strong>
                 <small>
-                  {roles[session.profile.role]} · {session.profile.school}
+                  {roles[session.profile.role]}
+                  {session.profile.role !== 'admin' ? ' · ' + session.profile.school : ''} ·{' '}
+                  {session.mfa ? 'Включён второй фактор' : 'Вход по паролю'}
                 </small>
               </div>
             </div>
@@ -333,6 +411,10 @@ export function School({ children }: { children: (actions: SchoolActions) => Rea
                   Пароль
                   <input required name="password" type="password" autoComplete="current-password" />
                 </label>
+                <label className="enroll">
+                  <input type="checkbox" name="enroll" />
+                  Настроить второй фактор при входе
+                </label>
               </>
             ) : (
               <>
@@ -341,6 +423,11 @@ export function School({ children }: { children: (actions: SchoolActions) => Rea
                   <input required name="code" type="password" autoComplete="one-time-code" />
                 </label>
                 <PasswordFields />
+                <label className="enroll">
+                  <input type="checkbox" name="enroll" />
+                  Подключить приложение для одноразовых кодов
+                </label>
+                <small>Для администратора и директора второй фактор обязателен.</small>
               </>
             )}
             {feedback}

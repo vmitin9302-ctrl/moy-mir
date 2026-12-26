@@ -1,3 +1,4 @@
+import { TOTP } from 'otpauth'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -129,5 +130,121 @@ test('PostgreSQL: два учреждения, ограничение профи
     await manage('enable', 'new.teacher')
     const active = await activate(JSON.parse(readFileSync(file, 'utf8')).code)
     assert.equal((await (await journal(active)).json()).length, 1)
+  })
+
+  await t.test('служебная переписка и история недоступны семье', async () => {
+    const msg = {
+      kind: 'note',
+      child: 0,
+      body: 'Внутренняя запись',
+      category: 'communication',
+      visibility: 'staff',
+    }
+    const [entry] = await (await journal(teacher, msg)).json()
+    assert.equal(entry.visibility, 'staff')
+    const [edited] = await (
+      await journal(teacher, { ...msg, body: 'Поправка', editId: entry.id })
+    ).json()
+    assert.equal(edited.history[0].body, msg.body)
+    assert.equal((await journal(specialist, { ...msg, kind: 'tip', editId: entry.id })).status, 403)
+    const answer = { kind: 'reply', child: 0, replyTo: entry.id, body: 'Повторим' }
+    assert.equal((await journal(specialist, answer)).status, 200)
+    const family = await request('login', {}, { login: users[1].login, password: pw })
+    const h = {
+      'X-Context': (await family.json()).context,
+      Cookie: family.headers.get('set-cookie').split(';')[0],
+    }
+    assert.equal((await journal(h, answer)).status, 403)
+    assert.equal(
+      (await (await journal(h)).json()).some((x) => x.id === entry.id || x.replyTo === entry.id),
+      false,
+    )
+    await transaction(pool, async (c) => {
+      await c.query("SELECT set_config('mm.account','2',true)")
+      assert.equal(
+        (await c.query('SELECT * FROM diary_versions WHERE entry=$1', [entry.id])).rowCount,
+        0,
+      )
+    })
+  })
+  await t.test('подключение второго фактора после первого входа отзывает старую сессию', async () => {
+    const first = await request('login', {}, { login: users[3].login, password: pw, enroll: true })
+    assert.equal(first.status, 202)
+    const { ticket, secret } = await first.json()
+    const otp = new TOTP({ secret }).generate()
+    assert.equal((await request('mfa', {}, { ticket, otp })).status, 200)
+    assert.equal((await journal(specialist)).status, 401)
+    assert.equal((await request('login', {}, { login: users[3].login, password: pw })).status, 202)
+  })
+  const privileged = JSON.parse(readFileSync(join(localDir(), 'admin-invitations.json'), 'utf8'))
+  async function enroll(account) {
+    const start = await request('activate', {}, { code: account.code, password: pw })
+    assert.equal(start.status, 202)
+    assert.equal(start.headers.has('set-cookie'), false)
+    const { ticket, secret } = await start.json()
+    const otp = new TOTP({ secret }).generate()
+    assert.equal((await request('mfa', {}, { ticket, otp: 'invalid' })).status, 401)
+    const r = await request('mfa', {}, { ticket, otp })
+    assert.equal(r.status, 200)
+    const session = await r.json()
+    assert.equal(session.mfa, true)
+    assert.equal(session.profile.pupils.length, 0)
+    const h = { 'X-Context': session.context, Cookie: r.headers.get('set-cookie').split(';')[0] }
+    assert.equal((await journal(h)).status, 403)
+    return { h, secret, otp }
+  }
+  await t.test('обязательный второй фактор, одноразовость кода и полномочия директора', async () => {
+    const root = await enroll(privileged[0])
+    const director = await enroll(privileged[1])
+    const start = await request('login', {}, { login: privileged[0].login, password: pw })
+    assert.equal(start.status, 202)
+    const next = await start.json()
+    assert.equal(next.secret, undefined)
+    assert.equal((await request('mfa', {}, { ticket: next.ticket, otp: root.otp })).status, 401)
+    const nextOtp = new TOTP({ secret: root.secret }).generate({ timestamp: Date.now() + 30000 })
+    assert.equal((await request('mfa', {}, { ticket: next.ticket, otp: nextOtp })).status, 200)
+    assert.equal((await request('admin', teacher)).status, 403)
+    const state = await (await request('admin', root.h)).json()
+    assert.deepEqual(state.pupils, [])
+    assert.equal((await request('admin', director.h, { op: 'school', name: 'Тест' })).status, 403)
+    assert.equal(
+      (await request('admin', director.h, { op: 'class', id: 2, name: 'Не свой' })).status,
+      403,
+    )
+    assert.equal((await request('admin', director.h, { op: 'class', name: '1 В' })).status, 200)
+    assert.equal(
+      (await request('admin', director.h, { op: 'pupil', child: 0, classId: 2, name: 'Не свой' }))
+        .status,
+      403,
+    )
+    const updated = await request('admin', director.h, {
+      op: 'pupil',
+      child: 0,
+      classId: 1,
+      name: 'Аня',
+      archived: true,
+    })
+    assert.equal(updated.status, 200)
+    assert.equal(
+      (await (await journal(teacher)).json()).some((e) => e.child === 0),
+      false,
+    )
+    assert.equal((await journal(teacher, task)).status, 403)
+    assert.equal(
+      (
+        await request('admin', director.h, {
+          op: 'pupil',
+          child: 0,
+          classId: 1,
+          name: 'Аня',
+          archived: false,
+        })
+      ).status,
+      200,
+    )
+    assert.equal(
+      (await (await journal(teacher)).json()).some((e) => e.child === 0),
+      true,
+    )
   })
 })

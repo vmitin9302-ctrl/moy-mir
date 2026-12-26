@@ -1,22 +1,32 @@
 import type { PoolClient } from 'pg'
-import type { Action, Role, Kind } from '../../packages/contracts/index.ts'
+import {
+  categories,
+  type Action,
+  type Role,
+  type Kind,
+  type Pupil,
+} from '../../packages/contracts/index.ts'
 
 const allowed: Record<Role, Kind[]> = {
-  teacher: ['note', 'task', 'school'],
+  teacher: ['note', 'task', 'school', 'reply'],
   parent: ['reply', 'result'],
-  expert: ['tip'],
+  expert: ['tip', 'reply'],
+  admin: [],
+  director: [],
 }
 export type Identity = {
   id: number
   school: number
   role: Role
   children: number[]
+  pupils: Pupil[]
   name: string
   login: string
   password_hash: string | null
 }
 
 export async function diary(c: PoolClient, user: Identity, action?: Omit<Action, 'role'>) {
+  if (!allowed[user.role]?.length) return { status: 403 }
   await c.query("SELECT set_config('mm.account',$1,true)", [String(user.id)])
   if (action !== undefined) {
     if (
@@ -29,10 +39,48 @@ export async function diary(c: PoolClient, user: Identity, action?: Omit<Action,
       !allowed[user.role].includes(action.kind)
     )
       return { status: 403 }
-    const { child, kind, body, assignment } = action
+    const { child, kind, body, assignment, replyTo, editId } = action
     if (typeof body !== 'string' || !body.trim() || body.length > 1000 || body.includes('\0'))
       return { status: 400 }
+    let category =
+      action.category ??
+      (kind === 'tip' ? 'advice' : ['task', 'result', 'reply'].includes(kind) ? 'home' : 'study')
+    let visibility = action.visibility ?? 'family'
+    if (
+      typeof category !== 'string' ||
+      !Object.hasOwn(categories, category) ||
+      !['family', 'staff'].includes(visibility) ||
+      [replyTo, editId].some(
+        (id) => id !== undefined && (!Number.isInteger(id) || id < 1 || id > 2147483647),
+      ) ||
+      (replyTo !== undefined && (kind !== 'reply' || editId !== undefined))
+    )
+      return { status: 400 }
+    if (visibility === 'staff' && (user.role === 'parent' || !['tip', 'note', 'reply'].includes(kind)))
+      return { status: 403 }
+    if (replyTo !== undefined) {
+      const original = (
+        await c.query('SELECT category,visibility FROM entries WHERE school=$1 AND child=$2 AND id=$3', [
+          user.school,
+          child,
+          replyTo,
+        ])
+      ).rows[0]
+      if (!original) return { status: 403 }
+      category = original.category
+      visibility = original.visibility
+    }
+    if (kind === 'reply' && user.role !== 'parent' && !replyTo && !editId) return { status: 403 }
     let duplicate = false
+    if (editId !== undefined) {
+      if (!['note', 'tip', 'reply'].includes(kind)) return { status: 403 }
+      const saved = await c.query(
+        'INSERT INTO diary_versions(entry,body) SELECT id,$1 FROM entries WHERE school=$2 AND child=$3 AND author=$4 AND kind=$5 AND id=$6',
+        [body.trim(), user.school, child, user.id, kind, editId],
+      )
+      if (!saved.rowCount) return { status: 403 }
+      await c.query("INSERT INTO audit(account,event) VALUES($1,'journal.edit')", [user.id])
+    }
     if (kind === 'task' || kind === 'result') {
       await c.query('SELECT pg_advisory_xact_lock($1,$2)', [user.school, child])
       const last = (
@@ -55,20 +103,41 @@ export async function diary(c: PoolClient, user: Identity, action?: Omit<Action,
         if (!duplicate && (last?.kind !== 'task' || last.id !== assignment)) return { status: 409 }
       }
     }
-    if (!duplicate) {
+    if (!duplicate && !editId) {
       await c.query(
-        'INSERT INTO entries(school,child,author,kind,body,assignment) VALUES($1,$2,$3,$4,$5,$6)',
-        [user.school, child, user.id, kind, body.trim(), kind === 'result' ? assignment : null],
+        'INSERT INTO entries(school,child,author,kind,body,assignment,category,visibility,reply_to) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+        [
+          user.school,
+          child,
+          user.id,
+          kind,
+          body.trim(),
+          kind === 'result' ? assignment : null,
+          category,
+          visibility,
+          replyTo ?? null,
+        ],
       )
       await c.query('INSERT INTO audit(account,event) VALUES($1,$2)', [user.id, 'journal.' + kind])
     }
   }
   const { rows } = await c.query(
-    `SELECT e.id,e.child,e.kind,e.body,e.assignment,a.role,
+    `SELECT e.id,e.child,e.kind,e.body,e.assignment,a.role, e.category,e.visibility,e.reply_to AS "replyTo", e.author=$3 AS mine,
+  ARRAY(SELECT json_build_object('body',v.body,'created',floor(extract(epoch from v.created)*1000)::double precision)
+        FROM diary_versions v WHERE v.entry=e.id ORDER BY v.id DESC) AS versions,
   floor(extract(epoch from e.created)*1000)::double precision AS created
   FROM entries e JOIN accounts a ON a.id=e.author
   WHERE e.school=$1 AND e.child=ANY($2::integer[]) ORDER BY e.id DESC`,
-    [user.school, user.children],
+    [user.school, user.children, user.id],
   )
-  return { status: 200, value: rows }
+  return {
+    status: 200,
+    value: rows.map(({ versions, ...entry }) => ({
+      ...entry,
+      body: versions[0]?.body ?? entry.body,
+      history: versions.length
+        ? [...versions.slice(1), { body: entry.body, created: entry.created }]
+        : [],
+    })),
+  }
 }

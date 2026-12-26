@@ -10,3 +10,9 @@ playwright-report/
 *.log
 .local/
 
+*.dump
+mfa.key
+admin-invitations.json
+invitations.json
+postgres-admin.url
+postgres.url

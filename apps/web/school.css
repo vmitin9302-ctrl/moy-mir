@@ -153,3 +153,41 @@
     gap: 4px;
   }
 }
+
+.mm.mfa-page {
+  max-width: 620px;
+}
+.mm.mfa-page .school-fields {
+  background: white;
+  border: 1px solid #dfece8;
+  border-radius: 24px;
+  padding: clamp(18px, 4vw, 36px);
+}
+.mfa-page .school-fields > svg {
+  display: block;
+  margin: 12px auto;
+}
+.mfa-page summary {
+  cursor: pointer;
+  color: #09695e;
+  font-weight: 800;
+}
+.mfa-page code {
+  display: block;
+  overflow-wrap: anywhere;
+  padding: 12px;
+  background: #f5f7fa;
+}
+.mm .school-form .enroll {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+}
+.mm .school-form .enroll input {
+  width: 21px;
+  height: 21px;
+  min-height: 21px;
+  flex: none;
+  margin: 0;
+}

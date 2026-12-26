@@ -3,6 +3,8 @@ import type { Connect } from 'vite'
 import type { Action, Entry, Role, Kind } from '../../packages/contracts'
 
 const allowed: Record<Role, Kind[]> = {
+  admin: [],
+  director: [],
   teacher: ['school', 'task', 'note'],
   parent: ['result', 'reply'],
   expert: ['tip'],
@@ -24,7 +26,7 @@ export function journal(path: string) {
     'INSERT INTO entries(space,child,role,kind,body,created,assignment) VALUES(?,?,?,?,?,?,?)',
   )
   function read(space: string) {
-    return list.all(space) as Entry[]
+    return list.all(space) as unknown as Entry[]
   }
   function add(space: string, a: Action) {
     if (

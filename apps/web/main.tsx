@@ -18,6 +18,7 @@ import {
 import '@fontsource-variable/nunito'
 import './style.css'
 import { School, type SchoolActions } from './School'
+import { Diary, categoryOptions } from './Diary'
 import {
   roles,
   children,
@@ -25,7 +26,9 @@ import {
   type Entry,
   type Role,
   type Kind,
+  type DiaryOptions,
 } from '../../packages/contracts'
+const Admin = lazy(() => import('./Admin'))
 const Lesson = lazy(() => import('../../packages/lesson-engine/Lesson'))
 const title = 'Поможем Тоше собрать урожай'
 const profiles = [
@@ -33,14 +36,6 @@ const profiles = [
   { id: 'parent', Icon: Heart, copy: 'Посмотреть дневник и заниматься дома' },
   { id: 'expert', Icon: Sprout, copy: 'Изучить результаты и дать рекомендации' },
 ] as const
-const labels = {
-  school: 'Урок в классе',
-  task: 'Домашнее задание',
-  note: 'Запись в дневнике',
-  result: 'Занятие дома',
-  tip: 'Рекомендация',
-  reply: 'Наблюдение дома',
-}
 const templates = {
   teacher: 'Сегодня различали фрукты и овощи, искали пары и считали до трёх.',
   expert: 'Предложите ребёнку разложить яблоки и морковь по двум мискам. Сначала покажите один пример.',
@@ -59,9 +54,13 @@ function Brand() {
 }
 function App({ session, logout, account, expire, refresh }: Partial<SchoolActions>) {
   const profile = session?.profile
+  const pupils = profile
+    ? profile.pupils
+    : children.map((name, child) => ({ name, child, className: '' }))
   const [role, setRole] = useState<Role | undefined>(profile?.role)
   const [attempt, setAttempt] = useState<number>()
-  const [child, pick] = useState(profile?.children[0] ?? 0)
+  const [child, pick] = useState(pupils[0]?.child ?? 0)
+  const selected = pupils.find((p) => p.child === child)
   const [entries, setEntries] = useState<Entry[]>([])
   const [screen, show] = useState<'desk' | 'detail' | 'lesson' | 'gate'>('desk')
   const [text, write] = useState('')
@@ -72,7 +71,7 @@ function App({ session, logout, account, expire, refresh }: Partial<SchoolAction
   const [done, finish] = useState(false)
   const [gate, setGate] = useState('')
   const [wrong, miss] = useState(false)
-  async function sync(kind?: Kind, body?: string, current = session) {
+  async function sync(kind?: Kind, body?: string, current = session, options?: DiaryOptions) {
     lock(true)
     try {
       const r = await fetch(session ? '/api/journal' : '/api/demo', {
@@ -87,6 +86,7 @@ function App({ session, logout, account, expire, refresh }: Partial<SchoolAction
               child,
               body,
               kind,
+              ...options,
               assignment: kind === 'result' ? attempt : undefined,
             })
           : undefined,
@@ -161,9 +161,9 @@ function App({ session, logout, account, expire, refresh }: Partial<SchoolAction
       <Suspense fallback={<p>Открываем ферму…</p>}>
         <Lesson
           key={id}
-          progressKey={'mm-' + (profile ? profile.school + '-' : '') + id}
+          progressKey={'mm-' + (profile ? profile.schoolId + '-' : '') + id}
           preferencesKey={
-            (profile?.school ?? 'demo') +
+            (profile?.schoolId ?? 'demo') +
             '-' +
             (practice ? 'practice' : home ? 'home-' + child : 'board')
           }
@@ -187,7 +187,8 @@ function App({ session, logout, account, expire, refresh }: Partial<SchoolAction
         <form
           onSubmit={async (e) => {
             e.preventDefault()
-            const password = String(new FormData(e.currentTarget).get('password'))
+            const fields = new FormData(e.currentTarget)
+            const password = String(fields.get('password'))
             e.currentTarget.reset()
             lock(true)
             miss(false)
@@ -196,9 +197,13 @@ function App({ session, logout, account, expire, refresh }: Partial<SchoolAction
               const response = await fetch('/api/login', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ login: session.login, password }),
+                body: JSON.stringify({
+                  login: session.login,
+                  password,
+                  otp: session.mfa ? String(fields.get('otp')) : undefined,
+                }),
               })
-              if (!response.ok) {
+              if (response.status !== 200) {
                 if (response.status === 401 || response.status === 429) miss(true)
                 else fail(true)
                 return
@@ -226,7 +231,24 @@ function App({ session, logout, account, expire, refresh }: Partial<SchoolAction
             Пароль взрослого
             <input name="password" type="password" required autoComplete="off" />
           </label>
-          {wrong && <p role="alert">Проверьте пароль. После нескольких ошибок подождите минуту.</p>}
+          {session.mfa && (
+            <label>
+              Код из приложения
+              <input
+                name="otp"
+                inputMode="numeric"
+                pattern="[0-9]{6}"
+                autoComplete="one-time-code"
+                required
+              />
+            </label>
+          )}
+          {wrong && (
+            <p role="alert">
+              Проверьте пароль{session.mfa ? ' и новый код' : ''}. После нескольких ошибок подождите
+              минуту.
+            </p>
+          )}
           {error && <p role="alert">Не удалось обновить дневник. Попробуйте снова.</p>}
           <button disabled={busy} className="primary">
             {teacher ? 'Открыть кабинет' : 'Вернуться в дневник'}
@@ -298,7 +320,7 @@ function App({ session, logout, account, expire, refresh }: Partial<SchoolAction
     <main className="mm">
       <header>
         <Brand />
-        <span className="badge">{profile ? 'Школа «' + profile.school + '»' : 'Деморежим'}</span>
+        <span className="badge">{profile ? profile.school : 'Деморежим'}</span>
         {account && (
           <button className="back school-account" disabled={busy} onClick={account}>
             Аккаунт
@@ -402,27 +424,27 @@ function App({ session, logout, account, expire, refresh }: Partial<SchoolAction
           <div className="top">
             <h1>{teacher ? 'Кабинет учителя' : home ? 'Семейный дневник' : 'Кабинет дефектолога'}</h1>
             <div className="switch">
-              {children.map(
-                (name, i) =>
-                  (!profile || profile.children.includes(i)) && (
-                    <button
-                      key={name}
-                      disabled={busy}
-                      aria-pressed={i === child}
-                      onClick={() => {
-                        pick(i)
-                        write('')
-                        finish(false)
-                        setHelp('Самостоятельно')
-                      }}
-                    >
-                      {name}
-                    </button>
-                  ),
-              )}
+              {pupils.map(({ name, className, child: i }) => (
+                <button
+                  key={i}
+                  aria-label={name}
+                  disabled={busy}
+                  aria-pressed={i === child}
+                  onClick={() => {
+                    pick(i)
+                    write('')
+                    finish(false)
+                    setHelp('Самостоятельно')
+                  }}
+                >
+                  {name}
+                  {className && <small>{className}</small>}
+                </button>
+              ))}
             </div>
           </div>
-          {done && (
+          {!selected && <p>Нет доступных учеников. Обратитесь к директору школы.</p>}
+          {selected && done && (
             <p className="success" role="status">
               <CheckCircle />{' '}
               {home
@@ -430,122 +452,151 @@ function App({ session, logout, account, expire, refresh }: Partial<SchoolAction
                 : 'Урок завершён. Можно назначить задание и заполнить дневник.'}
             </p>
           )}
-          <section className="desk">
-            <div>
-              {(teacher || (home && open)) && (
-                <>
-                  <h2>{teacher ? 'Библиотека уроков' : 'Занятие дома'}</h2>
-                  <button
-                    className="tile"
-                    disabled={busy}
-                    onClick={() => {
-                      setAttempt(last?.id)
-                      if (teacher) show('detail')
-                      else void startLesson()
-                    }}
-                  >
-                    <div className="cover" />
-                    <div>
-                      <span className="over">Весёлая ферма</span>
-                      <strong>{title}</strong>
-                      <span>
-                        <Clock size={17} />
-                        {teacher ? '10–15' : '5–7'} минут
-                      </span>
-                      <b>
-                        {teacher ? 'Открыть урок' : 'Начать дома'} <ChevronRight />
-                      </b>
-                    </div>
-                  </button>
-                </>
-              )}
-              {teacher && (
-                <button
-                  disabled={busy || open || error}
-                  className="primary assign"
-                  onClick={() => sync('task', title + ' · 5–7 минут')}
-                >
-                  <House />
-                  {open ? 'Задание назначено' : 'Назначить на дом'}
-                </button>
-              )}
-              {home && !open && (
-                <p className="success">{last ? 'Все задания выполнены' : 'Пока нет домашних заданий'}</p>
-              )}
-              <h2>
-                <NotebookPen /> {teacher ? 'Новая запись' : home ? 'Наблюдение дома' : 'Рекомендация'}
-              </h2>
-              <form
-                className="panel"
-                onSubmit={async (e) => {
-                  e.preventDefault()
-                  if (
-                    await sync(
-                      teacher ? 'note' : home ? 'reply' : 'tip',
-                      text.trim() + (teacher ? ' · ' + help : ''),
-                    )
-                  )
-                    write('')
-                }}
-              >
+          {selected && (
+            <section className="desk">
+              <div>
+                {(teacher || (home && open)) && (
+                  <>
+                    <h2>{teacher ? 'Библиотека уроков' : 'Занятие дома'}</h2>
+                    <button
+                      className="tile"
+                      disabled={busy}
+                      onClick={() => {
+                        setAttempt(last?.id)
+                        if (teacher) show('detail')
+                        else void startLesson()
+                      }}
+                    >
+                      <div className="cover" />
+                      <div>
+                        <span className="over">Весёлая ферма</span>
+                        <strong>{title}</strong>
+                        <span>
+                          <Clock size={17} />
+                          {teacher ? '10–15' : '5–7'} минут
+                        </span>
+                        <b>
+                          {teacher ? 'Открыть урок' : 'Начать дома'} <ChevronRight />
+                        </b>
+                      </div>
+                    </button>
+                  </>
+                )}
                 {teacher && (
-                  <label>
-                    Уровень помощи
-                    <select value={help} onChange={(e) => setHelp(e.target.value)}>
-                      {['Самостоятельно', 'С подсказкой', 'Вместе со взрослым'].map((x) => (
-                        <option key={x}>{x}</option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-                <textarea
-                  aria-label="Текст записи"
-                  maxLength={900}
-                  placeholder="Что получилось? Что стоит повторить?"
-                  value={text}
-                  onChange={(e) => write(e.target.value)}
-                />
-                <div className="row">
-                  <button type="button" className="back" onClick={() => write(templates[role])}>
-                    Вставить шаблон
-                  </button>
-                  <button disabled={!text.trim() || busy} className="primary">
-                    <Send size={18} />
-                    Сохранить
-                  </button>
-                </div>
-              </form>
-            </div>
-            <div>
-              <h2>
-                <BookOpen /> Дневник · {children[child]}
-                {profile && (
-                  <button className="back" disabled={busy} onClick={() => sync()}>
-                    Обновить
+                  <button
+                    disabled={busy || open || error}
+                    className="primary assign"
+                    onClick={() => sync('task', title + ' · 5–7 минут')}
+                  >
+                    <House />
+                    {open ? 'Задание назначено' : 'Назначить на дом'}
                   </button>
                 )}
-              </h2>
-              <div className="panel feed" aria-live="polite">
-                {!list.length && <p>Здесь появятся записи и результаты занятий.</p>}
-                {list.map((e) => (
-                  <article key={e.id}>
-                    <small>
-                      {roles[e.role]} ·{' '}
-                      {new Date(e.created).toLocaleString('ru-RU', {
-                        dateStyle: 'short',
-                        timeStyle: 'short',
-                      })}
-                    </small>
-                    <strong>
-                      {labels[e.kind]}
-                      {e.kind === 'result' ? ' · выполнено' : ''}
-                    </strong>
-                    <div>{e.body}</div>
-                  </article>
-                ))}
+                {home && !open && (
+                  <p className="success">
+                    {last ? 'Все задания выполнены' : 'Пока нет домашних заданий'}
+                  </p>
+                )}
+                <h2>
+                  <NotebookPen /> {teacher ? 'Новая запись' : home ? 'Наблюдение дома' : 'Рекомендация'}
+                </h2>
+                <form
+                  key={child}
+                  className="panel"
+                  onSubmit={async (e) => {
+                    e.preventDefault()
+                    const fields = new FormData(e.currentTarget)
+                    if (
+                      await sync(
+                        teacher ? 'note' : home ? 'reply' : 'tip',
+                        text.trim() + (teacher ? ' · ' + help : ''),
+                        session,
+                        profile
+                          ? {
+                              category: fields.get('category') as DiaryOptions['category'],
+                              visibility: fields.get('visibility') === 'staff' ? 'staff' : 'family',
+                            }
+                          : undefined,
+                      )
+                    )
+                      write('')
+                  }}
+                >
+                  {profile && (
+                    <>
+                      <label>
+                        Категория
+                        <select
+                          name="category"
+                          defaultValue={teacher ? 'study' : home ? 'home' : 'advice'}
+                        >
+                          {categoryOptions}
+                        </select>
+                      </label>
+                      {!home && (
+                        <label>
+                          Видимость
+                          <select name="visibility">
+                            <option value="family">Семья и сотрудники</option>
+                            <option value="staff">Только сотрудники</option>
+                          </select>
+                        </label>
+                      )}
+                    </>
+                  )}
+                  {teacher && (
+                    <label>
+                      Уровень помощи
+                      <select value={help} onChange={(e) => setHelp(e.target.value)}>
+                        {['Самостоятельно', 'С подсказкой', 'Вместе со взрослым'].map((x) => (
+                          <option key={x}>{x}</option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  <textarea
+                    aria-label="Текст записи"
+                    maxLength={900}
+                    placeholder="Что получилось? Что стоит повторить?"
+                    value={text}
+                    onChange={(e) => write(e.target.value)}
+                  />
+                  <div className="row">
+                    <button
+                      type="button"
+                      className="back"
+                      onClick={() =>
+                        write(teacher ? templates.teacher : home ? templates.parent : templates.expert)
+                      }
+                    >
+                      Вставить шаблон
+                    </button>
+                    <button disabled={!text.trim() || busy} className="primary">
+                      <Send size={18} />
+                      Сохранить
+                    </button>
+                  </div>
+                </form>
               </div>
-            </div>
-          </section>
+              <div>
+                <h2>
+                  <BookOpen /> Дневник · {selected.name}
+                  {profile && (
+                    <button className="back" disabled={busy} onClick={() => sync()}>
+                      Обновить
+                    </button>
+                  )}
+                </h2>
+                <Diary
+                  key={child}
+                  school={!!profile}
+                  list={list}
+                  busy={busy}
+                  submit={(kind, body, options) => sync(kind, body, session, options)}
+                />
+              </div>
+            </section>
+          )}
           <footer>Тестовые профили · Не вводите сведения о реальных детях.</footer>
         </>
       )}
@@ -555,5 +606,19 @@ function App({ session, logout, account, expire, refresh }: Partial<SchoolAction
 if (!schoolMode && import.meta.env.PROD && 'serviceWorker' in navigator)
   void navigator.serviceWorker.register('/sw.js').catch(() => console.warn('Офлайн-режим недоступен'))
 createRoot(document.getElementById('root')!).render(
-  schoolMode ? <School>{(actions) => <App {...actions} />}</School> : <App />,
+  schoolMode ? (
+    <School>
+      {(actions) =>
+        ['admin', 'director'].includes(actions.session.profile.role) ? (
+          <Suspense fallback={<p>Открываем управление школой…</p>}>
+            <Admin {...actions} />
+          </Suspense>
+        ) : (
+          <App {...actions} />
+        )
+      }
+    </School>
+  ) : (
+    <App />
+  ),
 )

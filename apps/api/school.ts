@@ -3,23 +3,41 @@ import type { Connect } from 'vite'
 import type { Pool, PoolClient } from 'pg'
 import { transaction } from '../../packages/database/connect.ts'
 import { encode, matches, validPassword } from './password.ts'
-import { diary, type Identity } from './diary.ts'
+import { admin } from './admin.ts'
+import { challenge, complete, mandatory, getTicket, verify, type Account as Identity } from './mfa.ts'
+import { diary } from './diary.ts'
 import type { Action } from '../../packages/contracts/index.ts'
 
 const digest = (s: string) => createHash('sha256').update(s).digest('hex')
 const context = (id: string) => digest('context:' + id)
 const ttl = 3600
-const accountSql = `SELECT a.id,a.school,a.login,a.role,a.password_hash,s.name,
- ARRAY(SELECT child FROM membership m WHERE m.account=a.id ORDER BY child) AS children
- FROM accounts a JOIN schools s ON s.id=a.school WHERE a.active AND `
+const accountSql = `SELECT a.id,a.school,a.login,a.role,a.password_hash,a.totp_secret,a.totp_last,CASE WHEN a.invite_until>now() THEN a.invite_hash END invite_hash,s.name,
+ scope.children,scope.pupils
+ FROM accounts a JOIN schools s ON s.id=a.school
+ CROSS JOIN LATERAL (
+  SELECT coalesce(array_agg(p.child ORDER BY p.child),'{}') children,
+    coalesce(json_agg(json_build_object('child',p.child,'name',p.name,'className',g.name) ORDER BY p.child),'[]') pupils
+  FROM membership m JOIN pupils p ON p.school=m.school AND p.child=m.child
+  JOIN classes g ON g.school=p.school AND g.id=p.class_id
+  WHERE m.account=a.id AND m.active AND NOT p.archived AND NOT g.archived AND a.role NOT IN ('admin','director')
+ ) scope WHERE a.active AND (a.role='admin' OR NOT s.archived) AND `
 const view = (u: Identity, id: string, until: number) => ({
-  profile: { school: u.name, role: u.role, children: u.children },
+  mfa: !!u.totp_secret,
+  profile: { school: u.name, schoolId: u.school, pupils: u.pupils, role: u.role, children: u.children },
   login: u.login,
   context: context(id),
   until,
 })
 type Result = { status: number; value?: unknown; cookie?: string }
-type Input = Action & { login?: unknown; password?: unknown; currentPassword?: unknown; code?: unknown }
+type Input = Action & {
+  login?: unknown
+  password?: unknown
+  currentPassword?: unknown
+  code?: unknown
+  ticket?: string
+  otp?: string
+  enroll?: boolean
+}
 async function audit(c: PoolClient, event: string, user?: Identity) {
   await c.query('INSERT INTO audit(account,event) VALUES($1,$2)', [user?.id ?? null, event])
 }
@@ -27,8 +45,8 @@ async function issue(c: PoolClient, user: Identity, old: string, event: string):
   const id = randomBytes(32).toString('base64url')
   await c.query('DELETE FROM sessions WHERE digest=$1 OR expires<=now()', [digest(old)])
   const { rows } = await c.query(
-    "INSERT INTO sessions(digest,account,expires) VALUES($1,$2,now()+interval '1 hour') RETURNING expires",
-    [digest(id), user.id],
+    "INSERT INTO sessions(digest,account,expires,verified) VALUES($1,$2,now()+interval '1 hour',$3) RETURNING expires",
+    [digest(id), user.id, !!user.totp_secret],
   )
   await audit(c, event, user)
   return { status: 200, cookie: id, value: view(user, id, rows[0].expires.getTime()) }
@@ -41,6 +59,18 @@ async function route(
   csrf: string | undefined,
   data?: Input,
 ): Promise<Result> {
+  if (path === 'mfa') {
+    const idTicket = data?.ticket
+    const t = getTicket(idTicket)
+    if (!t || !idTicket) return { status: 401 }
+    const u: Identity | undefined = (await c.query(accountSql + 'a.id=$1 FOR UPDATE OF a', [t.account]))
+      .rows[0]
+    if (!u || !(await complete(c, u, idTicket, data?.otp))) {
+      await audit(c, 'mfa.failed', u)
+      return { status: 401 }
+    }
+    return issue(c, u, id, t.activate ? 'activate.mfa' : 'login.mfa')
+  }
   if (path === 'login' || path === 'activate') {
     if (!data || !validPassword(data.password)) return { status: path === 'login' ? 401 : 400 }
     const activate = path === 'activate'
@@ -57,6 +87,8 @@ async function route(
         await audit(c, 'activate.failed')
         return { status: 400 }
       }
+      if (mandatory(user) || user.totp_secret || data.enroll === true)
+        return challenge(user, await encode(data.password))
       await c.query(
         'UPDATE accounts SET password_hash=$1,invite_hash=NULL,invite_until=NULL WHERE id=$2',
         [await encode(data.password), user.id],
@@ -65,6 +97,16 @@ async function route(
     } else if (!(await matches(data.password, user?.password_hash ?? null)) || !user) {
       await audit(c, 'login.failed', user)
       return { status: 401 }
+    }
+    if (!activate && data.enroll === true && !user.totp_secret && !mandatory(user))
+      return challenge(user)
+    if (!activate && (mandatory(user) || user.totp_secret)) {
+      if (!user.totp_secret) return { status: 401 }
+      if (data.otp === undefined) return challenge(user)
+      if (!(await verify(c, user, data.otp))) {
+        await audit(c, 'mfa.failed', user)
+        return { status: 401 }
+      }
     }
     return issue(c, user, id, path)
   }
@@ -76,12 +118,17 @@ async function route(
   const user: Identity | undefined = lookup.rows[0]
   if (!user) return { status: 401 }
   const { rows } = await c.query(
-    'SELECT expires FROM sessions WHERE digest=$1 AND account=$2 AND expires>clock_timestamp()',
-    [digest(id), user.id],
+    'SELECT expires FROM sessions WHERE digest=$1 AND account=$2 AND expires>clock_timestamp() AND verified=$3',
+    [digest(id), user.id, !!user.totp_secret],
   )
+  if (mandatory(user) && !user.totp_secret) return { status: 401 }
   if (!rows.length) return { status: 401 }
   if (path === 'session') return { status: 200, value: view(user, id, rows[0].expires.getTime()) }
   if (csrf !== context(id)) return { status: 403 }
+  if (path === 'admin') {
+    if (!mandatory(user)) return { status: 403 }
+    return admin(c, user, data)
+  }
   if (path === 'journal') return diary(c, user, data)
   if (path === 'password') {
     if (
@@ -128,7 +175,7 @@ export function schoolApi(pool: Pool): Connect.NextHandleFunction {
     if (
       !['GET', 'POST'].includes(req.method ?? '') ||
       (post && path === 'session') ||
-      (!post && !['journal', 'session'].includes(path))
+      (!post && !['journal', 'admin', 'session'].includes(path))
     )
       return send(405)
     if ((post || req.headers.origin) && req.headers.origin !== 'http://' + req.headers.host)
@@ -155,7 +202,7 @@ export function schoolApi(pool: Pool): Connect.NextHandleFunction {
         return send(400)
       }
     }
-    const auth = ['password', 'login', 'activate'].includes(path)
+    const auth = ['password', 'login', 'activate', 'mfa'].includes(path)
     if (auth) {
       while (failures.length && failures[0] < Date.now() - 60000) failures.shift()
       if (failures.length >= 10 || working >= 2) return send(429)

@@ -1,6 +1,6 @@
 # Сторонние компоненты
 
-Реестр охватывает зависимости веб-приложения и сервера, прямые инструменты разработки и подготовку 3D-моделей. Версии сверены с установленными пакетами. Полное дерево пакетов JavaScript зафиксировано в [pnpm-lock.yaml](pnpm-lock.yaml). Оригинальные тексты из поставок собраны в [docs/licenses](docs/licenses/).
+Реестр охватывает зависимости веб-приложения и сервера, прямые инструменты разработки и подготовку 3D-моделей. Версии сверены с установленными пакетами. Полное дерево пакетов JavaScript зафиксировано в [pnpm-lock.yaml](pnpm-lock.yaml). Тексты лицензий и уведомления об авторстве собраны в [docs/licenses](docs/licenses/).
 
 ## Веб-приложение
 
@@ -11,16 +11,20 @@
 | [Scheduler](https://github.com/react/react/tree/main/packages/scheduler) | 0.28.0 | Планирование работы React DOM | [MIT](docs/licenses/scheduler.txt) |
 | [Three.js](https://github.com/mrdoob/three.js) | 0.188.0 | 3D-сцена, загрузчик GLB и анимация | [MIT](docs/licenses/three.txt) |
 | [Lucide React](https://github.com/lucide-icons/lucide) | 1.96.0 | Значки, включая производные [Feather](https://github.com/feathericons/feather) | [ISC и MIT](docs/licenses/lucide-react.txt) |
+| [qrcode.react](https://github.com/zpao/qrcode.react) | 4.2.0 | QR-код для настройки второго фактора | [ISC](docs/licenses/qrcode.react.txt) |
+| [QR Code generator](https://github.com/nayuki/QR-Code-generator) | Включён в qrcode.react 4.2.0 | Кодирование данных QR-кода | [MIT](docs/licenses/qrcodegen.txt) |
 | [Nunito](https://github.com/googlefonts/nunito) в пакете [@fontsource-variable/nunito](https://github.com/fontsource/font-files) | 5.3.1 | Вариативный шрифт | [SIL OFL 1.1](docs/licenses/fontsource-variable-nunito.txt) |
 
 При передаче отдельной сборки сохраните этот реестр и файлы лицензий веб-компонентов вместе со сборкой. Для MIT и ISC сохраняйте уведомления об авторских правах, условия и отказ от гарантий. Для Nunito передавайте текст OFL и уведомление об авторах. Шрифт можно поставлять в составе приложения. Запрещена отдельная продажа самого шрифта. При изменении шрифта проверьте условия о зарезервированных именах и сохраните OFL.
 
 ## Сервер и база данных
 
-Приложение обращается к PostgreSQL через pg. Ниже приведены драйвер, его зависимости из установленного дерева, включая опциональный адаптер pg-cloudflare, и типы TypeScript. Текущий сервер работает на Node.js.
+Приложение обращается к PostgreSQL через pg. Ниже приведены драйвер, его зависимости из установленного дерева, включая опциональный адаптер pg-cloudflare, и типы TypeScript. Сервер на Node.js использует OTPAuth для проверки одноразовых кодов и его зависимость @noble/hashes.
 
 | Компонент и источник | Версия | Условия |
 | --- | --- | --- |
+| [OTPAuth](https://github.com/hectorm/otpauth) | 9.6.0 | [MIT](docs/licenses/otpauth.txt) |
+| [@noble/hashes](https://github.com/paulmillr/noble-hashes) | 2.4.0 | [MIT](docs/licenses/noble-hashes.txt) |
 | [@types/pg](https://github.com/DefinitelyTyped/DefinitelyTyped) | 8.23.1 | [MIT](docs/licenses/types-pg.txt) |
 | [pg-cloudflare](https://github.com/brianc/node-postgres) | 1.4.1 | [MIT](docs/licenses/pg-cloudflare.txt) |
 | [pg-connection-string](https://github.com/brianc/node-postgres) | 2.14.1 | [MIT](docs/licenses/pg-connection-string.txt) |

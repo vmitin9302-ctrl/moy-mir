@@ -19,6 +19,7 @@ $archive = Join-Path ([IO.Path]::GetTempPath()) ($tag + '.dump')
 $databaseCreated = [Collections.Generic.List[string]]::new()
 $roleCreated = $false
 $oldPassword = $env:PGPASSWORD
+$oldEncoding = $env:PGCLIENTENCODING
 
 function Invoke-StudySql([string]$Database, [string]$Sql) {
     $result = $Sql | & (Join-Path $bin 'psql.exe') @connection -X -qAt -v ON_ERROR_STOP=1 -d $Database
@@ -34,6 +35,12 @@ try {
     }
     Invoke-StudySql $source "CREATE ROLE $role NOLOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT;"
     $roleCreated = $true
+    $env:PGCLIENTENCODING = 'UTF8'
+    $updates = foreach ($file in @('002_admin','003_diary','004_mfa')) {
+        $sql = [IO.File]::ReadAllText((Join-Path $root "packages/database/$file.sql"))
+        $sql.Replace('@schema','moy_mir').Replace('@runtime',$role)
+        "INSERT INTO migrations(version) VALUES ($([int]$file.Substring(0,3)));"
+    }
     $migration = [IO.File]::ReadAllText((Join-Path $root 'packages/database/001_school.sql'))
     $migration = $migration.Replace('@schema','moy_mir').Replace('@runtime',$role)
     Invoke-StudySql $source @"
@@ -47,6 +54,11 @@ INSERT INTO pupils VALUES (1,0);
 INSERT INTO accounts(login,school,role) VALUES ('synthetic.teacher',1,'teacher');
 INSERT INTO membership VALUES (1,1,0);
 INSERT INTO entries(school,child,author,kind,body) VALUES (1,0,1,'school','Synthetic note');
+$($updates -join [Environment]::NewLine)
+INSERT INTO accounts(login,school,role) VALUES ('synthetic.parent',1,'parent');
+INSERT INTO membership(account,school,child) VALUES (2,1,0);
+INSERT INTO entries(school,child,author,kind,body,visibility) VALUES (1,0,1,'note','Staff only','staff');
+INSERT INTO diary_versions(entry,body) VALUES (2,'Edited note');
 "@
     & (Join-Path $bin 'pg_dump.exe') @connection -Fc --schema=moy_mir -f $archive -d $source
     if ($LASTEXITCODE) { throw 'pg_dump failed.' }
@@ -54,18 +66,25 @@ INSERT INTO entries(school,child,author,kind,body) VALUES (1,0,1,'school','Synth
     if ($LASTEXITCODE) { throw 'pg_restore failed.' }
     $checks = Invoke-StudySql $target @"
 SET search_path = moy_mir, pg_catalog;
-SELECT version FROM migrations;
+SELECT string_agg(version::text,',' ORDER BY version) FROM migrations;
+SELECT count(*) FROM pupils p JOIN classes g ON g.school=p.school AND g.id=p.class_id;
+SELECT count(*) FROM accounts WHERE totp_secret IS NULL AND totp_last IS NULL;
+SELECT count(*) FROM sessions WHERE verified;
 SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid = 'entries'::regclass;
 SELECT count(*) FROM pg_policies WHERE schemaname = 'moy_mir' AND tablename = 'entries';
 SELECT count(*) FROM pg_tables WHERE schemaname = 'moy_mir';
 SET ROLE $role;
 SELECT has_table_privilege('entries','INSERT') AND NOT has_table_privilege('entries','DELETE');
 SET mm.account = 1;
-SELECT body FROM entries;
+SELECT count(*) FROM entries;
+SELECT body FROM diary_versions;
 SET mm.account = 2;
+SELECT body FROM entries;
+SELECT count(*) FROM diary_versions;
+SET mm.account = 3;
 SELECT count(*) FROM entries;
 "@
-    if (($checks -join '|') -ne '1|t|2|8|t|Synthetic note|0') { throw 'Restored schema, grants, data or RLS checks failed.' }
+    if (($checks -join '|') -ne '1,2,3,4|1|2|0|t|4|10|t|2|Edited note|Synthetic note|0|0') { throw 'Restored schema, grants, data or RLS checks failed.' }
 } finally {
     try {
         foreach ($db in $databaseCreated) { Invoke-StudySql postgres "DROP DATABASE $db;" }
@@ -73,6 +92,7 @@ SELECT count(*) FROM entries;
         if (Test-Path -LiteralPath $archive) { [IO.File]::Delete($archive) }
     } finally {
         $env:PGPASSWORD = $oldPassword
+        $env:PGCLIENTENCODING = $oldEncoding
     }
 }
-Write-Host 'Restored synthetic data, migration, 8 tables, grants and RLS. Temporary databases, role and archive removed.'
+Write-Host 'Restored synthetic data, migrations 1-4, 10 tables, grants and RLS. Temporary databases, role and archive removed.'

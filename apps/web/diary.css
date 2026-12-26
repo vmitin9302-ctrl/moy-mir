@@ -1,0 +1,79 @@
+.mm .diary-search {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.mm .diary-search > * {
+  min-width: 0;
+  font-size: 16px;
+}
+.diary-thread + .diary-thread {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #d5e4de;
+}
+.diary .diary-answer {
+  margin-left: 12px;
+  border-left: 3px solid #b7e0d6;
+  padding-left: 16px;
+}
+.diary blockquote {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #f0f5f8;
+  color: #475d6e;
+  font-size: 15px;
+}
+.diary-actions,
+.diary-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: 15px;
+}
+.diary-tags {
+  margin-top: 8px;
+}
+.diary-tags span,
+.diary-tags b {
+  background: #e6f6f0;
+  color: #096b63;
+  padding: 3px 10px;
+  border-radius: 10px;
+}
+.diary-tags b {
+  background: #fff0dd;
+  color: #81401e;
+}
+.diary details {
+  margin-top: 12px;
+  color: #485f6b;
+  font-size: 16px;
+}
+.diary details > div {
+  padding-block: 10px;
+}
+.diary summary {
+  cursor: pointer;
+  font-weight: 750;
+}
+.mm .switch {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.mm .switch button {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.mm .switch button small {
+  display: block;
+  color: inherit;
+}
+@media (max-width: 550px) {
+  .mm .diary-search {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
