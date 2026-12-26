@@ -11,6 +11,12 @@ playwright-report/
 .local/
 
 *.dump
+*.dump.json
+*.jks
+*.apk
+*.idsig
+__pycache__/
+*.pyc
 mfa.key
 admin-invitations.json
 invitations.json
