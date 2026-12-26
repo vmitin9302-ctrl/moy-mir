@@ -4,9 +4,11 @@
   "type": "module",
   "packageManager": "pnpm@11.25.0",
   "scripts": {
+    "school": "node apps/api/serve-school.mjs",
     "dev": "vite apps/web",
     "build": "tsc --noEmit && vite build apps/web",
     "test": "vitest run packages",
+    "e2e:school": "playwright test --config tests/school/config.ts",
     "e2e": "playwright test",
     "start": "vite preview apps/web --host 127.0.0.1"
   },

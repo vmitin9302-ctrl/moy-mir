@@ -17,7 +17,15 @@ import {
 } from 'lucide-react'
 import '@fontsource-variable/nunito'
 import './style.css'
-import { roles, children, type Entry, type Role, type Kind } from '../../packages/contracts'
+import { School } from './School'
+import {
+  roles,
+  children,
+  type SchoolSession,
+  type Entry,
+  type Role,
+  type Kind,
+} from '../../packages/contracts'
 const Lesson = lazy(() => import('../../packages/lesson-engine/Lesson'))
 const title = 'Поможем Тоше собрать урожай'
 const profiles = [
@@ -48,9 +56,11 @@ function Brand() {
     </strong>
   )
 }
-function App() {
-  const [role, setRole] = useState<Role>()
-  const [child, pick] = useState(0)
+function App({ session, logout }: { session?: SchoolSession; logout?: () => Promise<void> }) {
+  const profile = session?.profile
+  const [role, setRole] = useState<Role | undefined>(profile?.role)
+  const [attempt, setAttempt] = useState<number>()
+  const [child, pick] = useState(profile?.children[0] ?? 0)
   const [entries, setEntries] = useState<Entry[]>([])
   const [screen, show] = useState<'desk' | 'detail' | 'lesson' | 'gate'>('desk')
   const [text, write] = useState('')
@@ -64,11 +74,26 @@ function App() {
   async function sync(kind?: Kind, body?: string) {
     lock(true)
     try {
-      const r = await fetch('/api/demo', {
+      const r = await fetch(session ? '/api/journal' : '/api/demo', {
         method: kind ? 'POST' : 'GET',
-        headers: { 'X-Demo': key, 'Content-Type': 'application/json' },
-        body: kind ? JSON.stringify({ role, child, body, kind }) : undefined,
+        headers: {
+          ...(session ? { 'X-Context': session.context } : { 'X-Demo': key }),
+          'Content-Type': 'application/json',
+        },
+        body: kind
+          ? JSON.stringify({
+              role: session ? undefined : role,
+              child,
+              body,
+              kind,
+              assignment: kind === 'result' ? attempt : undefined,
+            })
+          : undefined,
       })
+      if (session && [401, 403].includes(r.status)) {
+        await logout?.()
+        return false
+      }
       if (!r.ok) throw Error()
       setEntries(await r.json())
       fail(false)
@@ -82,6 +107,10 @@ function App() {
   }
   useEffect(() => {
     void sync()
+    if (session) {
+      const timeout = setTimeout(() => void logout?.(), Math.max(0, session.until - Date.now()))
+      return () => clearTimeout(timeout)
+    }
   }, [])
   const teacher = role === 'teacher',
     home = role === 'parent'
@@ -104,12 +133,17 @@ function App() {
     show('gate')
   }
   if (screen === 'lesson') {
-    const id = practice ? 'practice' : home ? 'home-' + child + '-' + last?.id : 'board'
+    const id = practice ? 'practice' : home ? 'home-' + child + '-' + attempt : 'board'
     return (
       <Suspense fallback={<p>Открываем ферму…</p>}>
         <Lesson
           key={id}
-          progressKey={'mm-' + id}
+          progressKey={'mm-' + (profile ? profile.school + '-' : '') + id}
+          preferencesKey={
+            (profile?.school ?? 'demo') +
+            '-' +
+            (practice ? 'practice' : home ? 'home-' + child : 'board')
+          }
           home={home || practice}
           onExit={() => leave(false)}
           onFinish={() => leave(true)}
@@ -174,12 +208,16 @@ function App() {
     <main className="mm">
       <header>
         <Brand />
-        <span className="badge">Деморежим</span>
+        <span className="badge">{profile ? 'Школа «' + profile.school + '»' : 'Деморежим'}</span>
         {role && (
           <button
             className="back"
             disabled={busy}
             onClick={() => {
+              if (logout) {
+                void logout()
+                return
+              }
               setRole(undefined)
               show('desk')
               write('')
@@ -187,7 +225,7 @@ function App() {
             }}
           >
             <ArrowLeft />
-            Сменить роль
+            {profile ? 'Выйти' : 'Сменить роль'}
           </button>
         )}
       </header>
@@ -269,21 +307,24 @@ function App() {
           <div className="top">
             <h1>{teacher ? 'Кабинет учителя' : home ? 'Семейный дневник' : 'Кабинет дефектолога'}</h1>
             <div className="switch">
-              {children.map((name, i) => (
-                <button
-                  key={name}
-                  disabled={busy}
-                  aria-pressed={i === child}
-                  onClick={() => {
-                    pick(i)
-                    write('')
-                    finish(false)
-                    setHelp('Самостоятельно')
-                  }}
-                >
-                  {name}
-                </button>
-              ))}
+              {children.map(
+                (name, i) =>
+                  (!profile || profile.children.includes(i)) && (
+                    <button
+                      key={name}
+                      disabled={busy}
+                      aria-pressed={i === child}
+                      onClick={() => {
+                        pick(i)
+                        write('')
+                        finish(false)
+                        setHelp('Самостоятельно')
+                      }}
+                    >
+                      {name}
+                    </button>
+                  ),
+              )}
             </div>
           </div>
           {done && (
@@ -299,7 +340,13 @@ function App() {
               {(teacher || (home && open)) && (
                 <>
                   <h2>{teacher ? 'Библиотека уроков' : 'Занятие дома'}</h2>
-                  <button className="tile" onClick={() => show(teacher ? 'detail' : 'lesson')}>
+                  <button
+                    className="tile"
+                    onClick={() => {
+                      setAttempt(last?.id)
+                      show(teacher ? 'detail' : 'lesson')
+                    }}
+                  >
                     <div className="cover" />
                     <div>
                       <span className="over">Весёлая ферма</span>
@@ -375,6 +422,11 @@ function App() {
             <div>
               <h2>
                 <BookOpen /> Дневник · {children[child]}
+                {profile && (
+                  <button className="back" disabled={busy} onClick={() => sync()}>
+                    Обновить
+                  </button>
+                )}
               </h2>
               <div className="panel feed" aria-live="polite">
                 {!list.length && <p>Здесь появятся записи и результаты занятий.</p>}
@@ -397,12 +449,19 @@ function App() {
               </div>
             </div>
           </section>
-          <footer>Деморежим · Не вводите сведения о реальных детях.</footer>
+          <footer>Тестовые профили · Не вводите сведения о реальных детях.</footer>
         </>
       )}
     </main>
   )
 }
-if (import.meta.env.PROD && 'serviceWorker' in navigator)
+const schoolMode = location.pathname === '/school'
+if (!schoolMode && import.meta.env.PROD && 'serviceWorker' in navigator)
   void navigator.serviceWorker.register('/sw.js').catch(() => console.warn('Офлайн-режим недоступен'))
-createRoot(document.getElementById('root')!).render(<App />)
+createRoot(document.getElementById('root')!).render(
+  schoolMode ? (
+    <School>{(session, logout) => <App session={session} logout={logout} />}</School>
+  ) : (
+    <App />
+  ),
+)

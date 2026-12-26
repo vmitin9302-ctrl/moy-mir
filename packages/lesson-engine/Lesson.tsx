@@ -17,11 +17,23 @@ import Farm from '../character-system/Farm'
 import { harvest } from '../../content/lessons/harvest'
 import { answer, complete, course, restore, start } from './engine'
 import { names, Produce } from './Produce'
+import { loadPreferences, preferencesStorageKey, savePreferences, type Preferences } from './preferences'
 import AAC from './AAC'
 import './lesson.css'
 
-type Props = { home: boolean; progressKey: string; onExit: () => void; onFinish: () => void }
-export default function Lesson({ home, progressKey, onExit, onFinish }: Props) {
+type Props = {
+  home: boolean
+  progressKey: string
+  preferencesKey?: string
+  onExit: () => void
+  onFinish: () => void
+}
+export default function Lesson(props: Props) {
+  const profile = preferencesStorageKey(props.home, props.preferencesKey || props.progressKey)
+  return <Session key={JSON.stringify([profile, props.progressKey])} {...props} profile={profile} />
+}
+
+function Session({ home, progressKey, profile, onExit, onFinish }: Props & { profile: string }) {
   const scenes = course(harvest, home)
   const key = ['mm', harvest.id, harvest.version, home ? 'home' : 'school', progressKey].join(':')
   const [p, set] = useState(() => {
@@ -35,10 +47,23 @@ export default function Lesson({ home, progressKey, onExit, onFinish }: Props) {
   const done = complete(s, p.picked)
   const [note, tell] = useState('')
   const [paused, pause] = useState(false)
-  const [quiet, reduce] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
-  const [large, enlarge] = useState(false)
-  const [simple, simplify] = useState(false)
-  const [rate, speed] = useState(0.9)
+  const [preferences, setPreferences] = useState(() => loadPreferences(profile))
+  const [unsaved, setUnsaved] = useState(false)
+  const [motion] = useState(() => matchMedia('(prefers-reduced-motion: reduce)'))
+  const [reducedBySystem, setReducedBySystem] = useState(motion.matches)
+  const { large, simple, rate } = preferences
+  const quiet = reducedBySystem || preferences.quiet
+  function changePreferences(change: Partial<Preferences>) {
+    const next = { ...preferences, ...change }
+    setPreferences(next)
+    setUnsaved(!savePreferences(profile, next))
+  }
+  useEffect(() => {
+    const update = () => setReducedBySystem(motion.matches)
+    motion.addEventListener('change', update)
+    update()
+    return () => motion.removeEventListener('change', update)
+  }, [motion])
   const [full, setFull] = useState(!!document.fullscreenElement)
   const [storageError, warn] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -276,25 +301,32 @@ export default function Lesson({ home, progressKey, onExit, onFinish }: Props) {
           <strong>Пауза</strong>
           <AAC rate={rate} />
           <label>
-            <input type="checkbox" checked={quiet} onChange={() => reduce(!quiet)} />
+            <input
+              type="checkbox"
+              checked={quiet}
+              disabled={reducedBySystem}
+              onChange={() => changePreferences({ quiet: !quiet })}
+            />
             Без анимации
           </label>
+          {reducedBySystem && <small>Уменьшение движения включено на устройстве.</small>}
           <label>
-            <input type="checkbox" checked={large} onChange={() => enlarge(!large)} />
+            <input type="checkbox" checked={large} onChange={() => changePreferences({ large: !large })} />
             Крупный текст
           </label>
           <label>
-            <input type="checkbox" checked={simple} onChange={() => simplify(!simple)} />
+            <input type="checkbox" checked={simple} onChange={() => changePreferences({ simple: !simple })} />
             Всегда показывать подсказки
           </label>
           <label>
             Скорость речи
-            <select value={rate} onChange={(e) => speed(Number(e.target.value))}>
+            <select value={rate} onChange={(e) => changePreferences({ rate: Number(e.target.value) })}>
               <option value="0.65">Медленно</option>
               <option value="0.9">Обычно</option>
               <option value="1.1">Быстрее</option>
             </select>
           </label>
+          {unsaved && <small role="alert">Настройки действуют только в этом занятии. Браузер не сохранил их.</small>}
           {!home && (
             <label>
               Сцена

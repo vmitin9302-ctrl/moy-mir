@@ -17,14 +17,16 @@ async function check(id, name, clips) {
     assert.ok(clip.channels.length)
     assert.ok(clip.samplers.some(s => json.accessors[s.input].count > 1))
   }
-  const meta = {id, name, version: '0.1.0', author: 'Мой мир', license: 'NOASSERTION',
+  const meta = {id, name, version: id === 'tosha' ? '0.2.0' : '0.1.0', author: 'Мой мир', license: 'NOASSERTION',
     animations: clips, bytes: data.length, dependencies: [], quality: ['standard'],
     preview: ['front.png', 'side.png', 'back.png', 'pose.png']}
   for (const file of [...meta.preview, id+'.blend', id+'.glb']) {
     const bytes = fs.readFileSync(path.join(folder, file))
     assert.ok(!/[a-z]:[\\/]Users[\\/]|\/home\/|\/Users\//i.test(bytes.toString('latin1')))
   }
-  fs.writeFileSync(path.join(folder, 'asset.json'), JSON.stringify(meta, null, 2)+'\n')
+  const target = path.join(folder, 'asset.json')
+  const content = JSON.stringify(meta, null, 2)+'\n'
+  if (!fs.existsSync(target) || fs.readFileSync(target,'utf8') !== content) fs.writeFileSync(target, content)
 }
 async function main() {
   await check('luchik', 'Лучик', ['blink', 'idle', 'wave'])

@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import luchik from '../../art/characters/luchik/luchik.glb?url'
 import tosha from '../../art/characters/tosha/tosha.glb?url'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { approach, bindWheels, pitch, yaw } from './drive'
 
 type Signals = { scene: number; fox: number; tractor: number; paused: boolean }
 
@@ -129,8 +130,7 @@ export function mount(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
   const tractor = group(scene)
   form(tractor, '#386443', 0, 0, -1.4, 1.22, 0.14, 0.02)
   const chassis = group(tractor)
-  chassis.rotation.y = -0.61
-  chassis.rotation.x = 0.15
+  chassis.rotation.set(pitch, yaw, 0)
   const cab = group(chassis)
   form(cab, '#06887c', 0, 0.615, 0, 0.6, 0.267, 0.96, round)
   form(cab, teal, 0, 1.08, -0.37, 0.63, 0.73, 0.572, round)
@@ -199,6 +199,8 @@ export function mount(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
   let id = 0,
     previousScene = signals.scene
   let disposed = false
+  let ground = 0
+  let spin: ReturnType<typeof bindWheels>
   const cleanup: (() => void)[] = []
   const updates: ((dt: number) => void)[] = []
   function load(url: string, parent: T.Group, original: T.Group, isFox: boolean) {
@@ -226,10 +228,11 @@ export function mount(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
         const gesture = clips.get(isFox ? 'wave' : 'happy')
         if (!gesture) return
         model.scale.setScalar(isFox ? 0.76 : 0.78)
-        model.rotation.set(0.06, isFox ? 0.15 : -0.5, 0)
+        model.rotation.set(pitch, isFox ? 0.15 : yaw, 0)
+        if (!isFox) spin = bindWheels(model)
         original.visible = false
         parent.add(model)
-        let trigger = -1,
+        let trigger = isFox ? -1 : startTractor,
           active: T.AnimationAction | undefined
         updates.push((dt) => {
           const event = isFox ? startFox : startTractor
@@ -253,8 +256,8 @@ export function mount(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
   load(luchik, fox, body, true)
   load(tosha, tractor, chassis, false)
   function draw() {
-    const t = signals.scene === 1 ? Math.min(1, clock / 1.64) : 1
-    const entry = Math.pow(1 - t, 3)
+    const t = signals.scene === 1 ? Math.min(1, clock / 2) : 1
+    const entry = 1 - t * t * (3 - 2 * t)
     const wave = Math.max(0, 1 - (clock - startFox) / 2)
     const nod = Math.max(0, 1 - (clock - startTractor) / 1.25)
     head.rotation.z = 0.045 * Math.sin(clock * 1.6) + wave * 0.12
@@ -263,9 +266,12 @@ export function mount(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
     arms[0]!.rotation.z = -0.42
     arms[1]!.rotation.z = 0.42 + Math.min(1, wave * 5) * (1.77 + 0.28 * Math.sin(clock * 10))
     for (const e of eyes) e.scale.y = Math.min(1, 0.06 + Math.abs((clock % 4.6) - 3.28) * 10)
-    tractor.position.x = w - inset + entry * (inset + 1.4 * size)
+    const offset = entry * (inset + 1.4 * size)
+    const { distance, rise } = approach(offset)
+    tractor.position.set(w - inset + offset, ground + rise, 0)
     cab.rotation.x = 0.12 * nod * Math.sin(clock * 11)
-    wheels.forEach((o) => (o.rotation.x = (entry * 3.1) / o.scale.x))
+    spin?.(distance / size)
+    wheels.forEach((o) => (o.rotation.x = -distance / (size * o.scale.x)))
     renderer.render(scene, camera)
   }
   function tick(now: number) {
@@ -306,7 +312,7 @@ export function mount(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
     const bottom = (mobile ? 0 : h * 0.05) + size * 0.13
     fox.position.set(inset, bottom, 0)
     fox.scale.setScalar(size)
-    tractor.position.y = bottom
+    ground = bottom
     tractor.scale.setScalar(size)
     tree.position.set(w * 0.065, h * 0.485, -900)
     tree.scale.setScalar(Math.min(w * 0.114, h * 0.169))

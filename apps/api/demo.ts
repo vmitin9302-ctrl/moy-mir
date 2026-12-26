@@ -12,11 +12,16 @@ export function journal(path: string) {
   db.exec(
     'CREATE TABLE IF NOT EXISTS entries(id INTEGER PRIMARY KEY, space TEXT, child INTEGER, role TEXT, kind TEXT, body TEXT, created INTEGER); CREATE INDEX IF NOT EXISTS by_space ON entries(space,id)',
   )
+  if (!db.prepare("SELECT name FROM pragma_table_info('entries') WHERE name='assignment'").get())
+    db.exec('ALTER TABLE entries ADD COLUMN assignment INTEGER')
+  db.exec(
+    'CREATE UNIQUE INDEX IF NOT EXISTS completed_once ON entries(space, child, assignment) WHERE assignment IS NOT NULL',
+  )
   const list = db.prepare(
-    'SELECT id, child, role, kind, body, created FROM entries WHERE space=? ORDER BY id DESC',
+    'SELECT id, assignment, child, role, kind, body, created FROM entries WHERE space=? ORDER BY id DESC',
   )
   const insert = db.prepare(
-    'INSERT INTO entries(space,child,role,kind,body,created) VALUES(?,?,?,?,?,?)',
+    'INSERT INTO entries(space,child,role,kind,body,created,assignment) VALUES(?,?,?,?,?,?,?)',
   )
   function read(space: string) {
     return list.all(space) as Entry[]
@@ -32,12 +37,29 @@ export function journal(path: string) {
       a.body.length > 1000
     )
       throw Error('Проверьте поля записи')
-    const current = read(space).find(
+    const history = read(space)
+    if (a.kind === 'result') {
+      if (!Number.isSafeInteger(a.assignment)) throw Error('Нужен номер задания')
+      if (
+        history.some((e) => e.child === a.child && e.kind === 'result' && e.assignment === a.assignment)
+      )
+        return
+    }
+    const current = history.find(
       (e) => e.child === a.child && (e.kind === 'task' || e.kind === 'result'),
     )
-    if (a.kind === 'result' && current?.kind !== 'task') throw Error('Нет открытого задания')
+    if (a.kind === 'result' && (current?.kind !== 'task' || current.id !== a.assignment))
+      throw Error('Нет открытого задания')
     if (a.kind === 'task' && current?.kind === 'task') throw Error('Задание уже назначено')
-    insert.run(space, a.child, a.role, a.kind, a.body.trim(), Date.now())
+    insert.run(
+      space,
+      a.child,
+      a.role,
+      a.kind,
+      a.body.trim(),
+      Date.now(),
+      a.kind === 'result' ? a.assignment! : null,
+    )
   }
   return { read, add, close: () => db.close() }
 }

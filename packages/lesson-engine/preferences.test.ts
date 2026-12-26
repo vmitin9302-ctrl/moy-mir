@@ -1,0 +1,48 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { loadPreferences, preferencesStorageKey, savePreferences } from './preferences'
+
+const initial = { quiet: false, large: false, simple: false, rate: 0.9 }
+const adapted = { quiet: true, large: true, simple: true, rate: 0.65 }
+const child = preferencesStorageKey(true, 'child-1')
+
+beforeEach(() => {
+  const data = new Map<string, string>()
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => data.set(key, value),
+  })
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+it('восстанавливает настройки отдельно для каждого ребёнка, класса и тренировки', () => {
+  const sibling = preferencesStorageKey(true, 'child-2')
+  const school = preferencesStorageKey(false, 'board')
+  const practice = preferencesStorageKey(true, 'practice')
+  expect(savePreferences(child, adapted)).toBe(true)
+  expect(loadPreferences(sibling)).toEqual(initial)
+  expect(loadPreferences(school)).toEqual(initial)
+  expect(loadPreferences(practice)).toEqual(initial)
+  expect(loadPreferences(preferencesStorageKey(false, 'child-1'))).toEqual(initial)
+  savePreferences(practice, { ...initial, rate: 1.1 })
+  savePreferences(sibling, { ...initial, simple: true })
+  savePreferences(school, { ...initial, large: true })
+  expect(loadPreferences(child)).toEqual(adapted)
+  expect(loadPreferences(practice)).toEqual({ ...initial, rate: 1.1 })
+  expect(loadPreferences(sibling)).toEqual({ ...initial, simple: true })
+  expect(loadPreferences(school)).toEqual({ ...initial, large: true })
+})
+
+it('игнорирует повреждённые записи и недопустимые значения', () => {
+  localStorage.setItem(child, '{')
+  expect(loadPreferences(child)).toEqual(initial)
+  localStorage.setItem(child, '{"rate":12,"quiet":true,"large":"false","simple":1}')
+  expect(loadPreferences(child)).toEqual({ ...initial, quiet: true })
+})
+
+it('работает без доступа к локальному хранилищу', () => {
+  vi.stubGlobal('localStorage', undefined)
+  expect(loadPreferences(child)).toEqual(initial)
+  expect(savePreferences(child, adapted)).toBe(false)
+})

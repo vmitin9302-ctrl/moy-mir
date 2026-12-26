@@ -4,6 +4,7 @@ from math import pi, sin, cos
 from pathlib import Path
 from mathutils import Vector
 import re
+import sys
 
 OUT = Path(__file__).resolve().parents[2] / "art" / "characters"
 OUT.mkdir(parents=True, exist_ok=True)
@@ -31,7 +32,7 @@ def part(name, xyz, size, color, bone='body', tilt=0, bevel=0, taper=0):
     elif bevel:
         bpy.ops.mesh.primitive_cube_add(location=xyz)
     else:
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=10 if name=="Smile" else 24, ring_count=8 if name=="Smile" else 16, location=xyz)
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=10 if name in ("Smile","Bolt") else 24, ring_count=8 if name in ("Smile","Bolt") else 16, location=xyz)
     obj = bpy.context.object
     obj.name = name
     obj.scale = size
@@ -110,14 +111,19 @@ def tractor():
     part('Exhaust',(-.64,-.644,1.652),(.091,.091,.384),ink,bevel=.072)
     part('Cap',(-.64,-.644,2.015),(.129,.117,.077),gold,bevel=.06)
     for s in [-1,1]:
-        for y,r in [(.619,.712),(-.851,.456)]:
+        for axle,y,r in [('wheel_rear',.619,.712),('wheel_front',-.851,.456)]:
             for dx,scale,c in [(0,1,ink),(.117,.61,gold),(.193,.302,teal)]:
-                part('Wheel',(s*(.885+dx),y,r),(.221-dx*.5,r*scale,r*scale),c,bevel=.179-dx*.49)
+                part('Wheel',(s*(.885+dx),y,r),(.221-dx*.5,r*scale,r*scale),c,axle,bevel=.179-dx*.49)
+            for bolt in range(5):
+                angle = bolt*2*pi/5
+                part('Bolt',(s*1.159, y+.439*r*sin(angle), r+.439*r*cos(angle)),
+                     (.022,.074*r,.074*r),cream,axle)
         part('Lamp',(s*.492,-1.4,1.217),(.134,.071,.134),gold)
         part('Lens',(s*.492,-1.45,1.217),(.097,.05,.097),cream)
     eyes(.303,-.351,1.979,.122)
     smile(-1.416,1.093,.245,'body')
-    return {'body':((0,0,.025),None),'eyes':((0,0,1.979),'body')}
+    return {'body':((0,0,.025),None),'eyes':((0,0,1.979),'body'),
+            'wheel_front':((0,-.851,.456),'body'), 'wheel_rear':((0,.619,.712),'body')}
 
 
 def rig(parts):
@@ -169,6 +175,8 @@ def render(scene, path, frame, angle):
 
 
 for name,build in [('luchik',fox),('tosha',tractor)]:
+    if '--' in sys.argv and name not in sys.argv[sys.argv.index('--')+1:]:
+        continue
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.preferences.filepaths.save_version = 0
     dest = OUT/name
