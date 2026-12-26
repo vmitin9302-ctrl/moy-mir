@@ -1,3 +1,4 @@
+import { finishActor } from './surfaces'
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import luchik from '../../art/characters/luchik/luchik.web.glb?url'
@@ -16,6 +17,14 @@ export function loadActor(url: string, render: (asset: GLTF) => void, fail: () =
       fail()
       return
     }
-    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(url, render, undefined, fail)
+    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(
+      url,
+      (asset) => {
+        finishActor(asset.scene, url === luchik)
+        render(asset)
+      },
+      undefined,
+      fail,
+    )
   })
 }

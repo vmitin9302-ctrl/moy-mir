@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Preferences } from './preferences'
 import { spokenLine } from './spoken'
-import type { SpeechWord } from '../character-system/expression'
+import { speechClock, type SpeechWord } from '../character-system/expression'
 
 export function russianVoices() {
   return (
@@ -40,7 +40,7 @@ export function useNarration(
   }
   function speak(line: string, voice: SpeechSynthesisVoice | undefined) {
     stop()
-    if (!voice || !window.speechSynthesis) {
+    if (!voice || !window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') {
       fail(true)
       return
     }
@@ -51,17 +51,17 @@ export function useNarration(
     phrase.lang = voice.lang
     phrase.rate = prefs.rate
     phrase.volume = prefs.volume
+    const clock = speechClock(phrase.text, phrase.rate)
+    function anchor(index: number, provisional = false) {
+      if (active.current !== phrase) return
+      const word = clock(index, performance.now(), provisional)
+      if (word) setWord(word)
+      mark(true)
+    }
     phrase.onboundary = (e) => {
-      if (e.name === 'word' && active.current === phrase)
-        setWord({
-          index: e.charIndex,
-          rate: phrase.rate,
-          text: phrase.text.slice(e.charIndex).match(/^[\p{L}\p{N}-]+/u)?.[0] ?? '',
-        })
+      if (e.name === 'word' || !e.name) anchor(e.charIndex)
     }
-    phrase.onstart = () => {
-      if (active.current === phrase) mark(true)
-    }
+    phrase.onstart = () => anchor(0, true)
     phrase.onend = () => {
       if (active.current !== phrase) return
       setWord(null)
@@ -75,7 +75,12 @@ export function useNarration(
       active.current = null
       if (!['canceled', 'interrupted'].includes(e.error)) fail(true)
     }
-    window.speechSynthesis.speak(phrase)
+    try {
+      window.speechSynthesis.speak(phrase)
+    } catch {
+      stop()
+      fail(true)
+    }
   }
   useEffect(() => {
     const refresh = () => list(russianVoices())

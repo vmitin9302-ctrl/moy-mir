@@ -269,7 +269,12 @@ export function Rocket({ parts, launch }: { parts: Picture[]; launch: boolean })
   const has = (part: Picture) => parts.includes(part)
   if (useContext(Workshop))
     return (
-      <svg className={launch ? 'launch' : ''} viewBox="0 0 200 200" aria-hidden="true">
+      <svg
+        data-figure={'rocket' + parts.length + (launch ? ':launch' : '')}
+        className={launch ? 'launch' : ''}
+        viewBox="0 0 200 200"
+        aria-hidden="true"
+      >
         {launch && (
           <g>
             <path d="M69 162Q73 185 100 200Q127 185 131 162" fill="#ff873d" />
@@ -337,7 +342,7 @@ function IllustratedWord({ word }: { word: Word }) {
   }
   if (useContext(Workshop))
     return (
-      <svg viewBox="0 0 180 140" aria-hidden="true">
+      <svg data-figure={names[word]} viewBox="0 0 180 140" aria-hidden="true">
         <image x="20" width="140" height="140" href={model(names[word])} />
       </svg>
     )
@@ -548,7 +553,7 @@ function Toys({ toy, amount, done }: { toy: Toy; amount: number; done: boolean }
             disabled={done}
           >
             <div>
-              <svg viewBox="0 0 120 120" aria-hidden="true">
+              <svg data-figure={toy} viewBox="0 0 120 120" aria-hidden="true">
                 {rich ? (
                   <image width="120" height="120" href={model(toy)} />
                 ) : (
@@ -953,6 +958,12 @@ function StoryArt({
   return (
     <div className="story-task">
       <svg
+        data-figure={
+          rabbit
+            ? 'dress:' +
+              (done && image === 'pack' ? 4 : dressed ? 3 : socks ? 2 : !weather || done ? 1 : 0)
+            : 'bip:' + image
+        }
         viewBox="0 0 300 144"
         role="img"
         aria-label={rabbit ? 'Зайчонок Прыг собирается на прогулку' : 'Робот Бип'}
@@ -1226,7 +1237,13 @@ function Landscape({ road, result }: { road: RoadCard['road']; result?: Picture 
     rails: 'Железная дорога',
   }[road]
   return (
-    <svg className="journey-window" viewBox="0 0 440 165" role="img" aria-label={label}>
+    <svg
+      data-figure={['road', road, result || ''].join(':')}
+      className="journey-window"
+      viewBox="0 0 440 165"
+      role="img"
+      aria-label={label}
+    >
       <defs>
         <clipPath id={clip}>
           <rect width="440" height="165" rx="24" />
@@ -1376,7 +1393,13 @@ function Footprints({ card, done }: { card: TracksCard; done: boolean }) {
     : `Количество следов слева ${left}, справа ${right}`
   return (
     <div className="footprints">
-      <svg className="journey-window" viewBox="0 0 440 180" role="img" aria-label={label}>
+      <svg
+        data-figure={['tracks', card.compare, left, right, show ? 1 : 0].join(':')}
+        className="journey-window"
+        viewBox="0 0 440 180"
+        role="img"
+        aria-label={label}
+      >
         <rect x="2" width="436" height="180" rx="28" fill="#f5e7c8" />
         <path d="M220 0V180" stroke="#dfceaa" strokeWidth="3" strokeDasharray="7 7" />
         <path
@@ -1556,7 +1579,12 @@ function Purchase({ card, done }: { card: PurchaseCard; done: boolean }) {
   const sum = a.price + b.price
   return (
     <div className="purchase">
-      <svg viewBox="0 0 360 80" aria-label={a.name + ' и ' + b.name} role="img">
+      <svg
+        data-figure={['goods', ...card.buy].join(':')}
+        viewBox="0 0 360 80"
+        aria-label={a.name + ' и ' + b.name}
+        role="img"
+      >
         <g transform="translate(145 0) scale(.72)">
           <Plush />
         </g>
@@ -1589,7 +1617,7 @@ function Purchase({ card, done }: { card: PurchaseCard; done: boolean }) {
               onClick={() => pick(paid ? chosen.filter((n) => n !== i) : [...chosen, i])}
             >
               <div>
-                <svg viewBox="0 0 100 100" aria-hidden="true">
+                <svg data-figure="price1" viewBox="0 0 100 100" aria-hidden="true">
                   <Coin value={1} />
                 </svg>
               </div>
@@ -1695,7 +1723,13 @@ function ForestScene({ season, done }: { season: Season; done: boolean }) {
     fall = season === 'autumn'
   return (
     <div className="forest-scene">
-      <svg className="journey-window" role="img" aria-label={observations[season]} viewBox="0 0 420 162">
+      <svg
+        data-figure={'tree:' + season + ':' + Number(look)}
+        className="journey-window"
+        role="img"
+        aria-label={observations[season]}
+        viewBox="0 0 420 162"
+      >
         <defs>
           <clipPath id={id}>
             <rect x="0" y="0" width="420" height="162" rx="24" />
@@ -1876,6 +1910,7 @@ function Drawing({ blend, done }: { blend: Blend; done: boolean }) {
     <svg
       viewBox="0 0 270 148"
       role="img"
+      data-figure={'easel:' + blend + ':' + Number(done)}
       aria-label={done ? 'Радуга раскрасил рисунок' : 'Карандашик Радуга и рисунок'}
     >
       <ellipse cx="137" cy="138" rx="122" ry="6" fill="#765537" opacity=".15" />
@@ -1984,7 +2019,7 @@ function Studio({ blend, done }: { blend: Blend; done: boolean }) {
                 aria-label={paintNames[paint] + ' краска'}
                 onClick={() => select(chosen ? picked.filter((p) => p !== paint) : [...picked, paint])}
               >
-                <i style={{ background: pigments[paint] }} />
+                <i data-figure={'paint:' + paint} style={{ background: pigments[paint] }} />
                 <span>{paintNames[paint]}</span>
               </button>
             </div>
@@ -1992,7 +2027,11 @@ function Studio({ blend, done }: { blend: Blend; done: boolean }) {
         })}
         <b aria-hidden="true">=</b>
         <div className="paint-result" aria-live="polite">
-          <i className={mixed ? 'paint-splash' : ''} style={{ background: colour }} />
+          <i
+            data-figure={'paint:' + (mixed ? blend : (picked[0] ?? 'blank'))}
+            className={mixed ? 'paint-splash' : ''}
+            style={{ background: colour }}
+          />
           <span>{mixed ? symbols[blend] : picked.length ? paintNames[picked[0]] : '?'}</span>
         </div>
       </div>
@@ -2068,7 +2107,13 @@ function CoralReef({ position, done }: { position: Location; done: boolean }) {
   const id = useId()
   return (
     <div className="coral-reef">
-      <svg viewBox="0 0 450 210" role="img" aria-label={clue[position]} className="reef-view">
+      <svg
+        data-figure={'ring:' + position + ':' + Number(guide)}
+        viewBox="0 0 450 210"
+        role="img"
+        aria-label={clue[position]}
+        className="reef-view"
+      >
         <defs>
           <linearGradient id={id} x2="0" y2="1">
             <stop stopColor="#a2eaf5" />

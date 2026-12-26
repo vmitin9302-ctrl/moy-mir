@@ -1,4 +1,4 @@
-# От Blender до занятия · 0.14
+# От Blender до занятия · 0.15
 
 ## Исходники и контрольная сборка
 
@@ -10,13 +10,16 @@
 4. Для остальных сцен выполните команды ниже. Скрипты генерируют свои источники света, материалы, декорации и предметы. Отдельных внешних моделей не требуется.
 
 ~~~powershell
+blender --background --factory-startup --python-exit-code 1 --python packages/lesson-engine/workshop.py -- --glb
 blender --background --factory-startup --threads 6 --python-exit-code 1 --python packages/lesson-engine/workshop.py
 blender --background --factory-startup --threads 6 --python-exit-code 1 --python packages/lesson-engine/custom-art.py
 pnpm build
 pnpm test
 ~~~
 
-[Мастерская](../packages/lesson-engine/workshop.py) выбирает доступное устройство OptiX или CUDA с возможностью работы на CPU. Для учебных сцен используются 8 сэмплов Cycles, seed 47, шумоподавление и до трёх отражений. Миры выводятся в 1800 × 900, отдельные предметы в 420 × 420. Для частичной сборки можно передать `-- shapes ball`. [Сценарий для конструктора](../packages/lesson-engine/custom-art.py) использует те же материалы. Результат двух генераторов — 58 + 12 локальных WebP общим размером 2 024 798 байт. В них запечены внешний вид и свет. Предметы, последовательность, выбор и проверка ответа управляются компонентами React.
+Для живых уроков ключ `--glb` передаёт предметы в [экспортёр](../tools/blender/workshop_models.py). Сохранены позиции, нормали, рельеф и цвета вершин. При загрузке приложение нормализует размеры модели и переиспользует её сетку для повторяющихся игрушек. [Список файлов и проверка](WORKSHOP_MODELS.md). Сцены окружения строятся отдельно в [Three.js](LANDSCAPES.md).
+
+Для запасных иллюстраций [мастерская](../packages/lesson-engine/workshop.py) выбирает доступное устройство OptiX или CUDA с возможностью работы на CPU. Для учебных сцен используются 8 сэмплов Cycles, seed 47, шумоподавление и до трёх отражений. Миры выводятся в 1800 × 900, отдельные предметы в 420 × 420. Для частичной сборки можно передать `-- shapes ball`. [Сценарий для конструктора](../packages/lesson-engine/custom-art.py) использует те же материалы. Результат двух генераторов — 58 + 12 локальных WebP общим размером 2 024 798 байт. В них запечены внешний вид и свет. Предметы, последовательность, выбор и проверка ответа управляются компонентами React.
 
 ## Браузер
 
@@ -28,7 +31,7 @@ pnpm test
 | Тоша | 1 393 604 Б | 604 916 Б | 104 |
 | Вместе | 2 346 976 Б | 1 065 472 Б | 252 |
 
-[Загрузчик](../packages/character-system/models.ts) переиспользует декодер Three.js. Для этих моделей хватило совместимого с экспортом упаковщика. [glTF Transform](https://github.com/donmccurdy/glTF-Transform) не добавлен в зависимости. У GLB нет растровых карт, поэтому конвертация в KTX2 не применяется. Подложки уроков используются напрямую в HTML и SVG. Уровни детализации меняют плотность и геометрию окружения. Веб-копии сохраняют исходное число полигонов героев.
+[Загрузчик](../packages/character-system/models.ts) переиспользует декодер Three.js. Для этих моделей хватило совместимого с экспортом упаковщика. [glTF Transform](https://github.com/donmccurdy/glTF-Transform) не добавлен в зависимости. У GLB нет растровых карт, поэтому конвертация в KTX2 не применяется. При отключении 3D используются подложки в HTML и SVG. Уровни детализации меняют плотность и геометрию окружения. Веб-копии сохраняют исходное число полигонов героев.
 
 [Библиотека сцены](../packages/character-system/garden.ts) разделяет геометрию и материалы между инстансами. Мягкие пятна контакта используют общую процедурную текстуру. Цвета вершин добавляют градации затенения. Источники полусферического и направленного света, экспозиция 1,04, вывод sRGB и NeutralToneMapping согласованы для фермы, театра и острова. В высоком режиме карта теней фермы обновляется при смене сцены, изменении размеров и перемещении предмета. Сопоставление с Cycles выполняется по контрольным позам и читаемости деталей. Пиксельного тождества двух рендереров не предполагается.
 
@@ -37,10 +40,12 @@ pnpm test
 Собранное приложение запускается на 127.0.0.1, порт 5199, в отдельном каталоге с вымышленными данными. Понадобятся Chrome и FFmpeg. [Сценарий съёмки](../tools/visual/showcase.mjs) захватывает готовую страницу, включая кнопки и фокус, с помощью CDP. Время статических участков сохраняется в списке кадров. Переходы между отдельными уроками сокращены. Публикуемый ролик без звука. После записи соберите его перед следующим запуском Playwright, который очищает test-results.
 
 ~~~powershell
+node tools/visual/worlds.mjs
+node tools/visual/speech.mjs
 node tools/visual/showcase.mjs
-ffmpeg -f concat -safe 1 -i test-results/showcase/frames.txt -vf "fps=25,scale=1600:900:in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p" -an -c:v libx264 -preset fast -crf 17 -movflags +faststart -colorspace bt709 -color_primaries bt709 -color_trc bt709 -y docs/screens/after/moy-mir.mp4
-ffmpeg -v error -i docs/screens/after/moy-mir.mp4 -f null -
-ffmpeg -i docs/screens/after/moy-mir.mp4 -vf "fps=1/2.8,scale=365:-2,tile=4x4" -frames:v 1 -y test-results/overview.jpg
+ffmpeg -f concat -safe 1 -i test-results/showcase/frames.txt -vf "fps=25,scale=1600:900:in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p" -an -c:v libx264 -preset fast -crf 17 -movflags +faststart -colorspace bt709 -color_primaries bt709 -color_trc bt709 -y docs/screens/worlds/moy-mir.mp4
+ffmpeg -v error -i docs/screens/worlds/moy-mir.mp4 -f null -
+ffmpeg -i docs/screens/worlds/moy-mir.mp4 -vf "fps=1/3.25,scale=344:-2,tile=4x7" -frames:v 1 -y test-results/overview.jpg
 ~~~
 
 Проверки по смысловым моментам приведены в [визуальном отчёте](VISUAL_QA.md). Так как действия происходят в живом браузере, время и число записанных кадров могут меняться между прогонами. Источники и лицензии перечислены в [реестре компонентов](../THIRD_PARTY_NOTICES.md) и [разборе Nanolize](NANOLIZE_INTEGRATION.md).

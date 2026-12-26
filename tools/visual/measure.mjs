@@ -27,6 +27,7 @@ await withDemo(async (browser, url) => {
   const { gpu } = await cdp.send('SystemInfo.getInfo')
   console.log(browser.version(), gpu.auxAttributes?.glRenderer)
   const viewport = { width: 1366, height: 768 }
+  const worlds = process.argv.includes('--worlds')
   for (const mode of ['auto', 'low', 'medium', 'high']) {
     const page = await browser.newPage({ viewport, serviceWorkers: 'block' })
     try {
@@ -50,13 +51,20 @@ await withDemo(async (browser, url) => {
       const tap = (name) => page.getByRole('button', { name, exact: true }).click()
       await page.goto(url)
       await tap('Остров приключений')
-      await tap('Весёлая ферма')
-      await tap('Поможем Тоше собрать урожай')
-      await page.waitForSelector('.farm-world[data-live=true]')
+      if (worlds) {
+        await tap('Космическая станция')
+        await tap('Полетим к звёздам')
+        await page.waitForSelector('.adventure-stage[data-live=true]')
+      } else {
+        await tap('Весёлая ферма')
+        await tap('Поможем Тоше собрать урожай')
+        await page.waitForSelector('.farm-world[data-live=true]')
+      }
       const ms = await page.evaluate(
         () => performance.now() - performance.getEntriesByName('lesson')[0].startTime,
       )
       await page.waitForTimeout(2200)
+      if (worlds) await tap('Круг')
       await tap('Дальше')
       await page.waitForTimeout(1400)
       const measurement = await page.evaluate(async () => {
@@ -64,7 +72,7 @@ await withDemo(async (browser, url) => {
         const start = performance.now()
         await new Promise((resolve) => setTimeout(resolve, 6000))
         const duration = performance.now() - start
-        const canvas = document.querySelector('.farm-layer canvas')
+        const canvas = document.querySelector('.farm-layer canvas,.lesson-world canvas')
         const marks = performance.getEntriesByName('main')
         const intervals = marks
           .slice(1)
@@ -87,7 +95,17 @@ await withDemo(async (browser, url) => {
       await page.evaluate(() => performance.clearMarks('main'))
       await page.waitForTimeout(750)
       const paused = await page.evaluate(() => performance.getEntriesByName('main').length)
-      console.log(JSON.stringify({ mode, viewport, ms, ...measurement, ...counters, paused }))
+      console.log(
+        JSON.stringify({
+          lesson: worlds ? 'shapes' : 'harvest',
+          mode,
+          viewport,
+          ms,
+          ...measurement,
+          ...counters,
+          paused,
+        }),
+      )
     } finally {
       await page.close()
     }

@@ -7,6 +7,11 @@ from mathutils import Vector
 out = Path(__file__).with_name("workshop")
 out.mkdir(exist_ok=True)
 args = sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
+models = "--glb" in args
+if models:
+    import runpy
+    exporter = runpy.run_path(str(Path(__file__).resolve().parents[2] / "tools/blender/workshop_models.py"))
+    args = [name for name in args if name != '--glb'] or exporter["models"]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 s = bpy.context.scene
 r = s.render
@@ -75,7 +80,8 @@ def obj(x,y,z,c,tilt=0):
     return o
 
 def ball(x,y,z,c,a,b=None,d=None,tilt=0):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=36,ring_count=24)
+    n = 10 if a<.126 else 14 if a<.32 else 22 if a<.75 else 32
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=n if models else 36,ring_count=n//2 if models else 24)
     o=obj(x,y,z,c,tilt)
     o.scale=(a,b or a,d or a)
     return o
@@ -84,7 +90,7 @@ def edge(o,e):
     if e:
         bevel=o.modifiers.new("Chamfer","BEVEL")
         bevel.width=e
-        bevel.segments=5
+        bevel.segments=(2 if e<.14 else 3) if models else 5
     o.modifiers.new("Normals","WEIGHTED_NORMAL")
     return o
 
@@ -98,7 +104,8 @@ def box(x,y,z,c,a,b,d,e=.08,tilt=0):
     return edge(o,min(e,min(a,b,d)*.49))
 
 def rod(x,y,z,c,a,h,tilt=0,t=None,e=.04):
-    bpy.ops.mesh.primitive_cone_add(vertices=48,radius1=a,radius2=a if t is None else t,depth=h)
+    n = 12 if a<.2 else 18 if a<.54 else 28 if a<1 else 36
+    bpy.ops.mesh.primitive_cone_add(vertices=n if models else 48,radius1=a,radius2=a if t is None else t,depth=h)
     return edge(obj(x,y,z,c,tilt),e)
 
 def disc(x,y,z,c,a,h):
@@ -107,7 +114,7 @@ def disc(x,y,z,c,a,h):
     return o
 
 def ring(x,y,z,c,a,w,angle=pi/2,tilt=0):
-    bpy.ops.mesh.primitive_torus_add(major_radius=a,minor_radius=w,major_segments=64)
+    bpy.ops.mesh.primitive_torus_add(major_radius=a,minor_radius=w,major_segments=32 if models else 64,minor_segments=8 if models else 12)
     o=obj(x,y,z,c,tilt)
     o.rotation_euler[0]=angle
     return o
@@ -116,7 +123,8 @@ def wire(coords,c,w):
     curve=bpy.data.curves.new("Cord","CURVE")
     curve.dimensions='3D'
     curve.bevel_depth=w
-    curve.bevel_resolution=3
+    curve.bevel_resolution=1 if models else 3
+    if models: curve.resolution_u=5
     spline=curve.splines.new("BEZIER")
     spline.bezier_points.add(len(coords)-1)
     for p,pt in zip(spline.bezier_points,coords):
@@ -137,6 +145,10 @@ def light(loc,power,width,color):
     o.data.color=color
 
 def bake(name,w=20,h=3.45,angle=.207):
+    if models:
+        exporter["write_model"](name,angle,globals())
+        clear_stage()
+        return
     world=w==20
     q=1 if world else .27
     light((-11*q,-8*q,16*q),3150*q*q,9*q,(1,.91,.8))
@@ -150,6 +162,9 @@ def bake(name,w=20,h=3.45,angle=.207):
     r.resolution_x,r.resolution_y=(1800,900) if world else (420,420)
     r.filepath=str(out/(name+".webp"))
     bpy.ops.render.render(write_still=True)
+    clear_stage()
+
+def clear_stage():
     for o in list(s.objects):
         if o!=camera: bpy.data.objects.remove(o,do_unlink=True)
     bpy.data.orphans_purge(do_recursive=True)
@@ -493,8 +508,14 @@ def animal(name):
             ball(1.17,0,i*.32,red,.47,.22,.33,-i*.67)
             ball(-.26,0,i*.91,red,.49,.21,.243)
         ball(-.301,0,0,orange,1.29,.77,.97)
-        for x,b,h in [(-.19,.78,.97),(.44,.644,.814)]:
-            ball(x,0,0,cream,.238,b,h,.09)
+        if models:
+            for x in (-.19,.44):
+                radius = sqrt(1 - ((x+.301)/1.29)**2)
+                band = ring(x,0,0,cream,radius-.031,.101,0,pi/2)
+                band.scale=(.97,.77,1)
+        else:
+            for x,b,h in [(-.19,.78,.97),(.44,.644,.814)]:
+                ball(x,0,0,cream,.238,b,h,.09)
         eye(-.974,-.62,.15,.184)
         ball(-.77,-.71,-.174,pink,.147,.044,.084)
         smile(-1.13,-.554,-.277,.19)
@@ -729,3 +750,13 @@ for name in "poppy catfish house juice smoke bridge cheese dino".split():
         smile(.612,-.728,-.361,.467)
         ball(1.056,-.618,.114,jade,.093)
     bake(name,3.89,0,.131)
+
+if models:
+    for name in exporter["clothing"]:
+        if name in args:
+            exporter["dress"](name,globals())
+            bake(name,4,0,.16)
+    for name in exporter["symbols"]:
+        if name in args:
+            exporter["symbol"](name,globals())
+            bake(name,4,0,.07)

@@ -1,3 +1,4 @@
+import { softboxes } from './surfaces'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 export function stream(seed: number) {
@@ -98,7 +99,13 @@ export function studio(high: boolean, light = false) {
   return { batch, dispose }
 }
 export type Kit = ReturnType<ReturnType<typeof studio>['batch']>
-export function lightRig(scene: T.Scene, renderer: T.WebGLRenderer, high: boolean, width = 25) {
+export function lightRig(
+  scene: T.Scene,
+  renderer: T.WebGLRenderer,
+  high: boolean,
+  width = 25,
+  reflections = true,
+) {
   renderer.outputColorSpace = T.SRGBColorSpace
   renderer.toneMapping = T.NeutralToneMapping
   renderer.toneMappingExposure = 1.04
@@ -120,7 +127,15 @@ export function lightRig(scene: T.Scene, renderer: T.WebGLRenderer, high: boolea
     key.shadow.radius = 3
   }
   scene.add(sky, key, bounce)
-  return () => key.shadow.dispose()
+  const studioLight =
+    reflections && high && renderer.extensions.has('EXT_color_buffer_float')
+      ? softboxes(scene)
+      : undefined
+  if (studioLight) sky.intensity = 1.61
+  return () => {
+    key.shadow.dispose()
+    studioLight?.()
+  }
 }
 export function cottage(
   b: Kit,

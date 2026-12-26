@@ -9,6 +9,7 @@ import { PromptArt, Rocket, TileArt, Workshop, model } from './AdventureArt'
 import { qualityLevel } from './preferences'
 import Graphics from './Graphics'
 import Board from './Board'
+import World from '../character-system/World'
 import AAC from './AAC'
 import './lesson.css'
 import './adventures.css'
@@ -65,7 +66,12 @@ function Journey({
     }
   })
   const [round, restart] = useState(0)
-  const [feedback, tell] = useState('')
+  const [feedback, setFeedback] = useState('')
+  const [speaker, setSpeaker] = useState<'fox' | 'tractor'>('fox')
+  function tell(line: string, hero: 'fox' | 'tractor' = 'fox') {
+    setSpeaker(hero)
+    setFeedback(line)
+  }
   const [error, warn] = useState(false)
   const [paused, pause] = useState(false)
   const profile = preferencesStorageKey(home, preferencesKey)
@@ -88,20 +94,22 @@ function Journey({
       : scene.text
   const prompt = scene.prompt?.[current]
   const [missing, fallback] = useState(false)
+  const [live, ready] = useState(false)
   const quality = qualityLevel(prefs)
   const rich = !missing && quality !== 'minimal' && prefs.theme === 'normal'
   const quiet = reduce || prefs.quiet || prefs.gentle || paused || !rich
+  const volume = rich && !prefs.quiet && !reduce && !!globalThis.WebGL2RenderingContext
   const art = scene.prompt?.[Math.min(current, scene.prompt.length - 1)]
   const season =
     art && 'season' in art ? (done && art.next ? scene.solution[current - 1] : art.season) : undefined
   const background = season && season !== 'winter' ? season : id
   // Only request the next assembly stage. Existing lessons keep their offline cache.
   useEffect(() => {
-    if (!rich || paused || !space || quality === 'low' || parts.length >= 3) return
+    if (volume || !rich || paused || !space || quality === 'low' || parts.length >= 3) return
     const nextPart = new Image()
     nextPart.decoding = 'async'
     nextPart.src = model('rocket' + (parts.length + 1))
-  }, [quality, paused, rich, space, parts.length])
+  }, [quality, paused, rich, space, parts.length, volume])
   const stage = useRef<HTMLDivElement>(null)
   const task =
     prompt && scene.prompt!.length > 1
@@ -150,12 +158,15 @@ function Journey({
     feedback || (done ? scene.praise : scene.title + '. ' + task),
     paused,
     prefs,
+    speaker,
   )
   function select(item: Picture, source: HTMLButtonElement) {
     const result = choose(scene, p, item)
     if (result === p) tell('Попробуем ещё раз. ' + scene.hint)
     else {
-      if (rich && space && scene.part && !quiet && quality !== 'low') {
+      if (live && space && scene.part && !quiet)
+        stage.current?.dispatchEvent(new CustomEvent('fit-part', { detail: { item, source } }))
+      if (!live && rich && space && scene.part && !quiet && quality !== 'low') {
         const target = stage.current?.querySelector('.rocket-box svg')?.getBoundingClientRect()
         const start = source.querySelector('svg')?.getBoundingClientRect()
         if (target && start && stage.current) {
@@ -253,11 +264,34 @@ function Journey({
           </button>
         )}
       </div>
-      <div ref={stage} className="adventure-stage" onError={() => fallback(true)}>
+      <div
+        ref={stage}
+        className="adventure-stage"
+        data-live={live && volume}
+        onError={() => fallback(true)}
+      >
+        {volume && (
+          <World
+            id={id}
+            environment={background}
+            prefs={prefs}
+            ready={ready}
+            signals={{
+              paused,
+              scene: [2, 3, 5, 7][p.index % 4],
+              mood: done ? 'success' : feedback ? 'hint' : 'neutral',
+              speaking: audio.speaking ? speaker : null,
+              speechWord: audio.word,
+            }}
+            onHero={(hero) =>
+              tell((hero === 'fox' ? 'Лучик. ' : 'Тоша. ') + (done ? scene.praise : scene.hint), hero)
+            }
+          />
+        )}
         {rich && <img alt="" className="workshop-backdrop" src={model(background)} />}
         <Workshop.Provider value={rich}>
           <div className="mm-paper">
-            <div key={p.index} className="workshop-note">
+            <div key={'title' + p.index} className="workshop-note">
               <h1 ref={heading} tabIndex={-1}>
                 {scene.title}
               </h1>
@@ -270,11 +304,13 @@ function Journey({
                 <Rocket parts={parts} launch={last && done} />
               </div>
             ) : scene.prompt ? (
-              <PromptArt key={round} scene={scene} current={current} />
+              <PromptArt key={'step' + round} scene={scene} current={current} />
             ) : (
               <div className="animal-path">
                 {scene.animals?.map((a, i) => (
                   <div
+                    data-animal={a}
+                    data-home={i < current ? scene.solution[i] : undefined}
                     key={a}
                     className={i < current ? 'home' : i === current ? 'now' : 'waiting'}
                     role="img"
@@ -315,7 +351,7 @@ function Journey({
                   disabled={done}
                   onClick={(event) => select(item, event.currentTarget)}
                 >
-                  <div>
+                  <div data-choice={item}>
                     <TileArt item={item} />
                     {!space && !scene.prompt && <span>{symbols[item]}</span>}
                   </div>
@@ -356,7 +392,12 @@ function Journey({
       <dialog aria-label="Пауза" ref={dialog} onCancel={() => pause(false)}>
         <div className="mm-menu">
           <strong>Пауза</strong>
-          <NarrationSettings audio={audio} prefs={prefs} change={setPref} />
+          <NarrationSettings
+            farm={id === 'travel' || id === 'market' || id === 'shapes'}
+            audio={audio}
+            prefs={prefs}
+            change={setPref}
+          />
           <Board
             left={prefs.boardLeft}
             changeLeft={(boardLeft) => setPref({ boardLeft })}

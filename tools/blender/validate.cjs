@@ -54,7 +54,28 @@ async function check(id, name, clips) {
   if (!fs.existsSync(target) || fs.readFileSync(target, 'utf8') !== content)
     fs.writeFileSync(target, content)
 }
+async function props() {
+  const root = path.resolve(__dirname, '../../art/workshop')
+  const files = fs.readdirSync(root).filter((f) => f.endsWith('.glb'))
+  let triangles = 0,
+    bytes = 0
+  assert.ok(files.length >= 70)
+  for (const file of files) {
+    const data = fs.readFileSync(path.join(root, file))
+    const { issues, info } = await validator.validateBytes(new Uint8Array(data))
+    assert.equal(issues.numErrors + issues.numWarnings, 0, file)
+    const asset = JSON.parse(data.toString('utf8', 20, 20 + data.readUInt32LE(12)))
+    assert.equal(asset.meshes.length, 1, file)
+    assert.equal(asset.meshes[0].primitives.length, 1, file)
+    assert.ok('COLOR_0' in asset.meshes[0].primitives[0].attributes, file)
+    assert.ok(!asset.buffers.some((part) => part.uri), file)
+    triangles += info.totalTriangleCount
+    bytes += data.length
+  }
+  console.log('Workshop', files.length, 'models', triangles, 'triangles', bytes, 'bytes')
+}
 async function main() {
+  await props()
   await check(
     'luchik',
     'Лучик',

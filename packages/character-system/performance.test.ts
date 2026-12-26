@@ -135,3 +135,17 @@ it('скорость фразы управляет длительностью а
   expect(say(0.65)).toBeGreaterThan(0.4)
   expect(say(1.1)).toBeLessThan(0.1)
 })
+
+it('Смена говорящего гасит прежнюю гласную и сохраняет паузу на губной согласной', () => {
+  const motion = makeMotion(neutral)
+  const first = { ...neutral, speaking: 'fox' as const, speechWord: { text: 'А', index: 0 } }
+  const next = { ...neutral, speaking: 'tractor' as const, speechWord: { text: 'Мой', index: 0 } }
+  for (let i = 0; i < 7; i++) motion.step(first, 1 / 60)
+  expect(motion.sample().foxMouth).toBeGreaterThan(0.7)
+  const onset = motion.step(next, 1 / 60)
+  expect(onset.foxMouth).toBe(0)
+  expect(onset.tractorMouth).toBe(0)
+  for (let i = 0; i < 6; i++) motion.step(next, 1 / 60)
+  expect(motion.sample().tractorMouth).toBeGreaterThan(0.5)
+  expect(motion.sample().foxMouth).toBe(0)
+})

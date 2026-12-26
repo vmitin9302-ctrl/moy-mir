@@ -50,7 +50,8 @@ await withDemo(async (browser, url) => {
     await tap('Пауза и настройки', 100)
     await tap('Выйти из урока', 200)
     await tap(place, 120)
-    await tap(title, 430)
+    await tap(title, 100)
+    if (title !== 'Театр героев') await page.waitForSelector('.adventure-stage[data-live=true]')
   }
   await page.goto(url)
   await page.evaluate(() => document.fonts.ready)
@@ -79,7 +80,19 @@ await withDemo(async (browser, url) => {
   })
   await enter('Космическая станция', 'Полетим к звёздам')
   await take('Сборка ракеты', async () => {
-    await wait(1140)
+    const speech = await page.evaluate(() => {
+      if (!speechSynthesis.getVoices().some((v) => v.localService && /^ru/i.test(v.lang))) return false
+      const speak = speechSynthesis.speak.bind(speechSynthesis)
+      speechSynthesis.speak = (s) => {
+        s.volume = 0
+        speak(s)
+      }
+      return true
+    })
+    if (speech) {
+      await tap('Повторить инструкцию', 830)
+      await page.getByRole('button', { name: 'Повторить инструкцию', exact: true }).waitFor()
+    } else await wait(1140)
     for (const part of ['Круг', 'Квадрат', 'Треугольник']) {
       await tap(part, 1160)
       if (part !== 'Треугольник') await tap('Дальше', 800)
@@ -93,14 +106,34 @@ await withDemo(async (browser, url) => {
     await tap('Мяч 2', 790)
     await tap('Цифра 2', 1200)
   })
+  for (const [place, title, choices] of [
+    ['Волшебный лес', 'Кто где живёт?', ['Пруд']],
+    ['Домик букв', 'Звуки и буквы', ['Буква М']],
+    ['Домик эмоций', 'Как себя чувствует Бип?', ['Радость']],
+    ['Домик эмоций', 'Собираемся гулять', ['Дождевик', 'Дальше', 'Носки']],
+    ['Волшебный лес', 'Дино сравнивает следы', ['Наложить следы', 'Как было', 'Слева']],
+    ['Город цифр', 'На чём поедем?', ['Автобус']],
+    ['Город цифр', 'Покупки для Плюши', ['Монета 1', 'Монета 2', '2 монеты']],
+    ['Волшебный лес', 'Год в Волшебном лесу', ['Зима', 'Дальше', 'Весна']],
+  ]) {
+    await enter(place, title)
+    await take(title, async () => {
+      await wait(1150)
+      for (const label of choices) await tap(label, 810)
+      await wait(740)
+    })
+  }
   await enter('Мастерская творчества', 'Краски Радуги')
   await take('Мастерская', async () => {
     await wait(1450)
+    await tap('Красная краска', 780)
+    await tap('Жёлтая краска', 980)
     await tap('Оранжевый', 1400)
   })
   await enter('Остров отдыха', 'Где рыбка?')
   await take('Риф', async () => {
     await wait(1250)
+    await tap('Показать линию', 980)
     await tap('Над', 1460)
   })
   await enter('Остров отдыха', 'Театр героев')
