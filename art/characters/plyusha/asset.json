@@ -1,7 +1,7 @@
 {
   "id": "plyusha",
   "name": "Плюша",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "author": "Мой мир",
   "license": "NOASSERTION",
   "animations": [
@@ -23,13 +23,13 @@
     "think",
     "wave"
   ],
-  "bytes": 759680,
+  "bytes": 908340,
   "dependencies": [],
   "quality": [
     "standard",
     "quiet"
   ],
-  "triangles": 23688,
+  "triangles": 24212,
   "bones": 25,
   "preview": [
     "front.png",

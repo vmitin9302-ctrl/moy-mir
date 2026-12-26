@@ -2,6 +2,28 @@ const fs = require('node:fs')
 const path = require('node:path')
 const validator = require('gltf-validator')
 const assert = require('node:assert/strict')
+const sharp = require('sharp')
+
+async function checkSprite(bytes, id) {
+  const { data, info } = await sharp(bytes)
+    .extractChannel('alpha')
+    .raw()
+    .toBuffer({ resolveWithObject: true })
+  assert.equal(info.width, 640)
+  assert.equal(info.height, id === 'tosha' ? 504 : 640)
+  assert.equal(info.channels, 1)
+  assert.ok(data.includes(255), id + ' blank sprite')
+  // A fully transparent border prevents the silhouette from ending at the image edge.
+  const margin = 6
+  for (let y = 0; y < info.height; y++) {
+    const line = data.subarray(y * info.width, (y + 1) * info.width)
+    const cropped =
+      y < margin || y >= info.height - margin
+        ? line.some(Boolean)
+        : line.subarray(0, margin).some(Boolean) || line.subarray(-margin).some(Boolean)
+    assert.ok(!cropped, id + ' quiet.webp touches the image edge')
+  }
+}
 
 async function check(id, name, clips) {
   const folder = path.resolve(__dirname, '../../art/characters', id)
@@ -21,6 +43,14 @@ async function check(id, name, clips) {
   assert.equal(issues.numWarnings, 0)
   const json = JSON.parse(data.toString('utf8', 20, 20 + data.readUInt32LE(12)))
   assert.equal(json.skins.length, 1)
+  for (const mesh of json.meshes)
+    for (const { attributes } of mesh.primitives) {
+      assert.ok('COLOR_0' in attributes, id + ' missing contact bake')
+      assert.equal(
+        json.accessors[attributes.COLOR_0].count,
+        json.accessors[attributes.POSITION].count,
+      )
+    }
   const bones = json.skins[0].joints.map((i) => json.nodes[i].name)
   for (const b of [
     'eyes',
@@ -44,7 +74,7 @@ async function check(id, name, clips) {
   const meta = {
     id,
     name,
-    version: '0.16.0',
+    version: '0.17.0',
     author: 'Мой мир',
     license: 'NOASSERTION',
     animations: clips,
@@ -57,6 +87,11 @@ async function check(id, name, clips) {
   }
   for (const file of [...meta.preview, id + '.blend', id + '.glb']) {
     const bytes = fs.readFileSync(path.join(folder, file))
+    if (file === 'quiet.webp') await checkSprite(bytes, id)
+    if (file.endsWith('.png')) {
+      const { width, height, hasAlpha } = await sharp(bytes).metadata()
+      assert.deepEqual([width, height, hasAlpha], [640, 640, true], id + ' ' + file)
+    }
     assert.ok(!/[a-z]:[\\/]Users[\\/]|\/home\/|\/Users\//i.test(bytes.toString('latin1')))
   }
   const target = path.join(folder, 'asset.json')

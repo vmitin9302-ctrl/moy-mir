@@ -1,7 +1,7 @@
 {
   "id": "ponya",
   "name": "Поня",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "author": "Мой мир",
   "license": "NOASSERTION",
   "animations": [
@@ -23,13 +23,13 @@
     "think",
     "wave"
   ],
-  "bytes": 723156,
+  "bytes": 877284,
   "dependencies": [],
   "quality": [
     "standard",
     "quiet"
   ],
-  "triangles": 22220,
+  "triangles": 23136,
   "bones": 25,
   "preview": [
     "front.png",

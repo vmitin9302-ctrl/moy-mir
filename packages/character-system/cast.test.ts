@@ -4,13 +4,73 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { bindGuide, guideIds, guideNames, guidePics, gestureNames, type GuideGesture } from './cast'
 import { makeMotion, type Signals } from './performance'
-import { Box3, Vector3 } from 'three'
+import { AnimationMixer, Box3, LoopOnce, SkinnedMesh, Vector3 } from 'three'
 
 describe('Десять героев уроков', () => {
   it('Показывает имя и статичное изображение каждого персонажа', () => {
     expect(guideIds).toHaveLength(10)
     expect(new Set(Object.values(guideNames)).size).toBe(10)
     for (const id of guideIds) expect(guidePics[id]).toContain('/' + id + '/quiet.webp')
+  })
+  it.each(guideIds)('%s — материал, непрерывность поз и направление подсказки', async (id) => {
+    const bytes = await readFile(
+      new URL('../../art/characters/' + id + '/' + id + '.web.glb', import.meta.url),
+    )
+    const { scene, animations } = await new GLTFLoader()
+      .setMeshoptDecoder(MeshoptDecoder)
+      .parseAsync(Uint8Array.from(bytes).buffer, '')
+    let shaded = 0
+    scene.traverse((mesh) => {
+      if (!(mesh instanceof SkinnedMesh)) return
+      const { color, position } = mesh.geometry.attributes
+      expect(color.count).toBe(position.count)
+      for (let i = 0; i < color.count; i++) if (color.getX(i) < 0.85) shaded++
+    })
+    expect(shaded).toBeGreaterThan(200)
+    const mixer = new AnimationMixer(scene)
+    const gaze = scene.getObjectByName('gaze')!
+    const origin = gaze.position.clone()
+    for (const clip of animations) {
+      expect(clip.duration).toBe(2)
+      const action = mixer.clipAction(clip).setLoop(LoopOnce, 1)
+      action.clampWhenFinished = true
+      action.play()
+      const feet = ['walk', 'run'].includes(clip.name)
+        ? [scene.getObjectByName('foot1')!, scene.getObjectByName('foot-1')!]
+        : []
+      const contact = feet.map(() => [] as Vector3[])
+      let distance = 0
+      for (let frame = 0; frame <= 48; frame++) {
+        mixer.setTime(frame / 24)
+        scene.updateMatrixWorld(true)
+        if (frame === 6 && /^(look|point)_(left|right)$/.test(clip.name)) {
+          const direction = clip.name.endsWith('right') ? 1 : -1
+          expect((gaze.position.x - origin.x) * direction).toBeGreaterThan(0.02)
+        }
+        if (frame === 24 && ['give_hint', 'point_down'].includes(clip.name))
+          expect(gaze.position.y).toBeLessThan(origin.y - 0.01)
+        if (clip.name === 'drive')
+          for (const axis of ['steer_l', 'steer_r', 'trailer'])
+            expect(Math.abs(scene.getObjectByName(axis)!.rotation.y)).toBeLessThan(0.00001)
+        for (const [i, foot] of feet.entries())
+          contact[i].push(foot.getWorldPosition(new Vector3()))
+        distance = Math.max(distance, gaze.position.distanceTo(origin))
+      }
+      expect(Number.isFinite(distance)).toBe(true)
+      expect(distance).toBeLessThan(0.05)
+      expect(gaze.position.distanceTo(origin)).toBeLessThan(0.00001)
+      for (const samples of contact) {
+        // A foot lifting off or landing keeps its direction for the first frame of the swing.
+        for (let k = 0; k < 48; k++) {
+          const [left, middle, right] = [samples[(k + 47) % 48], samples[k], samples[k + 1]]
+          if (middle.y < 0.2081 && (left.y > 0.2081 || right.y > 0.2081)) {
+            expect((middle.z - left.z) * (right.z - middle.z)).toBeGreaterThan(0)
+          }
+        }
+      }
+      action.stop()
+    }
+    mixer.uncacheRoot(scene)
   })
   it.each(guideIds)('%s — загрузка, смена жестов, пауза и реакция на речь', async (id) => {
     const bytes = await readFile(
@@ -36,7 +96,8 @@ describe('Десять героев уроков', () => {
       for (let i = 0; i < 43; i++) {
         const pose = motion.step(input, 1 / 48)
         player.apply(pose, gesture)
-        if (gesture === 'wave') seen = Math.max(seen, Math.abs(bone(cab ? 'pipe' : 'arm1').rotation.z))
+        if (gesture === 'wave')
+          seen = Math.max(seen, Math.abs(bone(cab ? 'pipe' : 'arm1').rotation.z))
       }
       const pose = motion.sample()
       player.apply(pose, gesture)

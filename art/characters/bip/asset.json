@@ -1,7 +1,7 @@
 {
   "id": "bip",
   "name": "Бип",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "author": "Мой мир",
   "license": "NOASSERTION",
   "animations": [
@@ -23,13 +23,13 @@
     "think",
     "wave"
   ],
-  "bytes": 744796,
+  "bytes": 899528,
   "dependencies": [],
   "quality": [
     "standard",
     "quiet"
   ],
-  "triangles": 22344,
+  "triangles": 22708,
   "bones": 25,
   "preview": [
     "front.png",

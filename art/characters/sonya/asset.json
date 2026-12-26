@@ -1,7 +1,7 @@
 {
   "id": "sonya",
   "name": "Соня",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "author": "Мой мир",
   "license": "NOASSERTION",
   "animations": [
@@ -23,13 +23,13 @@
     "think",
     "wave"
   ],
-  "bytes": 738148,
+  "bytes": 938300,
   "dependencies": [],
   "quality": [
     "standard",
     "quiet"
   ],
-  "triangles": 22440,
+  "triangles": 24040,
   "bones": 25,
   "preview": [
     "front.png",

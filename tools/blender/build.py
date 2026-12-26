@@ -1,11 +1,13 @@
 """Editable mascots in Blender Z-up. Front faces -Y, exported as +Z."""
 import bpy
 import bmesh
+from types import SimpleNamespace
 import sys
 sys.dont_write_bytecode = True
 import re
-from math import cos, sin, pi, tau, asin, atan, hypot
+from math import cos, sin, pi, tau, asin, atan, hypot, sqrt, exp
 from mathutils import Vector, Euler
+from mathutils.bvhtree import BVHTree
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parents[2] / 'art' / 'characters'
@@ -19,16 +21,22 @@ finishes = {steel:(.24,.68), ink:(.24,.05), rubber:(.76,0), teal:(.32,.13),
             glass:(.19,.22), gold:(.32,.15), orange:(.76,0), cream:(.7,0)}
 
 
+def rgb(color):
+    def srgb(v):
+        return v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4
+    return Vector([srgb(v/255) for v in bytes.fromhex(color)])
+
+
 def material(color):
     if color not in bpy.data.materials:
         mat = bpy.data.materials.new(color)
-        mat.use_nodes = True
-        def srgb(v):
-            return v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4
-        mat.diffuse_color = (*(srgb(int(color[i:i+2],16)/255) for i in (0,2,4)), 1)
+        mat.diffuse_color = (*rgb(color), 1)
         shader = mat.node_tree.nodes.get('Principled BSDF').inputs
         shader['Base Color'].default_value = mat.diffuse_color
-        rough, metal = finishes.get(color,(.5,0))
+        rough, metal = finishes.get(color,(.72,0))
+        if name not in ('tosha','bip') and color in (orange,teal,cream,cocoa):
+            rough,metal=.76,0
+        if color==white: rough=.29
         shader['Roughness'].default_value = rough
         shader['Metallic'].default_value = metal
     return bpy.data.materials[color]
@@ -86,6 +94,45 @@ def oval(p, size, c, b='body', tilt=0, taper=0, n=16):
     loft(rings,c,b)
 
 
+def portrait(width, height, c, softness=.105):
+    rings=[]
+    for row in range(1,20):
+        u=-pi/2+row*pi/20
+        h=sin(u)
+        a=cos(u)*(1-softness*h+.061*exp(-((h+.35)/.33)**2))
+        front=(.705 if name=='luchik' else .686)*cos(u)
+        ring=[]
+        for column in range(36):
+            t=column*tau/36
+            # Broaden the cheeks, then taper the chin and ease the brow into the temples.
+            cheek=exp(-((h+.165)/.33)**2)
+            x=width*a*cos(t)
+            y=front*sin(t)*(1+.083*cheek*cos(t)**2)
+            ring.append(Vector((x,y,2.213+height*h)))
+        rings.append(ring)
+    loft(rings,c,'head')
+
+
+def pads(s,x,y,z,joint,cloth):
+    oval((s*x,y,z),(.091,.024,.067),cloth,joint,-.093*s,taper=-.22,n=12)
+    for j in [-1,0,1]:
+        oval((s*(x+.074*j),y+.009+.007*abs(j),z-.09+.019*abs(j)),(.032,.027,.037),
+             cloth,joint,s*j*.34,n=8)
+
+
+def stitch(path, c, joint):
+    for a,b in zip(path,path[1:]):
+        p,q=Vector(a),Vector(b)
+        sweep([(*p.lerp(q,t),r) for t,r in [(.15,.005),(.45,.009),(.85,.005)]],c,joint,n=6)
+
+
+def enamel_star(x,y,z,r,c,joint):
+    def section(scale,depth):
+        return [Vector((x+scale*d*sin(t),y+depth,z+scale*d*cos(t)))
+                for t,d in [(i*pi/5,r if not i%2 else r*.57) for i in range(10)]]
+    loft([section(.92,.021),section(1,0),section(.86,-.011),section(.34,-.024)],c,joint)
+
+
 def box(p,size,c,r=.03,b='body',angles=(0,0,0),steps=3,order='XYZ'):
     m=bmesh.new()
     bmesh.ops.create_cube(m,size=2)
@@ -127,30 +174,53 @@ def blend(a,b,u):
     return {a:1-t,b:t}
 
 
+def jewel_eye(x,y,z,r,s,tint):
+    rings=[]
+    base=len(vertices)
+    # The pupil, limbal ring and stroma share a single curved surface.
+    palette=rgb(tint)
+    pupil=rgb('201831')
+    for row,(size,depth,level) in enumerate([
+        (.81,.069,0),(.832,.099,0),(.796,.125,0),(.734,.133,.77),
+        (.627,.144,1),(.535,.149,.74),(.512,.15,0),(.302,.157,0),(.093,.16,0)
+    ]):
+        ring=[]
+        for col in range(30):
+            a=tau*col/30
+            ring.append(Vector((x+r*(size*cos(a)-s*.052),y-depth,z+r*(1.116*size*sin(a)+.042*(1-row/8)))))
+            lit=(.63-.47*sin(a))*(1+.123*cos(14*a))
+            color=pupil.lerp(palette,level*lit)
+            if row>5: color=pupil.lerp(rgb('422641'),max(0,-sin(a))*.51)
+            paint[base+row*30+col]=color
+        rings.append(ring)
+    loft(rings,white,'gaze')
+    for dx,dz,scale in [(-.26,.357,.235),(.285,-.138,.101),(.042,.557,.062)]:
+        rad=r*scale
+        oval((x+dx*r,y-.157,z+dz*r),(rad,min(.014,rad),rad*1.05),white,'gaze',n=12 if scale>.2 else 8)
+
+
 def face(fox, eyes=None, mouth=None, lid_color=None, iris=None):
     skull='head' if fox else 'body'
-    spacing,y,z,r=eyes or ((.339,-.598,2.29,.181) if fox else (.31,-.345,1.973,.158))
+    spacing,y,z,r=eyes or ((.354,-.604,2.316,.198) if fox else (.31,-.345,1.975,.173))
+    surface=BVHTree.FromPolygons(vertices,polygons)
     bones={'eyes':((0,y,z),skull),'gaze':((0,y-.1,z),skull),
            'lid_upper':((0,y,z),skull),'lid_lower':((0,y,z),skull)}
     for s in [-1,1]:
         x=s*spacing
         brow=f'brow{s}'
-        bones[brow]=((x,y,z+.272),skull)
-        # Eyelid lip, ivory sclera, caramel iris, glass pupil and catchlights.
-        oval((x,y,z),(r*1.08,.105,r*1.31),brown if fox else dark,'eyes',n=24)
-        oval((x,y-.019,z-.005),(r,.105,r*1.22),white,skull,n=22)
-        for dy,dx,dz,scale,color in [(.096,-.009,0,.79,cocoa),(.105,-.009,.012,.73,ink),
-                                       (.112,-.009,-.062,.41,iris or brown),(.122,-.012,.012,.59,ink)]:
-            oval((x+s*dx,y-dy,z+dz),(r*scale,.036,r*scale*1.23),color,'gaze',n=20)
-        for dx,dz,rad in [(-.048,.072,.045),(.046,-.035,.018)]:
-            oval((x+dx,y-.154,z+dz),(rad,.016,rad),white,'gaze',n=12)
+        bz=z+1.495*r+(.054 if name=='sonya' else .008)
+        bones[brow]=((x,y,bz),skull)
+        oval((x,y+.004,z),(r*1.06,.109,r*1.225),cocoa if fox else dark,'eyes',n=24)
+        oval((x,y-.016,z-.003),(r,.106,r*1.15),white,skull,n=24)
+        jewel_eye(x,y,z,r,s,iris or ('e2873a' if fox else '429c94'))
         # Two spherical caps pivot about the eyeball. The pupil, whites
         # and glints retain their own size even at full closure.
         for side, lid in [(1,'lid_upper'),(-1,'lid_lower')]:
             def point(i,angle):
                 t=(i/16-.5)*pi*.988
-                return Vector((x+1.125*r*sin(t),y-1.38*r*cos(t)*cos(angle),z+1.38*r*cos(t)*sin(angle)))
-            start=side*1.325
+                arc=1.29*r*cos(t)
+                return Vector((x+1.113*r*sin(t),y-arc*cos(angle),z+arc*sin(angle)+.009*sin(t)**2))
+            start=side*1.296
             rings=[[point(i,start+side*j*.282) for i in range(17)] for j in range(8)]
             # Extend each cap behind the eyeball at full closure.
             verts=[v for ring in rings for v in ring]
@@ -158,19 +228,28 @@ def face(fox, eyes=None, mouth=None, lid_color=None, iris=None):
             if side<0: faces=[tuple(reversed(f)) for f in faces]
             add(verts,faces,lid_color or (orange if fox else cream),lid)
             if side>0:
-                sweep([(*point(i,start),.006+.014*sin(i*pi/16)) for i in range(17)],ink,lid,n=8)
-        by,bz=(y-.016,2.566) if eyes else (-.555,2.555) if fox else (-.384,2.225)
-        sweep([(x+s*dx,by+.30*dx*fox*(not eyes),bz+dz,h) for dx,dz,h in
-               [(-.117,-.006,.012),(-.08,.016,.034),(-.01,.028,.038),(.067,.015,.029),(.122,-.022,.007)]],cocoa,brow)
-    sy,sz,w=mouth or ((-.811,1.895,.145) if fox else (-1.425,1.093,.248))
-    bones['jaw']=((0,sy,sz),skull)
+                sweep([(*point(i,start),.005+.014*sin(i*pi/16)) for i in range(17)],ink,lid,n=8)
+        # Project the brow ridge onto the individual forehead. Leave a deep root for raised poses.
+        path=[]
+        for dx,dz,h in curve([(-.116,0,.005),(-.078,.017,.028),(-.01,.027,.032),
+                              (.067,.012,.023),(.117,-.017,.004)],2):
+            bx=x+s*dx
+            hit=surface.ray_cast(Vector((bx,-3,bz+dz)),Vector((0,1,0)))[0]
+            by=hit.y if hit else y
+            path.append((bx,by+.025,bz+dz,h))
+        sweep(path,ink if name in ('bip','ponya','tosha') else cocoa,brow,2.2,n=10)
+    sy,sz,w=mouth or ((-.821,1.897,.163) if fox else (-1.43,1.113,.237))
+    bones['jaw']=((0,sy,sz+.009),skull)
     for s in [-1,1]:
         bones[f'corner{s}']=((s*w,sy,sz+.37*w),skull)
     def smile_weight(v):
         return blend(skull,'corner1' if v.x>0 else 'corner-1',(abs(v.x)/w)**1.7)
-    sweep([(u*w,sy+.011*u*u,sz+.37*w*u*u,.019+.005*abs(u)) for u in (i/10 for i in range(-10,11))],ink,smile_weight)
-    oval((0,sy,sz+.002),(.104 if fox else .158,.014,.012),ink,'jaw',n=20)
-    oval((0,sy-.012,sz-.004),(.058 if fox else .087,.006,.003),peach,'jaw',n=14)
+    sweep([(u*w,sy+.013*u*u,sz+.37*w*u*u,.016+.005*u*u) for u in (i/10 for i in range(-10,11))],
+          ink,smile_weight,.93,10)
+    for s in (-1,1):
+        oval((s*w,sy+.013,sz+.37*w),(.021,.018,.022),ink,f'corner{s}',n=8)
+    oval((0,sy+.005,sz+.009),(.49*w,.017,.012),ink,'jaw',taper=-.16,n=18)
+    oval((0,sy-.009,sz+.003),(.287*w,.004,.0033),peach,'jaw',n=12)
     return bones
 
 
@@ -211,7 +290,7 @@ def fox():
     oval((.355,-.524,1.362),(.167,.082,.136),dark,'scarf')
     oval((.355,-.598,1.362),(.105,.039,.105),gold,'scarf')
     oval((.335,-.63,1.395),(.032,.012,.032),cream,'scarf',n=10)
-    oval((0,0,2.201),(.921,.713,.82),orange,'head',taper=.126,n=34)
+    portrait(.902,.826,orange)
     for s in [-1,1]:
         ear,arm,elbow,paw,leg,foot=[f'{k}{s}' for k in ['ear','arm','elbow','hand','leg','foot']]
         bones.update({ear:((s*.455,0,2.594),'head'),arm:((s*.457,-.005,1.248),'chest'),
@@ -229,8 +308,8 @@ def fox():
         for x,z,k in [(.982,2.064,1),(.881,1.873,.79)]:
             sweep([(s*.404,-.236,1.94,.18*k),(s*.667,-.278,z-.06,.23*k),
                    (s*.81,-.248,z-.056,.157*k),(s*x,-.155,z+.083,.009)],cream,'head',1.37)
-        oval((s*.365,-.445,1.914),(.497,.286,.327),cream,'head',-s*.245,n=26)
-        oval((s*.573,-.666,1.988),(.128,.053,.056),peach,'head',-s*.17)
+        oval((s*.365,-.445,1.928),(.494,.286,.311),cream,'head',-s*.245,n=26)
+        oval((s*.573,-.681,1.988),(.122,.042,.053),peach,'head',-s*.17)
         for i in range(3):
             oval((s*(.515+.047*i),-.716+.005*i,2.001+.021*(i%2)),(.015,.016,.015),cream,'head',n=10)
         oval((s*.441,-.009,1.207),(.145,.148,.159),orange,'chest',n=12)
@@ -242,6 +321,7 @@ def fox():
         oval((s*.572,-.228,.778),(.076,.087,.092),cocoa,paw,n=12)
         for dx in [-1,0,1]:
             oval((s*(.699+.082*dx),-.206,.647+.015*abs(dx)),(.073,.09,.086),cocoa,paw,n=12)
+        pads(s,.7,-.287,.744,paw,brown)
         oval((s*.26,0,.393),(.197,.21,.291),orange,leg,n=18)
         oval((s*.265,-.074,.166),(.221,.303,.164),cocoa,foot,n=20)
         for i in [-1,0,1]:
@@ -266,6 +346,8 @@ def fox():
     oval((0,-.627,1.961),(.344,.19,.24),cream,'head',n=26)
     oval((0,-.822,2.079),(.133,.082,.086),ink,'head',taper=-.26,n=24)
     oval((-.029,-.902,2.111),(.046,.007,.014),white,'head',n=12)
+    enamel_star(.355,-.639,1.359,.069,cream,'scarf')
+    stitch([(x,-.559+.9*x*x,1.425-.12*x) for x in [i*.082 for i in range(-5,4)]],cream,'chest')
     bones.update(face(True))
     return bones
 
@@ -327,6 +409,10 @@ def tractor():
     for s in [-1,1]:
         for y in [-.12,.85]:
             box((s*.705,y,1.944),(.057,.076,.426),teal,.042)
+        box((s*.756,.649,1.726),(.033,.098,.026),gold,.024,steps=2)
+        for i in range(2):
+            sweep([(s*.751,.062+i*.127,1.778,.012),(s*.751,.314+i*.127,2.202,.018)],
+                  cream,'body',.5,n=6)
         box((s*.716,.314,1.539),(.069,.649,.061),dark,.038)
         box((s*.591,1.054,1.36),(.084,.06,.079),red,.045)
         box((s*.799,-.23,.693),(.125,.172,.039),steel,.028)
@@ -337,6 +423,9 @@ def tractor():
                 for dx,rad in [(-.219,.749),(-.238,.766),(-.238,.806),(-.204,.837),
                                (.204,.837),(.238,.806),(.238,.766),(.219,.749)]]
               for a in [j*.1 for j in range(-10,11)]],teal,'body')
+        loft([[(s*1.126+dx,.619+r*sin(t),.712+r*cos(t))
+               for dx,r in [(.021*cos(a),.799+.021*sin(a)) for a in [i*tau/8 for i in range(8)]]]
+              for t in [j/12 for j in range(-11,12)]],sun,'body')
         for y,d,c in [(-1.373,.184,dark),(-1.412,.153,gold),(-1.461,.122,'fca53c'),
                       (-1.497,.098,'ffeca4')]:
             oval((s*.461,y,1.237),(d,.062,d),c,n=16)
@@ -349,7 +438,11 @@ def tractor():
         # Rounded running lights, front lens sparkle and roof seam.
         box((s*.643,-.494,2.501),(.101,.041,.048),sun,.031,steps=2)
         oval((s*.432,-1.559,1.275),(.033,.014,.027),white,n=10)
-        oval((s*.509,-1.391,1.066),(.074,.026,.035),peach,n=12)
+        oval((s*.509,-1.416,1.066),(.084,.027,.036),peach,n=12)
+        for j in [-1,0,1]:
+            oval((s*(.509+.04*j),-1.441,1.067+.011*cos(j*2)),(.009,.007,.009),cream,n=8)
+        box((s*.66,-1.506,.762),(.064,.034,.032),gold,.022,steps=2)
+    enamel_star(0,-1.421,1.431,.083,gold,'body')
     for z,w,h,c in [(1.701,.082,.341,steel),(1.55,.111,.115,dark),
                     (2.008,.112,.093,dark),(2.098,.145,.055,gold)]:
         box((-.681,-.664,z),(w,w,h),c,.052,'pipe')
@@ -376,9 +469,66 @@ def tractor():
             x,y=(ix-1)*.453,2.66+(iy-1)*.433
             z=1.053+.06*((ix+iy)%2)
             oval((x,y,z),(.23,.226,.241),red if (ix+iy)%3 else sun,'trailer',taper=-.136,n=12)
-            oval((x+.067,y,z+.241),(.099,.048,.044),'62a84e','trailer',-.49,n=10)
+            sweep([(x,y,z+.188,.019),(x+.019,y+.01,z+.295,.012)],cocoa,'trailer',n=7)
+            oval((x+.082,y,z+.264),(.099,.048,.044),'62a84e','trailer',-.49,n=10)
     bones.update(face(False))
     return bones
+
+
+def velvet(geo):
+    # A short contact bake inside a single skin. Exclude the moving eye and brow from fixed shadows.
+    dynamic={i for (k,_),ids in weights.items() if k.startswith(('gaze','brow','lid_','jaw','corner')) for i in ids}
+    tree=BVHTree.FromPolygons(vertices,[face for face in polygons if face[0] not in dynamic])
+    rays=[]
+    for i in range(32):
+        a=pi*(3-sqrt(5))*i
+        u=(i+.5)/32
+        rays.append(Vector((sqrt(u)*cos(a),sqrt(u)*sin(a),sqrt(1-u))))
+    colors=geo.color_attributes.new(name='Studio',type='BYTE_COLOR',domain='POINT')
+    top=Vector((0,0,1))
+    for i,vertex in enumerate(geo.vertices):
+        tint=paint.get(i,(1,1,1))
+        if i not in dynamic:
+            normal=vertex.normal
+            origin=vertex.co+normal*.002
+            rotation=top.rotation_difference(normal)
+            blocked=0
+            for ray in rays:
+                distance=tree.ray_cast(origin,rotation @ ray,.198)[3]
+                if distance is not None: blocked+=(1-distance/.198)**1.45
+            x,y,z=vertex.co
+            warm=1-max(0,min(1,(z-.18)/2.92))
+            factor=(1-.49*blocked/32)*(.946+.054*normal.z)
+            tint=(factor,factor*(1-.044*warm),factor*(1-.073*warm))
+        colors.data[i].color=(*tint,1)
+
+
+def studio_materials(geo):
+    for mat in geo.materials:
+        tree=mat.node_tree
+        shader=tree.nodes['Principled BSDF']
+        attr=tree.nodes.new('ShaderNodeVertexColor')
+        attr.layer_name='Studio'
+        attr.location=(-770,320)
+        multiply=tree.nodes.new('ShaderNodeMixRGB')
+        multiply.blend_type='MULTIPLY'
+        multiply.location=(-520,320)
+        multiply.inputs[0].default_value=1
+        multiply.inputs[1].default_value=mat.diffuse_color
+        tree.links.new(attr.outputs['Color'],multiply.inputs[2])
+        tree.links.new(multiply.outputs[0],shader.inputs['Base Color'])
+        if name not in ('bip','tosha') and shader.inputs['Roughness'].default_value>.65:
+            shader.inputs['Sheen Weight'].default_value=.106
+            noise=tree.nodes.new('ShaderNodeTexNoise')
+            noise.location=(-780,-105)
+            noise.inputs['Scale'].default_value=107
+            noise.inputs['Detail'].default_value=1.8
+            bump=tree.nodes.new('ShaderNodeBump')
+            bump.location=(-502,-92)
+            bump.inputs['Distance'].default_value=.014
+            bump.inputs['Strength'].default_value=.27
+            tree.links.new(noise.outputs['Fac'],bump.inputs['Height'])
+            tree.links.new(bump.outputs['Normal'],shader.inputs['Normal'])
 
 
 def rig(parts):
@@ -395,6 +545,7 @@ def rig(parts):
     bmesh.ops.recalc_face_normals(m,faces=list(m.faces))
     m.to_mesh(geo)
     m.free()
+    velvet(geo)
     mesh=bpy.data.objects.new('Model',geo)
     bpy.context.collection.objects.link(mesh)
     for joint in parts:
@@ -419,6 +570,12 @@ def rig(parts):
     return arm
 
 
+def channel_target(arm,channel):
+    bone,code=channel.split()
+    prop={'r':'rotation_euler','s':'scale','p':'location'}[code[0]]
+    return arm.pose.bones[bone],prop,'xyz'.index(code[1])
+
+
 def animate(arm,name,channels):
     ad=arm.animation_data_create()
     ad.action=bpy.data.actions.new(name)
@@ -428,10 +585,7 @@ def animate(arm,name,channels):
         target.location=(0,0,0)
         target.scale=(1,1,1)
     for channel,values in channels.items():
-        bone,code=channel.split()
-        target=arm.pose.bones[bone]
-        prop={'r':'rotation_euler','s':'scale','p':'location'}[code[0]]
-        axis='xyz'.index(code[1])
+        target,prop,axis=channel_target(arm,channel)
         for i,v in enumerate(values):
             getattr(target,prop)[axis]=v
             target.keyframe_insert(data_path=prop,index=axis,frame=1+i*(END-1)/(len(values)-1))
@@ -443,81 +597,132 @@ def animate(arm,name,channels):
     track.mute=True
 
 
+def independent_tracks(arm,clips):
+    # Blender retains the previous evaluated value for channels missing from a newly unmuted strip.
+    data=arm.animation_data
+    keys=sorted(set().union(*clips.values()))
+    for track in data.nla_tracks:
+        data.action=track.strips[0].action
+        for channel in keys:
+            if channel in clips[track.name]: continue
+            target,prop,axis=channel_target(arm,channel)
+            getattr(target,prop)[axis]=int(prop=='scale')
+            target.keyframe_insert(data_path=prop,index=axis,frame=1)
+    data.action=None
+
+
 def library(fox):
     def pulse(a):
-        return [0,a*.73,a,a*.9,0]
+        return [0,a*.32,a*.91,a,a*.987,a*.58,0]
     def both(stem,axis,values):
         return {f'{stem}{s} {axis}':values for s in [-1,1]}
-    happy=both('corner','py',pulse(.048))
-    raised=both('brow','py',pulse(.038))
-    # Close in three frames, hold for one, open over four.
-    blink=[0]*21+[.06,.45,.87,1,1,.78,.38,.093]+[0]*20
+    def glance(dx):
+        return [0,dx*.89,dx,dx*.95,dx*.93,dx*.89,dx*.94,dx*.65,0]
+    happy=both('corner','py',pulse(.046))
+    raised=both('brow','py',pulse(.042))
+    blink=[0]*21+[.126,.516,.897,1,1,.85,.474,.161,.028]+[0]*19
     clips={
         'blink':{'eyes sy':[1-.945*v for v in blink],
                  'lid_upper rx':[1.491*v for v in blink],
                  'lid_lower rx':[-1.194*v for v in blink]},
-        'talk':{'jaw sy':[1,5,2,6,2,4,1,6,3,5,2,6,1],'jaw sx':[1,.73,1.16,.85,1.13,.78,1],
-                'brow1 py':pulse(.037)},
-        'smile':{**happy,'eyes sy':[1,.88,.91,1]},
-        'surprise':{**raised,'eyes sy':[1,.91,1.108,1.05,1],'jaw sy':[1,1,6,4,1],'jaw sx':[1,.62,1]}
+        'talk':{'jaw sy':[1,1.8,4.4,1.31,6.1,3.5,1,1,2.4,5.7,2.3,4.3,1.37,3.95,2.41,1,1],
+                'jaw sx':[1,.82,1.14,.82,1,.78,1.22,.94,1],
+                'brow1 py':[0,.031,.02,0,.04,.01,0],'brow-1 py':[0,.009,.028,0,.018,.025,0]},
+        'smile':{**happy,'eyes sy':[1,.937,.902,.948,1],
+                 'lid_lower rx':[0,-.104,-.295,-.223,0],'lid_upper rx':pulse(.086),
+                 'brow-1 py':pulse(.014),'brow1 py':pulse(.026)},
+        'surprise':{**raised,'eyes sy':[1,.946,1.088,1.037,1],
+                    'jaw sy':[1,1,5.7,6,4.22,1.58,1],'jaw sx':[1,.58,.69,1]}
     }
     for s,side in [(-1,'left'),(1,'right')]:
-        clips['look_'+side]={'gaze px':[0,s*.026,s*.027,s*.027,0],f'brow{s} py':pulse(.033)}
-        if fox: clips['look_'+side]['head ry']=pulse(.354*s)
+        clips['look_'+side]={'gaze px':glance(.03*s),f'brow{s} py':pulse(.031),
+                             'gaze py':[0,.006,0,-.006,0]}
+        if fox:
+            clips['look_'+side].update({'head ry':pulse(.36*s),'head rz':[0,0,.049*s,.03*s,0]})
     if not fox:
         distances=[4*t*t*(3-2*t) for t in (i/48 for i in range(49))]
         clips.update({
-            'idle':{'pipe rx':[0,.035,-.023,0],'body py':[0,.018,0]},
-            'happy':{**happy,'body sy':[1,.948,1.076,.974,1.053,1]},
-            'wave':{'pipe rz':[0,.27,.073,.28,.06,.24,0],'brow1 py':pulse(.05)},
+            'idle':{'pipe rx':[0,.035,.013,-.023,0],'body py':[0,.015,0],
+                    'gaze px':[0,0,.012,.009,-.004,0]},
+            'happy':{**happy,'body sy':[1,.972,1.056,1.014,1.03,.998,1],
+                     'pipe rz':[0,-.036,.092,-.011,.043,0],'lid_lower rx':pulse(-.34),**raised},
+            'wave':{'pipe rz':[0,.072,.287,.131,.264,.156,.246,.06,0],
+                    'body rz':[0,.016,-.028,.011,-.019,0],'brow1 py':pulse(.042),**happy},
             'drive':{'wheel_front rx':[d/.456 for d in distances],
                      'wheel_l rx':[d/.456 for d in distances],
                      'wheel_r rx':[d/.456 for d in distances],
                      'wheel_rear rx':[d/.712 for d in distances],
                      'wheel_trailer rx':[d/.37 for d in distances],
-                     'body py':[0,.039,-.022,.03,0],'steer_l ry':pulse(.057),'steer_r ry':pulse(.061),'trailer ry':pulse(-.034)}
+                     'body py':[0,.021,-.014,.016,0],'body rx':[0,-.017,.008,.024,0],
+                     'gaze py':[0,-.012,-.021,0]}
         })
         return clips
     clips.update({
         'idle':{'tail rz':[0,.163,0,-.091,0],'tail_tip rx':[0,.047,.151,.029,-.119,-.066,0],
                 'head rx':[0,.048,0],'ear1 rz':[0,0,.112,-.023,0]},
         'breathing':{'chest sy':[1,1.024,1],'chest sx':[1,1.013,1],'scarf rz':[0,.031,.068,.041,0], 'scarf rx':[0,.012,-.076,.028,0]},
-        'look_at_object':{'head rx':pulse(.243),'head ry':pulse(.142),'gaze py':pulse(-.021)},
+        'look_at_object':{'head rx':pulse(.243),'head ry':pulse(.142),'gaze py':glance(-.024)},
         'happy':{**happy,'chest sy':[1,.975,1.037,.989,1.028,1],'ear-1 rz':pulse(.136),
                  'tail rz':[0,.16,-.093,.156,0]},
-        'wave':{'arm1 rz':[0,1.13,1.372,1.19,1.395,1.144,0],'arm1 rx':pulse(-.321),'arm1 px':pulse(.024),
-                'elbow1 rz':[0,.23,.59,.214,.62,.21,0],'hand1 rz':[0,-.11,.19,-.12,.144,0],
-                'head rz':pulse(-.111)},
+        'wave':{'arm1 rz':[0,.563,1.243,1.151,1.293,1.173,1.205,.718,0],
+                'arm1 rx':pulse(-.394),'arm1 px':pulse(.043),
+                'elbow1 rz':[0,.064,.434,.122,.456,.151,.372,.137,0],
+                'hand1 rz':[0,0,.064,-.186,.234,-.212,.193,-.046,0],
+                'head rz':pulse(.103),'brow1 py':pulse(.022),**happy},
         'think':{'head rz':pulse(.157),'head ry':pulse(-.183),'brow1 py':pulse(.046),
-                 'gaze py':pulse(.015),'arm1 rx':pulse(-1.24),'arm1 ry':pulse(-.641),'elbow1 rx':pulse(-.613)},
-        'point_down':{'head rx':pulse(.326),'arm1 rz':pulse(.514),'arm1 rx':pulse(-.369),
-                      'hand1 rz':pulse(-.367),'gaze py':pulse(-.02)},
+                 'gaze py':glance(.021),'gaze px':glance(-.015),
+                 'arm1 rx':pulse(-1.13),'arm1 ry':pulse(-.542),'elbow1 rx':pulse(-.526)},
+        'point_down':{'head rx':pulse(.326),'arm1 rz':pulse(.429),'arm1 rx':pulse(-.487),
+                      'elbow1 rz':pulse(-.492),'hand1 rz':pulse(-.337),
+                      'gaze py':glance(-.027),'gaze px':glance(.018),'head ry':pulse(.167)},
         'celebrate':{**happy,'chest sy':[1,.95,1.075,.978,1.047,1],
-                     'arm1 rz':pulse(1.715),'arm-1 rz':pulse(-1.715),
+                     'arm1 rz':pulse(1.557),'arm-1 rz':[0,-.227,-1.337,-1.56,-1.412,-.618,0],
+                     'elbow1 rz':pulse(.094),'elbow-1 rz':pulse(-.082),'head rx':pulse(-.062),
+                     'lid_lower rx':pulse(-.274),**raised,
                      'tail rz':[0,.129,0,.176,0],'scarf rz':[0,-.16,0,.121,0]},
         'give_hint':{'head rz':pulse(.145),'brow1 py':pulse(.045),'arm1 rz':pulse(.937),
-                     'elbow1 rz':pulse(.45),'gaze px':pulse(.022)},
-        'goodbye':{'arm-1 rz':[0,-1.449,-1.407,-1.45,-1.416,0],
-                   'elbow-1 rz':[0,-.153,-.639,-.158,-.617,0],'head rx':[0,.16,0,.108,0],**happy},
+                     'elbow1 rz':pulse(.368),'gaze px':glance(.026),'head ry':pulse(.23),
+                     'gaze py':glance(-.014),'hand1 ry':pulse(-.31)},
+        'goodbye':{'arm-1 rz':[0,-.76,-1.225,-1.251,-1.213,-.626,0],
+                   'elbow-1 rz':[0,-.042,-.448,-.116,-.433,-.152,0],
+                   'hand-1 rz':[0,.13,-.23,.146,-.164,.035,0],'head rx':[0,.116,.029,.081,0],**happy},
     })
+    clips['talk'].update({'head rx':[0,.016,.072,.024,-.02,.051,.027,0],
+                          'head rz':[0,.047,.017,-.039,0],
+                          'arm1 rx':pulse(-.643),'arm1 rz':pulse(.187),'elbow1 rx':pulse(-.4)})
+    clips['surprise'].update({'head rx':pulse(-.098),'chest sy':[1,.992,1.02,1.012,1],
+                              'ear1 rz':pulse(.126),'ear-1 rz':pulse(-.118),
+                              'arm1 rz':pulse(.151),'arm-1 rz':pulse(-.16)})
+    clips['happy'].update({'lid_lower rx':pulse(-.292),'brow1 py':pulse(.023),
+                           'head rx':[0,.102,.018,.074,0],'arm1 rz':pulse(.158),
+                           'arm-1 rz':pulse(-.124),'head rz':[0,.046,.009,-.034,0]})
     for s,side in [(-1,'left'),(1,'right')]:
         clips['point_'+side]={f'arm{s} rz':pulse(s*1.075),f'elbow{s} rz':pulse(.27*s),
-                              'head ry':pulse(.32*s),'gaze px':pulse(s*.025)}
+                              'head ry':pulse(.32*s),'gaze px':glance(s*.03),f'hand{s} rz':pulse(.063*s)}
         clips.setdefault('clap',{}).update({f'arm{s} rx':[0,-1.22,-1.22,-1.22,-1.22,-1.22,0],
               f'arm{s} ry':[0,-.36*s,-.947*s,-.394*s,-.947*s,-.36*s,0]})
+    clips['clap'].update({'head rx':[0,0,.062,.027,.054,.023,0],
+                          'gaze py':glance(-.014),'ear1 rz':[0,.043,.078,0,.075,.014,0],**happy})
     for name,amplitude,cycles in [('walk',.51,2),('run',.924,3)]:
         gait={}
+        for key,offset,gain,n in [('chest py',0,-.024,2),('chest rz',-.38,.051,1),
+                                  ('head rz',-.83,-.035,1),('ear1 rx',.4,.078,2),
+                                  ('scarf rx',-.2,-.083,2),('tail_tip rx',-.7,.162,1)]:
+            gait[key]=[gain*amplitude*sin(tau*n*cycles*i/48+offset) for i in range(49)]
         for s in [-1,1]:
             phase=[tau*cycles*i/48+(pi if s<0 else 0) for i in range(49)]
             # Constant forward speed during stance. The swing foot returns clear of the ground.
-            positions=[.329*sin(amplitude)*(1-2*abs((t/pi)%2-1)) for t in phase]
+            # Cubic swing leaves and meets the ground with exactly the stance velocity.
+            positions=[.329*sin(amplitude)*(3-2*u if u>=1 else -1-2*u+4*u*u*(3-2*u))
+                       for u in ((t/pi)%2 for t in phase)]
             angles=[atan(.01/.329)-asin((z+.01)/hypot(.329,.01)) for z in positions]
             gait[f'leg{s} rx']=angles
             # The planted foot has its own translation track. Interpolation
             # follows a straight path even between the baked 24 fps poses.
-            lift=[max(0,sin(t))*.135 for t in phase]
+            lift=[max(0,sin(t))**2*(.094+.064*amplitude) for t in phase]
             gait[f'foot{s} pz']=positions
             gait[f'foot{s} py']=lift
+            gait[f'foot{s} rx']=[1.15*h*cos(t) for h,t in zip(lift,phase)]
             gait[f'leg{s} py']=[.329*(cos(a)-1)+.01*sin(a)+h for h,a in zip(lift,angles)]
             gait[f'arm{s} rx']=[-amplitude*.72*cos(t) for t in phase]
         gait['tail rz']=[amplitude*.16*sin(t) for t in phase]
@@ -525,7 +730,9 @@ def library(fox):
     angles=[-.5395*(1-cos(pi*i/48)) for i in range(49)]
     crouch={'body py':[.329*(cos(a)-1)+.01*sin(a) for a in angles],
             'body pz':[.329*sin(a)+.01*(1-cos(a)) for a in angles],
-            'head rx':[0,.093,.155,.034],
+            'head rx':[0,.093,.155,.034],'tail_tip rx':[0,.043,.162,.21],
+            'arm1 rx':[0,-.174,-.375,-.252],'arm-1 rx':[0,-.132,-.335,-.279],
+            'chest rx':[0,.014,.048,.015],
             **both('leg','rx',angles)}
     for coord in ['py','pz']:
         crouch.update(both('foot',coord,[-v for v in crouch['body '+coord]]))
@@ -543,7 +750,6 @@ def render(scene, path, frame, angle):
     bpy.ops.render.render(write_still=True)
 
 
-from types import SimpleNamespace
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import ensemble
 api = SimpleNamespace(**globals())
@@ -552,12 +758,13 @@ for name in ['luchik','tosha',*ensemble.PROFILES]:
         continue
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.preferences.filepaths.save_version = 0
+    bpy.context.preferences.filepaths.file_preview_type = 'NONE'
     dest = OUT/name
     dest.mkdir(parents=True, exist_ok=True)
     scene = bpy.context.scene
     scene.frame_end = END
     scene.render.fps = FPS
-    vertices, polygons, weights, colors, surfaces = [], [], {}, [], []
+    vertices, polygons, weights, colors, surfaces, paint = [], [], {}, [], [], {}
     arm = rig(ensemble.build(api,name) if name in ensemble.PROFILES else fox() if name=='luchik' else tractor())
     clips=ensemble.actions(api,name) if name in ensemble.PROFILES else library(name=='luchik')
     for clip,channels in clips.items():
@@ -572,28 +779,38 @@ for name in ['luchik','tosha',*ensemble.PROFILES]:
     mesh = bpy.data.objects['Model']
     mesh.parent = None
     bpy.ops.export_scene.gltf(filepath=str(dest/f'{name}.glb'),export_format='GLB',
+        export_vertex_color='ACTIVE',
         export_animation_mode='ACTIONS', export_anim_slide_to_zero=True, export_force_sampling=True, export_optimize_animation_size=True, export_optimize_animation_keep_anim_armature=False, export_texcoords=False, export_tangents=False)
     mesh.parent = arm
     if '--glb-only' in sys.argv: continue
+    independent_tracks(arm,clips)
+    studio_materials(mesh.data)
     scene.render.engine='CYCLES'
     bpy.ops.mesh.primitive_plane_add(size=24,location=(0,0,-.001))
     floor=bpy.context.object
     floor.name='Shadow catcher'
     floor.is_shadow_catcher=True
     floor.hide_select=True
-    scene.cycles.samples=18
+    scene.cycles.samples=24
+    scene.cycles.max_bounces=4
+    scene.cycles.seed=39
     scene.cycles.use_denoising=True
     scene.render.resolution_x=scene.render.resolution_y=SIZE
     scene.render.resolution_percentage=100
     scene.render.film_transparent=True
     scene.render.image_settings.file_format='PNG'
-    scene.view_settings.view_transform='Standard'
+    scene.view_settings.view_transform='Khronos PBR Neutral'
     scene.world=bpy.data.worlds.new('Studio')
-    scene.world.color=(.54,.61,.73)
-    for loc,power in [((-4,-5,7),510),((3,3,6),550),((3,-4,4),174)]:
+    scene.world.color=(.46,.54,.67)
+    for loc,power,size,tint in [
+        ((-3.5,-5,6.5),544,5.4,(1,.926,.816)),((3,2,5),698,3.5,(1,.882,.69)),
+        ((3,-4,3.2),188,5,(.74,.899,1)),((0,-3,.4),47,3.5,(1,.816,.734))
+    ]:
         bpy.ops.object.light_add(type='AREA',location=loc)
         light=bpy.context.object
-        light.data.energy,light.data.size=power,5
+        light.data.energy,light.data.size=power,size
+        light.data.shape='DISK'
+        light.data.color=tint
         light.rotation_euler=(Vector((0,0,1.5))-light.location).to_track_quat('-Z','Y').to_euler()
     bpy.ops.object.camera_add()
     scene.camera=bpy.context.object
@@ -601,7 +818,7 @@ for name in ['luchik','tosha',*ensemble.PROFILES]:
     target=Vector((-.075,0,1.77)) if name!='tosha' else Vector((0,.906,1.268))
     scene.camera.data.ortho_scale=4.25 if name!='tosha' else 5.65
     arm.animation_data.nla_tracks['wave' if name!='tosha' else 'happy'].mute=False
-    render(scene,dest/'pose.png',17,.39 if name!='tosha' else .89)
+    render(scene,dest/'pose.png',25 if name not in ('tosha','ponya') else 17,.39 if name!='tosha' else .89)
     render(scene,dest/'side.png',1,pi/2)
     render(scene,dest/'back.png',1,pi)
     if name=='tosha': scene.camera.data.ortho_scale=3.74
@@ -613,6 +830,7 @@ for name in ['luchik','tosha',*ensemble.PROFILES]:
     if name!='tosha':
         scene.camera.data.ortho_scale=3.91
         target=Vector((-.322 if name=='iskorka' else -.144,0,1.76 if name=='pryg' or name=='luchik' else 1.575))
+        if name=='shurshik': target.z=1.651
         if name not in ['pryg','luchik','iskorka']: scene.camera.data.ortho_scale=3.58
         render(scene,dest/'quiet.webp',1,-.296)
     else:
@@ -625,6 +843,13 @@ for name in ['luchik','tosha',*ensemble.PROFILES]:
     scene.render.image_settings.file_format='PNG'
     scene.render.filepath='_'*768
     scene.render.filepath='//renders/'
+    for area in bpy.context.screen.areas:
+        if area.type!='VIEW_3D': continue
+        view=area.spaces.active
+        view.region_3d.view_perspective='CAMERA'
+        view.region_3d.view_camera_zoom=9
+        view.overlay.show_overlays=False
+        view.shading.type='MATERIAL'
     bpy.ops.wm.save_as_mainfile(filepath=str(dest/f'{name}.blend'),compress=False)
 
     # A factory File Browser area can retain the user's Documents path.

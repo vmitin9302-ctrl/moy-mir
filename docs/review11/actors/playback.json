@@ -1,0 +1,1354 @@
+[
+  {
+    "actor": "luchik",
+    "id": "wave",
+    "title": "Привет",
+    "frames": 49,
+    "distinct": 49,
+    "played": 48
+  },
+  {
+    "actor": "luchik",
+    "id": "clap",
+    "title": "Хлопки",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "luchik",
+    "id": "celebrate",
+    "title": "Ура!",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "luchik",
+    "id": "goodbye",
+    "title": "До встречи",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "luchik",
+    "id": "give_hint",
+    "title": "Подсказка",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "luchik",
+    "id": "point_left",
+    "title": "Показать влево",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "luchik",
+    "id": "point_right",
+    "title": "Показать вправо",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "luchik",
+    "id": "point_down",
+    "title": "Показать вниз",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "luchik",
+    "id": "smile",
+    "title": "Улыбка",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "luchik",
+    "id": "happy",
+    "title": "Радость",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "luchik",
+    "id": "surprise",
+    "title": "Удивление",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "luchik",
+    "id": "think",
+    "title": "Раздумье",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "luchik",
+    "id": "blink",
+    "title": "Моргание",
+    "frames": 49,
+    "distinct": 12,
+    "played": 49
+  },
+  {
+    "actor": "luchik",
+    "id": "talk",
+    "title": "Разговор",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "luchik",
+    "id": "look_left",
+    "title": "Взгляд влево",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "luchik",
+    "id": "look_right",
+    "title": "Взгляд вправо",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "luchik",
+    "id": "look_at_object",
+    "title": "Посмотреть вниз",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "luchik",
+    "id": "idle",
+    "title": "Отдых",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "luchik",
+    "id": "breathing",
+    "title": "Дыхание",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "luchik",
+    "id": "walk",
+    "title": "Шаг",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "luchik",
+    "id": "run",
+    "title": "Бег",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "luchik",
+    "id": "sit",
+    "title": "Сесть",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "luchik",
+    "id": "stand_up",
+    "title": "Встать",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "tosha",
+    "id": "drive",
+    "title": "Поездка",
+    "frames": 49,
+    "distinct": 49,
+    "played": 44
+  },
+  {
+    "actor": "tosha",
+    "id": "wave",
+    "title": "Привет",
+    "frames": 49,
+    "distinct": 48,
+    "played": 49
+  },
+  {
+    "actor": "tosha",
+    "id": "idle",
+    "title": "Отдых",
+    "frames": 49,
+    "distinct": 48,
+    "played": 47
+  },
+  {
+    "actor": "tosha",
+    "id": "happy",
+    "title": "Радость",
+    "frames": 49,
+    "distinct": 48,
+    "played": 48
+  },
+  {
+    "actor": "tosha",
+    "id": "smile",
+    "title": "Улыбка",
+    "frames": 49,
+    "distinct": 47,
+    "played": 49
+  },
+  {
+    "actor": "tosha",
+    "id": "surprise",
+    "title": "Удивление",
+    "frames": 49,
+    "distinct": 48,
+    "played": 49
+  },
+  {
+    "actor": "tosha",
+    "id": "talk",
+    "title": "Разговор",
+    "frames": 49,
+    "distinct": 48,
+    "played": 49
+  },
+  {
+    "actor": "tosha",
+    "id": "blink",
+    "title": "Моргание",
+    "frames": 49,
+    "distinct": 10,
+    "played": 49
+  },
+  {
+    "actor": "tosha",
+    "id": "look_left",
+    "title": "Взгляд влево",
+    "frames": 49,
+    "distinct": 48,
+    "played": 49
+  },
+  {
+    "actor": "tosha",
+    "id": "look_right",
+    "title": "Взгляд вправо",
+    "frames": 49,
+    "distinct": 48,
+    "played": 49
+  },
+  {
+    "actor": "sonya",
+    "id": "wave",
+    "title": "Привет",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "sonya",
+    "id": "celebrate",
+    "title": "Ура!",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "sonya",
+    "id": "goodbye",
+    "title": "До встречи",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "sonya",
+    "id": "give_hint",
+    "title": "Подсказка",
+    "frames": 49,
+    "distinct": 49,
+    "played": 48
+  },
+  {
+    "actor": "sonya",
+    "id": "point_left",
+    "title": "Показать влево",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "sonya",
+    "id": "point_right",
+    "title": "Показать вправо",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "sonya",
+    "id": "point_down",
+    "title": "Показать вниз",
+    "frames": 49,
+    "distinct": 49,
+    "played": 48
+  },
+  {
+    "actor": "sonya",
+    "id": "smile",
+    "title": "Улыбка",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "sonya",
+    "id": "happy",
+    "title": "Радость",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "sonya",
+    "id": "surprise",
+    "title": "Удивление",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "sonya",
+    "id": "think",
+    "title": "Раздумье",
+    "frames": 49,
+    "distinct": 49,
+    "played": 47
+  },
+  {
+    "actor": "sonya",
+    "id": "blink",
+    "title": "Моргание",
+    "frames": 49,
+    "distinct": 13,
+    "played": 49
+  },
+  {
+    "actor": "sonya",
+    "id": "talk",
+    "title": "Разговор",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "sonya",
+    "id": "look_left",
+    "title": "Взгляд влево",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "sonya",
+    "id": "look_right",
+    "title": "Взгляд вправо",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "sonya",
+    "id": "idle",
+    "title": "Отдых",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "sonya",
+    "id": "breathing",
+    "title": "Дыхание",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "plyusha",
+    "id": "wave",
+    "title": "Привет",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "plyusha",
+    "id": "celebrate",
+    "title": "Ура!",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "plyusha",
+    "id": "goodbye",
+    "title": "До встречи",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "plyusha",
+    "id": "give_hint",
+    "title": "Подсказка",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "plyusha",
+    "id": "point_left",
+    "title": "Показать влево",
+    "frames": 49,
+    "distinct": 49,
+    "played": 48
+  },
+  {
+    "actor": "plyusha",
+    "id": "point_right",
+    "title": "Показать вправо",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "plyusha",
+    "id": "point_down",
+    "title": "Показать вниз",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "plyusha",
+    "id": "smile",
+    "title": "Улыбка",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "plyusha",
+    "id": "happy",
+    "title": "Радость",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "plyusha",
+    "id": "surprise",
+    "title": "Удивление",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "plyusha",
+    "id": "think",
+    "title": "Раздумье",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "plyusha",
+    "id": "blink",
+    "title": "Моргание",
+    "frames": 49,
+    "distinct": 12,
+    "played": 49
+  },
+  {
+    "actor": "plyusha",
+    "id": "talk",
+    "title": "Разговор",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "plyusha",
+    "id": "look_left",
+    "title": "Взгляд влево",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "plyusha",
+    "id": "look_right",
+    "title": "Взгляд вправо",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "plyusha",
+    "id": "idle",
+    "title": "Отдых",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "plyusha",
+    "id": "breathing",
+    "title": "Дыхание",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "pryg",
+    "id": "wave",
+    "title": "Привет",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "pryg",
+    "id": "celebrate",
+    "title": "Ура!",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "pryg",
+    "id": "goodbye",
+    "title": "До встречи",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "pryg",
+    "id": "give_hint",
+    "title": "Подсказка",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "pryg",
+    "id": "point_left",
+    "title": "Показать влево",
+    "frames": 49,
+    "distinct": 49,
+    "played": 48
+  },
+  {
+    "actor": "pryg",
+    "id": "point_right",
+    "title": "Показать вправо",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "pryg",
+    "id": "point_down",
+    "title": "Показать вниз",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "pryg",
+    "id": "smile",
+    "title": "Улыбка",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "pryg",
+    "id": "happy",
+    "title": "Радость",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "pryg",
+    "id": "surprise",
+    "title": "Удивление",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "pryg",
+    "id": "think",
+    "title": "Раздумье",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "pryg",
+    "id": "blink",
+    "title": "Моргание",
+    "frames": 49,
+    "distinct": 12,
+    "played": 49
+  },
+  {
+    "actor": "pryg",
+    "id": "talk",
+    "title": "Разговор",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "pryg",
+    "id": "look_left",
+    "title": "Взгляд влево",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "pryg",
+    "id": "look_right",
+    "title": "Взгляд вправо",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "pryg",
+    "id": "idle",
+    "title": "Отдых",
+    "frames": 49,
+    "distinct": 49,
+    "played": 48
+  },
+  {
+    "actor": "pryg",
+    "id": "breathing",
+    "title": "Дыхание",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "bip",
+    "id": "wave",
+    "title": "Привет",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "bip",
+    "id": "celebrate",
+    "title": "Ура!",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "bip",
+    "id": "goodbye",
+    "title": "До встречи",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "bip",
+    "id": "give_hint",
+    "title": "Подсказка",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "bip",
+    "id": "point_left",
+    "title": "Показать влево",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "bip",
+    "id": "point_right",
+    "title": "Показать вправо",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "bip",
+    "id": "point_down",
+    "title": "Показать вниз",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "bip",
+    "id": "smile",
+    "title": "Улыбка",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "bip",
+    "id": "happy",
+    "title": "Радость",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "bip",
+    "id": "surprise",
+    "title": "Удивление",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "bip",
+    "id": "think",
+    "title": "Раздумье",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "bip",
+    "id": "blink",
+    "title": "Моргание",
+    "frames": 49,
+    "distinct": 12,
+    "played": 49
+  },
+  {
+    "actor": "bip",
+    "id": "talk",
+    "title": "Разговор",
+    "frames": 49,
+    "distinct": 49,
+    "played": 48
+  },
+  {
+    "actor": "bip",
+    "id": "look_left",
+    "title": "Взгляд влево",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "bip",
+    "id": "look_right",
+    "title": "Взгляд вправо",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "bip",
+    "id": "idle",
+    "title": "Отдых",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "bip",
+    "id": "breathing",
+    "title": "Дыхание",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "murchik",
+    "id": "wave",
+    "title": "Привет",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "murchik",
+    "id": "celebrate",
+    "title": "Ура!",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "murchik",
+    "id": "goodbye",
+    "title": "До встречи",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "murchik",
+    "id": "give_hint",
+    "title": "Подсказка",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "murchik",
+    "id": "point_left",
+    "title": "Показать влево",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "murchik",
+    "id": "point_right",
+    "title": "Показать вправо",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "murchik",
+    "id": "point_down",
+    "title": "Показать вниз",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "murchik",
+    "id": "smile",
+    "title": "Улыбка",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "murchik",
+    "id": "happy",
+    "title": "Радость",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "murchik",
+    "id": "surprise",
+    "title": "Удивление",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "murchik",
+    "id": "think",
+    "title": "Раздумье",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "murchik",
+    "id": "blink",
+    "title": "Моргание",
+    "frames": 49,
+    "distinct": 12,
+    "played": 49
+  },
+  {
+    "actor": "murchik",
+    "id": "talk",
+    "title": "Разговор",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "murchik",
+    "id": "look_left",
+    "title": "Взгляд влево",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "murchik",
+    "id": "look_right",
+    "title": "Взгляд вправо",
+    "frames": 49,
+    "distinct": 49,
+    "played": 48
+  },
+  {
+    "actor": "murchik",
+    "id": "idle",
+    "title": "Отдых",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "murchik",
+    "id": "breathing",
+    "title": "Дыхание",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "shurshik",
+    "id": "wave",
+    "title": "Привет",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "shurshik",
+    "id": "celebrate",
+    "title": "Ура!",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "shurshik",
+    "id": "goodbye",
+    "title": "До встречи",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "shurshik",
+    "id": "give_hint",
+    "title": "Подсказка",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "shurshik",
+    "id": "point_left",
+    "title": "Показать влево",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "shurshik",
+    "id": "point_right",
+    "title": "Показать вправо",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "shurshik",
+    "id": "point_down",
+    "title": "Показать вниз",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "shurshik",
+    "id": "smile",
+    "title": "Улыбка",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "shurshik",
+    "id": "happy",
+    "title": "Радость",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "shurshik",
+    "id": "surprise",
+    "title": "Удивление",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "shurshik",
+    "id": "think",
+    "title": "Раздумье",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "shurshik",
+    "id": "blink",
+    "title": "Моргание",
+    "frames": 49,
+    "distinct": 12,
+    "played": 49
+  },
+  {
+    "actor": "shurshik",
+    "id": "talk",
+    "title": "Разговор",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "shurshik",
+    "id": "look_left",
+    "title": "Взгляд влево",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "shurshik",
+    "id": "look_right",
+    "title": "Взгляд вправо",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "shurshik",
+    "id": "idle",
+    "title": "Отдых",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "shurshik",
+    "id": "breathing",
+    "title": "Дыхание",
+    "frames": 49,
+    "distinct": 49,
+    "played": 48
+  },
+  {
+    "actor": "iskorka",
+    "id": "wave",
+    "title": "Привет",
+    "frames": 49,
+    "distinct": 49,
+    "played": 48
+  },
+  {
+    "actor": "iskorka",
+    "id": "celebrate",
+    "title": "Ура!",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "iskorka",
+    "id": "goodbye",
+    "title": "До встречи",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "iskorka",
+    "id": "give_hint",
+    "title": "Подсказка",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "iskorka",
+    "id": "point_left",
+    "title": "Показать влево",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "iskorka",
+    "id": "point_right",
+    "title": "Показать вправо",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "iskorka",
+    "id": "point_down",
+    "title": "Показать вниз",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "iskorka",
+    "id": "smile",
+    "title": "Улыбка",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "iskorka",
+    "id": "happy",
+    "title": "Радость",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "iskorka",
+    "id": "surprise",
+    "title": "Удивление",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "iskorka",
+    "id": "think",
+    "title": "Раздумье",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "iskorka",
+    "id": "blink",
+    "title": "Моргание",
+    "frames": 49,
+    "distinct": 12,
+    "played": 49
+  },
+  {
+    "actor": "iskorka",
+    "id": "talk",
+    "title": "Разговор",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "iskorka",
+    "id": "look_left",
+    "title": "Взгляд влево",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "iskorka",
+    "id": "look_right",
+    "title": "Взгляд вправо",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "iskorka",
+    "id": "idle",
+    "title": "Отдых",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "iskorka",
+    "id": "breathing",
+    "title": "Дыхание",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "ponya",
+    "id": "wave",
+    "title": "Привет",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "ponya",
+    "id": "celebrate",
+    "title": "Ура!",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "ponya",
+    "id": "goodbye",
+    "title": "До встречи",
+    "frames": 49,
+    "distinct": 49,
+    "played": 48
+  },
+  {
+    "actor": "ponya",
+    "id": "give_hint",
+    "title": "Подсказка",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "ponya",
+    "id": "point_left",
+    "title": "Показать влево",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "ponya",
+    "id": "point_right",
+    "title": "Показать вправо",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "ponya",
+    "id": "point_down",
+    "title": "Показать вниз",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "ponya",
+    "id": "smile",
+    "title": "Улыбка",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "ponya",
+    "id": "happy",
+    "title": "Радость",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "ponya",
+    "id": "surprise",
+    "title": "Удивление",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "ponya",
+    "id": "think",
+    "title": "Раздумье",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "ponya",
+    "id": "blink",
+    "title": "Моргание",
+    "frames": 49,
+    "distinct": 12,
+    "played": 49
+  },
+  {
+    "actor": "ponya",
+    "id": "talk",
+    "title": "Разговор",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "ponya",
+    "id": "look_left",
+    "title": "Взгляд влево",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "ponya",
+    "id": "look_right",
+    "title": "Взгляд вправо",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "ponya",
+    "id": "idle",
+    "title": "Отдых",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  },
+  {
+    "actor": "ponya",
+    "id": "breathing",
+    "title": "Дыхание",
+    "frames": 49,
+    "distinct": 49,
+    "played": 49
+  }
+]
