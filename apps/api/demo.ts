@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite'
 import type { Connect } from 'vite'
+import { lessonIds } from '../../packages/contracts/index.ts'
 import type { Action, Entry, Role, Kind } from '../../packages/contracts'
 
 const allowed: Record<Role, Kind[]> = {
@@ -22,11 +23,13 @@ export function journal(path: string) {
   db.exec(
     'CREATE UNIQUE INDEX IF NOT EXISTS completed_once ON entries(space, child, assignment) WHERE assignment IS NOT NULL',
   )
+  if (!db.prepare("SELECT name FROM pragma_table_info('entries') WHERE name='lesson'").get())
+    db.exec('ALTER TABLE entries ADD COLUMN lesson TEXT')
   const list = db.prepare(
-    'SELECT id, assignment, child, role, kind, body, created FROM entries WHERE space=? ORDER BY id DESC',
+    'SELECT id, assignment, lesson, child, role, kind, body, created FROM entries WHERE space=? ORDER BY id DESC',
   )
   const insert = db.prepare(
-    'INSERT INTO entries(space,child,role,kind,body,created,assignment) VALUES(?,?,?,?,?,?,?)',
+    'INSERT INTO entries(space,child,role,kind,body,created,assignment,lesson) VALUES(?,?,?,?,?,?,?,?)',
   )
   function read(space: string) {
     return list.all(space) as unknown as Entry[]
@@ -42,6 +45,11 @@ export function journal(path: string) {
       a.body.length > 1000
     )
       throw Error('Проверьте поля записи')
+    if (
+      a.lesson !== undefined &&
+      (!['task', 'school', 'result'].includes(a.kind) || !lessonIds.some((id) => id === a.lesson))
+    )
+      throw Error('Неизвестный урок')
     const history = read(space)
     if (a.kind === 'result') {
       if (!Number.isSafeInteger(a.assignment)) throw Error('Нужен номер задания')
@@ -56,6 +64,8 @@ export function journal(path: string) {
     if (a.kind === 'result' && (current?.kind !== 'task' || current.id !== a.assignment))
       throw Error('Нет открытого задания')
     if (a.kind === 'task' && current?.kind === 'task') throw Error('Задание уже назначено')
+    if (a.kind === 'result' && a.lesson && a.lesson !== (current?.lesson ?? 'harvest'))
+      throw Error('Урок не соответствует заданию')
     insert.run(
       space,
       a.child,
@@ -64,6 +74,7 @@ export function journal(path: string) {
       a.body.trim(),
       Date.now(),
       a.kind === 'result' ? a.assignment! : null,
+      a.kind === 'result' ? (current?.lesson ?? 'harvest') : (a.lesson ?? null),
     )
   }
   return { read, add, close: () => db.close() }

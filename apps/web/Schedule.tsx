@@ -1,3 +1,5 @@
+import { type SchoolClosure, closedOn, lessonDates } from '../../packages/contracts/calendar'
+import './calendar.css'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight, MapPin, Plus, RefreshCw } from 'lucide-react'
 import { roles, type SchoolSession, type Pupil } from '../../packages/contracts'
@@ -49,7 +51,17 @@ export default function Schedule(props: Props) {
   )
 }
 
-function GroupOptions({ pupil, pupils, day }: { pupil: Pupil; pupils: Pupil[]; day: string }) {
+function GroupOptions({
+  pupil,
+  pupils,
+  day,
+  periods,
+}: {
+  pupil: Pupil
+  pupils: Pupil[]
+  day: string
+  periods: SchoolClosure[]
+}) {
   const peers = pupils.filter((p) => p.className === pupil.className && p.child !== pupil.child)
   const [added, setAdded] = useState<number[]>([])
   const [count, setCount] = useState('1')
@@ -58,7 +70,7 @@ function GroupOptions({ pupil, pupils, day }: { pupil: Pupil; pupils: Pupil[]; d
   const n = Number(count)
   const until =
     day && Number.isInteger(n) && n > 1 && n <= 16
-      ? move(day, 7 * Number(interval) * (n - 1))
+      ? (lessonDates(day, n, Number(interval), periods)[n - 1] ?? '2100-01-01')
       : undefined
   return (
     <>
@@ -91,6 +103,7 @@ function GroupOptions({ pupil, pupils, day }: { pupil: Pupil; pupils: Pupil[]; d
             </label>
           )}
         </div>
+        {n > 1 && <small>Пропускаем каникулы и праздники, сохраняя интервал.</small>}
         <small aria-live="polite">
           {until
             ? until > lastDay
@@ -160,6 +173,7 @@ function PupilWeek({ session, pupil, expire }: Props) {
   const today = local(new Date(now))
   const [week, setWeek] = useState(() => monday(today))
   const [filter, choose] = useState('')
+  const [periods, setPeriods] = useState<SchoolClosure[]>([])
   const [list, setList] = useState<ScheduledLesson[]>([])
   const [blocked, setBlocked] = useState<Set<string>>(new Set())
   const [ready, setReady] = useState(false)
@@ -195,6 +209,21 @@ function PupilWeek({ session, pupil, expire }: Props) {
     clear()
     lock(true)
     try {
+      if (!action) {
+        const daysOff = await fetch('/api/calendar', {
+          signal,
+          cache: 'no-store',
+          headers: { 'X-School': String(session.profile.schoolId), 'X-Context': session.context },
+        })
+        if (daysOff.status === 401 || daysOff.status === 403) {
+          if (!signal?.aborted) expire()
+          return
+        }
+        if (!daysOff.ok) throw Error()
+        const calendar = await daysOff.json()
+        if (signal?.aborted) return
+        setPeriods(calendar)
+      }
       const response = await fetch('/api/schedule', {
         method: action ? 'POST' : 'GET',
         headers: {
@@ -214,7 +243,7 @@ function PupilWeek({ session, pupil, expire }: Props) {
       if (response.status === 409) {
         warn(
           action?.kind === 'create' || action?.kind === 'edit'
-            ? 'Время занято или расписание изменилось. Изменения не сохранены ни для одного участника. Проверьте даты, отметки и доступность всех учеников.'
+            ? 'Время занято, школа закрыта или расписание изменилось. Изменения не сохранены ни для одного участника. Проверьте даты, отметки и доступность всех учеников.'
             : 'Изменения не сохранены. Обновите расписание и проверьте время занятия и отметки участников.',
         )
         return
@@ -235,7 +264,10 @@ function PupilWeek({ session, pupil, expire }: Props) {
       setReady(true)
       setNow(Date.now())
       if (action) {
-        if (action.kind === 'create' || action.kind === 'edit') showWeek(action.date)
+        if (action.kind === 'create') {
+          const first = lessonDates(action.date, action.count ?? 1, action.interval ?? 1, periods)[0]
+          showWeek(first ?? action.date)
+        } else if (action.kind === 'edit') showWeek(action.date)
         edit(undefined)
         notify(
           action.kind === 'create'
@@ -300,7 +332,11 @@ function PupilWeek({ session, pupil, expire }: Props) {
     if (editor.kind === 'create') {
       const count = Number(fields.get('count'))
       const interval: 1 | 2 = value('interval') === '2' ? 2 : 1
-      if (move(lesson.date, 7 * interval * (count - 1)) > lastDay) {
+      if (count === 1 && closedOn(periods, lesson.date)) {
+        warn('Школа закрыта в этот день. Выберите другую дату.')
+        return
+      }
+      if (lessonDates(lesson.date, count, interval, periods).length !== count) {
         warn('Последнее занятие должно состояться до конца 2099 года.')
         return
       }
@@ -383,12 +419,14 @@ function PupilWeek({ session, pupil, expire }: Props) {
           <div className="panel week-body">
             <div className="week-strip" aria-label="Выбор дня">
               {days.map((day, i) => {
+                const closure = closedOn(periods, day)
                 const count = active.filter((l) => l.date === day).length
                 return (
                   <button
                     key={day}
                     disabled={busy || day < firstDay || day > lastDay}
-                    aria-label={fullDate(day) + ', занятий ' + count}
+                    className={closure ? 'week-closed' : ''}
+                    aria-label={fullDate(day) + (closure ? ', ' + closure.name : ', занятий ' + count)}
                     aria-current={today === day ? 'date' : undefined}
                     aria-pressed={filter === day}
                     onClick={() => {
@@ -407,12 +445,22 @@ function PupilWeek({ session, pupil, expire }: Props) {
                 )
               })}
             </div>
+            {periods
+              .filter((p) => p.from <= selected.at(-1)! && p.to >= selected[0])
+              .map((p) => (
+                <div className="week-holiday" key={p.id}>
+                  <b>{p.name}</b>
+                  {p.type === 'holiday' ? 'Праздник' : 'Каникулы'} ·{' '}
+                  {asDate(p.from).toLocaleDateString('ru-RU')}
+                  {p.from !== p.to ? ' — ' + asDate(p.to).toLocaleDateString('ru-RU') : ''}
+                </div>
+              ))}
             {filter && (
               <button disabled={busy} className="back" onClick={() => choose('')}>
                 Показать всю неделю
               </button>
             )}
-            {empty && (
+            {empty && !(filter && closedOn(periods, filter)) && (
               <div className="week-empty">
                 <strong>{filter ? 'На этот день занятий нет' : 'На эту неделю занятий пока нет'}</strong>
                 <p>
@@ -656,7 +704,12 @@ function PupilWeek({ session, pupil, expire }: Props) {
               </>
             )}
             {editor.kind === 'create' && (
-              <GroupOptions pupil={pupil} pupils={session.profile.pupils} day={dayInput} />
+              <GroupOptions
+                pupil={pupil}
+                pupils={session.profile.pupils}
+                day={dayInput}
+                periods={periods}
+              />
             )}
             {changing?.group && (
               <p className="week-group-note">

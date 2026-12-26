@@ -1,6 +1,8 @@
+import SchoolCalendar from './SchoolCalendar'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   Archive,
+  CalendarDays,
   ArrowLeft,
   Building2,
   Check,
@@ -121,6 +123,8 @@ function command(form: FormData, section: Section, data: AdminState, edit: Edito
 export default function Admin({ session, logout, account, expire }: SchoolActions) {
   const platform = session.profile.role === 'admin'
   const tabs: Section[] = platform ? ['school', 'director'] : ['class', 'pupil', 'user']
+  const [calendar, showCalendar] = useState(false)
+  const [revision, refreshCalendar] = useState(0)
   const [section, select] = useState<Section>(tabs[0])
   const [data, setData] = useState<AdminState>()
   const [editor, edit] = useState<Editor>()
@@ -240,7 +244,11 @@ export default function Admin({ session, logout, account, expire }: SchoolAction
           </div>
           <h1>{platform ? 'Администрирование платформы' : 'Управление школой'}</h1>
         </div>
-        <button className="back" disabled={busy} onClick={() => void sync()}>
+        <button
+          className="back"
+          disabled={busy}
+          onClick={() => (calendar ? refreshCalendar((n) => n + 1) : void sync())}
+        >
           <RefreshCw size={18} />
           Обновить
         </button>
@@ -252,9 +260,10 @@ export default function Admin({ session, logout, account, expire }: SchoolAction
             <button
               key={key}
               aria-label={label}
-              aria-pressed={key === section}
+              aria-pressed={!calendar && key === section}
               disabled={busy}
               onClick={() => {
+                showCalendar(false)
                 select(key)
                 archive(false)
                 search('')
@@ -266,7 +275,21 @@ export default function Admin({ session, logout, account, expire }: SchoolAction
             </button>
           )
         })}
+        {!platform && (
+          <button
+            disabled={busy}
+            aria-pressed={calendar}
+            onClick={() => {
+              open()
+              showCalendar(true)
+            }}
+          >
+            <CalendarDays size={19} />
+            Календарь
+          </button>
+        )}
       </nav>
+      {calendar && <SchoolCalendar key={revision} session={session} expire={expire} />}
       {error && !editor && !invite && <p role="alert">{error}</p>}
       {notice && !invite && (
         <p className="success" role="status">
@@ -275,7 +298,7 @@ export default function Admin({ session, logout, account, expire }: SchoolAction
         </p>
       )}
       {!data && busy && <p role="status">Загрузка…</p>}
-      {data && (
+      {data && !calendar && (
         <section className="panel" aria-label={name} aria-busy={busy}>
           <div className="row">
             <h2>

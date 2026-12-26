@@ -203,6 +203,15 @@ test('PostgreSQL: семья, маршруты, файлы и специалис
     )
     await send(teacher, { ...grade, ...target(third), grade: null, feedback: 'Нужна подсказка' })
     await send(teacher, { ...target(third), version: 2, kind: 'grade', grade: null, feedback: '' })
+    const revisions = await request('history', teacher, { id: third.id })
+    assert.equal(revisions.status, 200)
+    const changes = await revisions.json()
+    assert.equal(changes.length, 2)
+    assert.equal(changes[0].previous.feedback, 'Нужна подсказка')
+    assert.equal(changes[0].result.feedback, '')
+    assert.equal((await request('history', remote, { id: second.id })).status, 403)
+    assert.equal((await request('history', expert, { id: second.id })).status, 404)
+    assert.equal((await pool.query('SELECT * FROM classbook_history')).rowCount, 0)
     const later = group.find((r) => r.position === 2 && r.child === 1)
     await send(teacher, {
       ...fields,

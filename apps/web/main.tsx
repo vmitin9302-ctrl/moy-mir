@@ -37,7 +37,12 @@ const Routes = lazy(() => import('./Routes'))
 const Specialist = lazy(() => import('./Specialist'))
 const Admin = lazy(() => import('./Admin'))
 const Lesson = lazy(() => import('../../packages/lesson-engine/Lesson'))
-const title = 'Поможем Тоше собрать урожай'
+import { library } from '../../content/lessons/library'
+import { Rocket, Trees, Apple } from 'lucide-react'
+import './library.css'
+const MoreLessons = lazy(() => import('../../packages/lesson-engine/MoreLessons'))
+const Messages = lazy(() => import('./Messages'))
+const symbol = (id: string) => (id === 'shapes' ? Rocket : id === 'habitats' ? Trees : Apple)
 const profiles = [
   { id: 'teacher', Icon: Presentation, copy: 'Провести урок и назначить задание' },
   { id: 'parent', Icon: Heart, copy: 'Посмотреть дневник и заниматься дома' },
@@ -82,6 +87,8 @@ function App({
     ? profile.pupils
     : children.map((name, child) => ({ name, child, className: '' }))
   const [role, setRole] = useState<Role | undefined>(profile?.role)
+  const [choice, choose] = useState('harvest')
+  const [unread, countUnread] = useState(0)
   const [attempt, setAttempt] = useState<number>()
   const [child, pick] = useState(pupils[0]?.child ?? 0)
   const selected = pupils.find((p) => p.child === child)
@@ -96,6 +103,33 @@ function App({
   const [done, finish] = useState(false)
   const [gate, setGate] = useState('')
   const [wrong, miss] = useState(false)
+  useEffect(() => {
+    if (!session?.context || !profile || screen !== 'desk' || tab === 'Сообщения') return
+    const controller = new AbortController()
+    const headers = { 'X-Context': session.context, 'X-School': String(profile.schoolId) }
+    async function refreshUnread() {
+      if (document.hidden) return
+      try {
+        const response = await fetch('/api/unread', {
+          headers,
+          signal: controller.signal,
+          cache: 'no-store',
+        })
+        if (response.ok) {
+          const inbox = await response.json()
+          if (!controller.signal.aborted) countUnread(inbox.unread)
+        }
+      } catch {
+        /* Keep last count during a temporary interruption. */
+      }
+    }
+    void refreshUnread()
+    const timer = window.setInterval(refreshUnread, 20000)
+    return () => {
+      controller.abort()
+      window.clearInterval(timer)
+    }
+  }, [session?.context, profile?.schoolId, screen, tab])
   async function sync(kind?: Kind, body?: string, current = session, options?: DiaryOptions) {
     lock(true)
     try {
@@ -114,6 +148,7 @@ function App({
               body,
               kind,
               ...options,
+              lesson: ['task', 'school', 'result'].includes(kind) ? lesson.id : undefined,
               assignment: kind === 'result' ? attempt : undefined,
             })
           : undefined,
@@ -146,6 +181,18 @@ function App({
   const list = entries.filter((e) => e.child === child)
   const last = list.find((e) => e.kind === 'task' || e.kind === 'result')
   const open = last?.kind === 'task'
+  const lesson =
+    library.find(
+      (l) => l.id === (home && open && screen === 'desk' ? (last.lesson ?? 'harvest') : choice),
+    ) ?? library[0]
+  const title = lesson.title
+  const Cover = symbol(lesson.id)
+  const sample =
+    lesson.id === 'harvest'
+      ? templates.teacher
+      : lesson.id === 'shapes'
+        ? 'Сегодня узнавали фигуры и продолжали узор на панели ракеты.'
+        : 'Сегодня искали дома для рыбки, птенца и белочки.'
   const msg = error && (
     <div role="alert">
       Дневник недоступен. Проверьте подключение к серверу.{' '}
@@ -188,10 +235,12 @@ function App({
     show('lesson')
   }
   if (screen === 'lesson') {
+    const Player = lesson.id === 'harvest' ? Lesson : MoreLessons
     const id = practice ? 'practice' : home ? 'home-' + child + '-' + attempt : 'board'
     return (
-      <Suspense fallback={<p>Открываем ферму…</p>}>
-        <Lesson
+      <Suspense fallback={<p>Открываем урок…</p>}>
+        <Player
+          id={lesson.id}
           key={id}
           progressKey={'mm-' + (profile ? profile.schoolId + '-' : '') + id}
           preferencesKey={
@@ -250,7 +299,7 @@ function App({
                 ))
               )
                 return
-              if (done && teacher) write(templates.teacher)
+              if (done && teacher) write(sample)
               show('desk')
             } catch {
               fail(true)
@@ -308,7 +357,7 @@ function App({
           onClick={async () => {
             if (done) {
               if (!(await sync('school', title))) return
-              write(templates.teacher)
+              write(sample)
             }
             show('desk')
           }}
@@ -433,18 +482,16 @@ function App({
           <button className="back" onClick={() => show('desk')}>
             <ArrowLeft />К урокам
           </button>
-          <section className="hero">
+          <section className={'hero lesson-' + lesson.id}>
+            {lesson.id !== 'harvest' && <Cover aria-hidden className="lesson-art" />}
             <div>
-              <span className="over">Весёлая ферма</span>
+              <span className="over">{lesson.world}</span>
               <h1>{title}</h1>
             </div>
           </section>
-          <h2>Цвет, счёт и сортировка</h2>
-          <p>1 класс · 8 сцен · 10–15 минут</p>
-          <p>
-            Попросите детей помочь Тоше выбрать яблоки, разделить урожай и найти пары. Темп можно менять
-            по ходу занятия.
-          </p>
+          <h2>{lesson.topic}</h2>
+          <p>1 класс · {lesson.id === 'harvest' ? '8 сцен · 10–15 минут' : '5–7 минут'}</p>
+          <p>{lesson.description} Темп можно менять по ходу занятия.</p>
           <button className="primary" disabled={busy} onClick={startLesson}>
             <Play />
             Начать урок
@@ -511,6 +558,7 @@ function App({
                 'Расписание',
                 'Журнал',
                 'Аналитика',
+                'Сообщения',
                 'Индивидуальный маршрут',
                 ...(!teacher && !home ? ['Практика'] : []),
               ].map((name) => (
@@ -527,13 +575,26 @@ function App({
                   }}
                 >
                   {name}
+                  {name === 'Сообщения' && unread > 0 && (
+                    <span className="unread-pill" aria-label={'Непрочитано ' + unread}>
+                      {unread}
+                    </span>
+                  )}
                 </button>
               ))}
             </nav>
           )}
           {selected && session && profile && expire && tab !== 'Дневник' && (
             <Suspense fallback={<p>Открываем раздел…</p>}>
-              {tab === 'Журнал' ? (
+              {tab === 'Сообщения' ? (
+                <Messages
+                  key={child}
+                  session={{ ...session, profile }}
+                  pupil={selected}
+                  expire={expire}
+                  onUnread={countUnread}
+                />
+              ) : tab === 'Журнал' ? (
                 <Classbook
                   key={child}
                   session={{ ...session, profile }}
@@ -585,22 +646,51 @@ function App({
                 {(teacher || (home && open)) && (
                   <>
                     <h2>{teacher ? 'Библиотека уроков' : 'Занятие дома'}</h2>
+                    {teacher && (
+                      <div className="lesson-options" role="group" aria-label="Выбор урока">
+                        {library.map((item) => {
+                          const Icon = symbol(item.id)
+                          return (
+                            <button
+                              type="button"
+                              key={item.id}
+                              aria-pressed={item.id === lesson.id}
+                              disabled={busy}
+                              onClick={() => {
+                                choose(item.id)
+                                finish(false)
+                              }}
+                            >
+                              <Icon aria-hidden size={23} />
+                              {item.id === 'harvest'
+                                ? 'Урожай'
+                                : item.id === 'shapes'
+                                  ? 'Фигуры'
+                                  : 'Животные'}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    )}
                     <button
                       className="tile"
                       disabled={busy}
                       onClick={() => {
+                        choose(lesson.id)
                         setAttempt(last?.id)
                         if (teacher) show('detail')
                         else void startLesson()
                       }}
                     >
-                      <div className="cover" />
+                      <div className={'cover lesson-' + lesson.id}>
+                        {lesson.id !== 'harvest' && <Cover size={70} aria-hidden />}
+                      </div>
                       <div>
-                        <span className="over">Весёлая ферма</span>
+                        <span className="over">{lesson.world}</span>
                         <strong>{title}</strong>
                         <span>
                           <Clock size={17} />
-                          {teacher ? '10–15' : '5–7'} минут
+                          {teacher && lesson.id === 'harvest' ? '10–15' : '5–7'} минут
                         </span>
                         <b>
                           {teacher ? 'Открыть урок' : 'Начать дома'} <ChevronRight />
@@ -706,9 +796,11 @@ function App({
                       onClick={() =>
                         write(
                           teacher
-                            ? templates.teacher
+                            ? sample
                             : home
-                              ? templates.parent
+                              ? lesson.id === 'harvest'
+                                ? templates.parent
+                                : 'Дома повторили занятие «' + title + '». '
                               : role === 'tutor' || role === 'speech' || role === 'psychologist'
                                 ? templates[role]
                                 : templates.expert,

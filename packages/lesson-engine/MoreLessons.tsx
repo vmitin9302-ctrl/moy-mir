@@ -1,0 +1,367 @@
+import { useEffect, useRef, useState } from 'react'
+import {
+  ArrowRight,
+  Check,
+  Lightbulb,
+  Maximize,
+  Pause,
+  Play,
+  RotateCcw,
+  Volume2,
+  X,
+} from 'lucide-react'
+import { library } from '../../content/lessons/library'
+import { symbols, type Picture } from '../../content/lessons/adventures'
+import { adventure, choose, initial, resume, solved } from './adventure'
+import {
+  loadPreferences,
+  preferencesStorageKey,
+  savePreferences,
+  type Preferences,
+} from './preferences'
+import { Rocket, TileArt } from './AdventureArt'
+import AAC from './AAC'
+import './lesson.css'
+import './adventures.css'
+
+type Props = {
+  id: string
+  home: boolean
+  onExit: () => void
+  onFinish: () => void
+  progressKey: string
+  preferencesKey: string
+}
+export default function MoreLessons(props: Props) {
+  const route = adventure(props.id, props.home)
+  if (!route)
+    return (
+      <section className="mm-lesson">
+        <h1>Урок недоступен</h1>
+        <button onClick={props.onExit}>Выйти из урока</button>
+      </section>
+    )
+  const storage = [
+    'mm',
+    props.id,
+    route.version,
+    props.home ? 'home' : 'school',
+    props.progressKey,
+  ].join(':')
+  return (
+    <Journey
+      key={JSON.stringify([storage, props.preferencesKey])}
+      {...props}
+      storage={storage}
+      route={route}
+    />
+  )
+}
+
+function Journey({
+  id,
+  home,
+  onExit,
+  onFinish,
+  preferencesKey,
+  storage,
+  route,
+}: Props & { storage: string; route: NonNullable<ReturnType<typeof adventure>> }) {
+  const { scenes } = route
+  const [p, move] = useState(() => {
+    try {
+      return resume(scenes, localStorage.getItem(storage))
+    } catch {
+      return initial()
+    }
+  })
+  const [feedback, tell] = useState('')
+  const [error, warn] = useState(false)
+  const [paused, pause] = useState(false)
+  const profile = preferencesStorageKey(home, preferencesKey)
+  const [prefs, update] = useState(() => loadPreferences(profile))
+  const [media] = useState(() => matchMedia('(prefers-reduced-motion: reduce)'))
+  const [reduce, setReduce] = useState(media.matches)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const next = useRef<HTMLButtonElement>(null)
+  const scene = scenes[p.index]
+  const done = solved(scene, p)
+  const last = p.index === scenes.length - 1
+  const space = id === 'shapes'
+  const current = p.answers.length
+  const parts = scenes.slice(0, p.index + (done ? 1 : 0)).flatMap((s) => (s.part ? [s.part] : []))
+  const animal = scene.animals?.[current]
+  const instruction =
+    animal && scene.animals?.length !== 1
+      ? symbols[animal] + '. Где ' + (animal === 'bird' ? 'его' : 'её') + ' дом?'
+      : scene.text
+  const message = feedback || (done ? scene.praise : instruction)
+  function setPref(changes: Partial<Preferences>) {
+    const value = { ...prefs, ...changes }
+    update(value)
+    if (!savePreferences(profile, value)) warn(true)
+  }
+  function go(index: number) {
+    move(initial(index))
+    tell('')
+    pause(false)
+    window.speechSynthesis?.cancel()
+  }
+  useEffect(() => {
+    const changed = () => setReduce(media.matches)
+    media.addEventListener('change', changed)
+    return () => {
+      media.removeEventListener('change', changed)
+      window.speechSynthesis?.cancel()
+    }
+  }, [media])
+  useEffect(() => {
+    try {
+      localStorage.setItem(storage, JSON.stringify(p))
+    } catch {
+      warn(true)
+    }
+  }, [storage, p])
+  useEffect(() => {
+    if (done) next.current?.focus({ preventScroll: true })
+    else heading.current?.focus({ preventScroll: true })
+  }, [p.index, done])
+  useEffect(() => {
+    if (paused) {
+      dialog.current?.showModal()
+      window.speechSynthesis?.cancel()
+    } else dialog.current?.close()
+  }, [paused])
+  function speak() {
+    const synth = window.speechSynthesis
+    const voice = synth?.getVoices().find((v) => v.localService && v.lang.startsWith('ru'))
+    if (!voice) {
+      tell('Нет русского голоса. ' + (done ? scene.praise : instruction))
+      return
+    }
+    synth.cancel()
+    const speech = new SpeechSynthesisUtterance(
+      done ? scene.praise : scene.title + '. ' + instruction,
+    )
+    speech.voice = voice
+    speech.lang = voice.lang
+    speech.rate = prefs.rate
+    synth.speak(speech)
+  }
+  function select(item: Picture) {
+    window.speechSynthesis?.cancel()
+    const result = choose(scene, p, item)
+    if (result === p) tell('Попробуем ещё раз. ' + scene.hint)
+    else {
+      move(result)
+      tell('')
+    }
+  }
+  function leave(finish: boolean) {
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
+    if (finish) {
+      try {
+        localStorage.removeItem(storage)
+      } catch {
+        warn(true)
+      }
+      onFinish()
+    } else onExit()
+  }
+  async function fullscreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen()
+      else await document.documentElement.requestFullscreen()
+    } catch {
+      tell('Полный экран недоступен.')
+    }
+  }
+  return (
+    <section
+      className={
+        'mm-lesson adventure ' +
+        (space ? 'space' : 'woods') +
+        (prefs.large ? ' mm-large' : '') +
+        (reduce || prefs.quiet || paused ? ' mm-quiet' : '')
+      }
+      aria-label={library.find((l) => l.id === id)?.title}
+    >
+      <div className="mm-bar">
+        <button aria-label="Пауза и настройки" onClick={() => pause(true)}>
+          <Pause />
+          <span>Пауза</span>
+        </button>
+        <div
+          className="mm-track"
+          role="progressbar"
+          aria-label="Сцена"
+          aria-valuenow={p.index + 1}
+          aria-valuemin={1}
+          aria-valuemax={scenes.length}
+        >
+          {scenes.map((s, i) => (
+            <i key={s.title} className={i <= p.index ? 'mm-on' : ''} />
+          ))}
+          <b>
+            {p.index + 1} / {scenes.length}
+          </b>
+        </div>
+        <button aria-label="Повторить задание" onClick={() => go(p.index)}>
+          <RotateCcw />
+        </button>
+        {document.fullscreenEnabled && (
+          <button aria-label="Полный экран" onClick={fullscreen}>
+            <Maximize />
+          </button>
+        )}
+      </div>
+      <div className="adventure-stage">
+        <div className="mm-paper">
+          <h1 ref={heading} tabIndex={-1}>
+            {scene.title}
+          </h1>
+          <div className={done ? 'mm-good' : ''} role="status">
+            {message}
+          </div>
+          {space ? (
+            <div className={'rocket-box' + (scene.pattern ? ' small' : '')}>
+              <Rocket parts={parts} launch={last && done} />
+            </div>
+          ) : (
+            <div className="animal-path">
+              {scene.animals?.map((a, i) => (
+                <div
+                  key={a}
+                  className={i < current ? 'home' : i === current ? 'now' : 'waiting'}
+                  role="img"
+                  aria-label={
+                    symbols[a] + (i < current ? ' дома' : i === current ? ' ищет дом' : ' ждёт')
+                  }
+                >
+                  {i < current && <TileArt item={scene.solution[i]} />}
+                  <TileArt item={a} />
+                </div>
+              ))}
+            </div>
+          )}
+          {scene.pattern && (
+            <div
+              className="shape-path"
+              role="img"
+              aria-label={[...scene.pattern, ...p.answers].map((k) => symbols[k]).join(', ')}
+            >
+              {scene.pattern.map((item, i) => (
+                <TileArt key={i} item={item} />
+              ))}
+              {scene.solution.map((_, i) =>
+                p.answers[i] ? (
+                  <TileArt key={'done' + i} item={p.answers[i]} />
+                ) : (
+                  <span key={'todo' + i}>{current === i ? '?' : '·'}</span>
+                ),
+              )}
+            </div>
+          )}
+          <div className="mm-line">
+            {scene.options.map((item) => (
+              <button
+                key={item}
+                className="mm-tile"
+                aria-label={symbols[item]}
+                disabled={done}
+                onClick={() => select(item)}
+              >
+                <div>
+                  <TileArt item={item} />
+                  {!space && <span>{symbols[item]}</span>}
+                </div>
+                {p.answers.includes(item) && <Check />}
+              </button>
+            ))}
+          </div>
+          {prefs.simple && !done && !feedback && <small>{scene.hint}</small>}
+        </div>
+      </div>
+      {error && <small role="alert">Браузер не сохранил изменения.</small>}
+      <div className="mm-bar mm-bottom">
+        <button aria-label="Повторить инструкцию" onClick={speak}>
+          <Volume2 />
+          <span>Слушать</span>
+        </button>
+        <button aria-label="Помоги мне" onClick={() => tell(done ? scene.praise : scene.hint)}>
+          <Lightbulb />
+          <span>Помоги мне</span>
+        </button>
+        <button
+          className="mm-primary"
+          ref={next}
+          disabled={!done}
+          onClick={() => (last ? leave(true) : go(p.index + 1))}
+        >
+          {last ? 'Завершить' : 'Дальше'}
+          <ArrowRight />
+        </button>
+      </div>
+      <dialog aria-label="Пауза" ref={dialog} onCancel={() => pause(false)}>
+        <div className="mm-menu">
+          <strong>Пауза</strong>
+          <AAC rate={prefs.rate} />
+          <label>
+            <input
+              type="checkbox"
+              disabled={reduce}
+              checked={reduce || prefs.quiet}
+              onChange={() => setPref({ quiet: !prefs.quiet })}
+            />
+            Без анимации
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={prefs.large}
+              onChange={() => setPref({ large: !prefs.large })}
+            />
+            Крупный текст
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={prefs.simple}
+              onChange={() => setPref({ simple: !prefs.simple })}
+            />
+            Всегда показывать подсказки
+          </label>
+          <label>
+            Скорость речи
+            <select value={prefs.rate} onChange={(e) => setPref({ rate: Number(e.target.value) })}>
+              <option value="0.65">Медленно</option>
+              <option value="0.9">Обычно</option>
+              <option value="1.1">Быстрее</option>
+            </select>
+          </label>
+          {!home && (
+            <label>
+              Сцена
+              <select value={p.index} onChange={(e) => go(Number(e.target.value))}>
+                {scenes.map((s, i) => (
+                  <option value={i} key={i}>
+                    {i + 1}. {s.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <button className="mm-primary" onClick={() => pause(false)}>
+            <Play />
+            Продолжить
+          </button>
+          <button onClick={() => leave(false)}>
+            <X />
+            Выйти из урока
+          </button>
+        </div>
+      </dialog>
+    </section>
+  )
+}

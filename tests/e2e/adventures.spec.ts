@@ -1,0 +1,48 @@
+import { test, expect } from '@playwright/test'
+for (const [id, choice, title, actions, extra] of [
+  [
+    'shapes',
+    'Фигуры',
+    'Полетим к звёздам',
+    ['Круг', 'Дальше', 'Квадрат', 'Дальше', 'Треугольник', 'Дальше', 'Круг', 'Квадрат'],
+    ['Треугольник', 'Круг'],
+  ],
+  [
+    'habitats',
+    'Животные',
+    'Кто где живёт?',
+    ['Пруд', 'Дальше', 'Гнездо', 'Дальше', 'Дупло'],
+    ['Пруд', 'Дупло', 'Гнездо'],
+  ],
+] as const) {
+  test('интерактивный урок в классе и дома · ' + title, async ({ page }) => {
+    const click = async (...labels: string[]) => {
+      for (const name of labels) await page.getByRole('button', { name, exact: true }).click()
+    }
+    const play = async () => {
+      for (const name of actions) await click(name)
+    }
+    await page.goto('/')
+    await page.getByRole('button', { name: /^Учитель/ }).click()
+    await click(choice)
+    await page.getByText('Открыть урок').click()
+    await click('Начать урок')
+    await expect(page.getByRole('button', { name: actions[0], exact: true })).toBeVisible()
+    await page.screenshot({ path: 'test-results/' + id + '.png' })
+    await play()
+    await click('Дальше', ...extra, 'Завершить', 'Открыть кабинет', 'Назначить на дом', 'Сменить роль')
+    await page.reload()
+    await page.getByRole('button', { name: /^Родитель/ }).click()
+    await expect(page.locator('.tile')).toContainText(title)
+    await page.setViewportSize({ width: 375, height: 800 })
+    await page.getByText('Начать дома').click()
+    await expect(page.getByRole('button', { name: actions[0], exact: true })).toBeVisible()
+    await page.screenshot({ path: 'test-results/' + id + '-phone.png' })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+    await play()
+    await click('Завершить')
+    await page.getByRole('textbox').fill('42')
+    await click('Вернуться в дневник')
+    await expect(page.locator('article').first()).toContainText(title)
+  })
+}

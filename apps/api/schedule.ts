@@ -1,3 +1,5 @@
+import { lessonDates } from '../../packages/contracts/calendar.ts'
+import { closures } from './calendar.ts'
 import type { PoolClient } from 'pg'
 import type { Identity } from './diary.ts'
 import {
@@ -101,12 +103,15 @@ async function save(c: PoolClient, user: Identity, a: ScheduleAction) {
     )
     if (classes.rowCount !== pupils.length || new Set(classes.rows.map((r) => r.class_id)).size !== 1)
       return 403
+    if (lessonDates(a.date, a.count ?? 1, a.interval ?? 1, []).length !== (a.count ?? 1)) return 400
+    const dates = lessonDates(a.date, a.count ?? 1, a.interval ?? 1, await closures(c, user.school))
+    if (dates.length !== (a.count ?? 1)) return 409
     const created = await c.query(
       `
       WITH batch AS (SELECT gen_random_uuid() AS series)
       INSERT INTO scheduled_lessons(school,child,author,title,room,starts,minutes,subject,
           series,ordinal,repetitions,weeks,group_size,lead_row)
-      SELECT $1,pupil,$3,$4,$5,$6::timestamp + (n-1)*$10::integer*interval '7 days',$7,$8,
+      SELECT $1,pupil,$3,$4,$5,($6::timestamp[])[n],$7,$8,
           batch.series,n,$9,$10,cardinality($2::integer[]),pupil=$11
       FROM batch CROSS JOIN unnest($2::integer[]) pupil CROSS JOIN generate_series(1,$9::integer) n
       RETURNING id,child,ordinal`,
@@ -116,7 +121,7 @@ async function save(c: PoolClient, user: Identity, a: ScheduleAction) {
         user.id,
         a.title.trim(),
         a.room.trim(),
-        a.date + ' ' + a.start,
+        dates.map((day) => day + ' ' + a.start),
         a.minutes,
         a.subject?.trim() ?? '',
         a.count ?? 1,
@@ -195,6 +200,8 @@ export async function schedule(c: PoolClient, user: Identity, data?: unknown) {
     const action = data as ScheduleAction
     if (user.role === 'parent' || !user.children.includes(action.child)) return { status: 403 }
     if (!valid(action)) return { status: 400 }
+    if (action.kind === 'create' || action.kind === 'edit')
+      await c.query('SELECT pg_advisory_xact_lock_shared(-$1::bigint)', [user.school])
     await c.query('SAVEPOINT schedule_change')
     try {
       const status = await save(c, user, action)

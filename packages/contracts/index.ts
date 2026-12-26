@@ -36,7 +36,9 @@ export type DiaryOptions = {
 export type Role = keyof typeof roles
 export const children = ['Аня', 'Миша']
 export type Kind = 'school' | 'task' | 'result' | 'note' | 'tip' | 'reply'
+export const lessonIds = ['harvest', 'shapes', 'habitats'] as const
 export type Entry = {
+  lesson?: string | null
   attachments?: DiaryFile[]
   category?: Category
   visibility?: 'family' | 'staff'
@@ -51,7 +53,7 @@ export type Entry = {
   created: number
   role: Role
 }
-export type Action = DiaryOptions & { assignment?: number } & Pick<
+export type Action = DiaryOptions & { assignment?: number; lesson?: string } & Pick<
     Entry,
     'child' | 'kind' | 'role' | 'body'
   >

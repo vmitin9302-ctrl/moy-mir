@@ -38,7 +38,8 @@ try {
     $env:PGCLIENTENCODING = 'UTF8'
     $updates = foreach ($file in @(
         '002_admin','003_diary','004_mfa','005_family',
-        '006_routes','007_attachments','008_specialist','009_schedule','010_classbook'
+        '006_routes','007_attachments','008_specialist','009_schedule','010_classbook',
+        '011_calendar','012_history','013_messages','014_lessons'
     )) {
         if ($file -eq '010_classbook') {
             "INSERT INTO scheduled_lessons(school,child,author,title,room,starts,minutes,mark) VALUES(1,0,1,'Summer','Hall','2026-01-01 11:00',30,'present');"
@@ -78,6 +79,7 @@ VALUES (1,0,2,1,'observation','Home practice');
 INSERT INTO diary_files(entry,slot,name,mime,content)
 VALUES (2,1,'note.txt','text/plain',convert_to('Staff attachment','UTF8'));
 UPDATE scheduled_lessons SET subject='Reading',grade='4',feedback='Good' WHERE id=1;
+INSERT INTO private_messages(school,child,sender,recipient,body) VALUES(1,0,1,2,'Hello');
 INSERT INTO specialist_notes(school,child,author,discipline,skill,exercise,level,note)
 VALUES (1,0,4,'speech','Naming','Picture','hint','Private note');
 "@
@@ -96,7 +98,8 @@ SELECT count(*) FROM pg_policies WHERE schemaname = 'moy_mir' AND tablename = 'e
 SELECT count(*) FROM pg_tables WHERE schemaname = 'moy_mir';
 SELECT count(*) FROM pg_class WHERE relnamespace='moy_mir'::regnamespace
   AND relrowsecurity AND relforcerowsecurity
-  AND relname IN ('entries','diary_versions','route_goals','route_updates','diary_files','specialist_notes','scheduled_lessons');
+  AND relname IN ('entries','diary_versions','route_goals','route_updates','diary_files','specialist_notes','scheduled_lessons',
+    'school_closures','classbook_history','private_messages','notification_reads');
 SET ROLE $role;
 SELECT has_table_privilege('entries','INSERT') AND NOT has_table_privilege('entries','DELETE');
 SELECT count(*) FROM unnest(ARRAY['route_goals','route_updates','diary_files','specialist_notes']) AS obj
@@ -104,12 +107,15 @@ SELECT count(*) FROM unnest(ARRAY['route_goals','route_updates','diary_files','s
   AND NOT has_table_privilege(obj,'UPDATE') AND NOT has_table_privilege(obj,'DELETE');
 SELECT count(*) FROM family_links WHERE owner_id=2 AND member_id=3 AND school=2;
 SET mm.account = 1;
+SELECT result->>'grade' FROM classbook_history;
+SELECT body FROM private_messages;
 SELECT count(*) FROM entries;
 SELECT body FROM diary_versions;
 SELECT convert_from(content,'UTF8') FROM diary_files;
 SELECT count(*) FROM specialist_notes;
 SELECT body FROM route_updates WHERE kind='observation';
 SET mm.account = 2;
+SELECT count(*) FROM classbook_history;
 SELECT title,mark,subject,grade,feedback,ordinal,repetitions FROM scheduled_lessons;
 SELECT body FROM entries;
 SELECT count(*) FROM diary_versions;
@@ -118,6 +124,7 @@ SELECT count(*) FROM specialist_notes;
 SELECT g.title,g.steps[u.completed],u.recommendation FROM route_goals g
   JOIN route_updates u ON u.goal=g.id WHERE u.kind='review';
 SET mm.account = 3;
+SELECT count(*) FROM private_messages;
 SELECT count(*) FROM scheduled_lessons;
 SELECT count(*) FROM entries;
 SELECT count(*) FROM route_goals;
@@ -129,11 +136,11 @@ UPDATE accounts SET active=false WHERE id=3;
 SELECT count(*) FROM family_links;
 "@
     $expected = @(
-        '1,2,3,4,5,6,7,8,9,10','1','4','0','t','4','16','7',
+        '1,2,3,4,5,6,7,8,9,10,11,12,13,14','1','4','0','t','4','20','11',
         't','4','1',
-        '2','Edited note','Staff attachment','0','Home practice',
-        'Summer|present|Reading|4|Good|1|1','Synthetic note','0','0','0','Sort fruit|Apple|Try pear',
-        '0','0','0','0','Private note','0'
+        '4','Hello','2','Edited note','Staff attachment','0','Home practice',
+        '0','Summer|present|Reading|4|Good|1|1','Synthetic note','0','0','0','Sort fruit|Apple|Try pear',
+        '0','0','0','0','0','Private note','0'
     )
     if ($checks.Count -ne $expected.Count) { throw "Unexpected number of verification rows: $($checks.Count)" }
     for ($i = 0; $i -lt $expected.Count; $i++) {
@@ -151,4 +158,4 @@ SELECT count(*) FROM family_links;
         $env:PGCLIENTENCODING = $oldEncoding
     }
 }
-Write-Host 'Restored synthetic data, migrations 1-10, 16 tables, grants and RLS. Temporary databases, role and archive removed.'
+Write-Host 'Restored synthetic data, migrations 1-14, 20 tables, grants and RLS. Temporary databases, role and archive removed.'

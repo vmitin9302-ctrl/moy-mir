@@ -91,6 +91,10 @@ export async function manage(
           '008_specialist',
           '009_schedule',
           '010_classbook',
+          '011_calendar',
+          '012_history',
+          '013_messages',
+          '014_lessons',
         ]) {
           const version = Number(file.slice(0, 3))
           if ((await c.query('SELECT 1 FROM migrations WHERE version=$1', [version])).rowCount) continue

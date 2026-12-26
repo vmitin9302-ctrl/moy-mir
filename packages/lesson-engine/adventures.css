@@ -1,0 +1,198 @@
+.adventure-stage {
+  position: relative;
+  flex: 1 0 auto;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  padding: 1.2em 0;
+  overflow: hidden;
+}
+.adventure.space .adventure-stage {
+  background:
+    radial-gradient(circle at 18px 20px, #ffeda6 2px, transparent 3px) 0 0 / 140px 125px,
+    radial-gradient(circle at 44px 48px, #d1eeff 1.4px, transparent 2.5px) 0 0/88px 87px,
+    linear-gradient(160deg, #323b7c, #575696 56%, #81a6d7);
+}
+.adventure-stage:before,
+.adventure-stage:after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+}
+.space .adventure-stage:before {
+  width: 22vw;
+  height: 22vw;
+  left: -4vw;
+  top: 13%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 35% 30%, #fff5, transparent 54%, #63375b66 90%),
+    repeating-linear-gradient(-30deg, #ffbf7d 0 3vw, #f39771 3vw 4vw, #fed29b 4vw 6vw);
+  box-shadow: 0 0 40px #ffc48631;
+}
+.space .adventure-stage:after {
+  width: 30vw;
+  height: 30vw;
+  right: -13vw;
+  bottom: -4vw;
+  border-radius: 50%;
+  background: radial-gradient(circle at 25% 23%, #baf8ef, #6ebbd9 48%, #4d5199);
+}
+.woods .adventure-stage {
+  background:
+    radial-gradient(ellipse 60% 45% at 15% 122%, #5ca572 99%, transparent 100%),
+    radial-gradient(ellipse 70% 50% at 86% 119%, #8cc864 99%, transparent 100%),
+    linear-gradient(#aadef7, #fff7cd 62%, #cee989 63%, #94cd72);
+}
+.woods .adventure-stage:before,
+.woods .adventure-stage:after {
+  bottom: 20%;
+  height: 75%;
+  width: 30vw;
+  left: -5vw;
+  background:
+    radial-gradient(ellipse 30% 23% at 61% 44%, #76b85e 99%, transparent),
+    radial-gradient(ellipse 30% 20% at 37% 43%, #61a366 99%, transparent),
+    radial-gradient(ellipse 33% 28% at 50% 29%, #91c965 99%, transparent),
+    linear-gradient(90deg, transparent 42%, #a66c45 42% 50%, #bb8355 50% 57%, transparent 57%);
+  background-size:
+    100% 100%,
+    100% 100%,
+    100% 100%,
+    100% 60%;
+  background-repeat: no-repeat;
+  background-position: bottom;
+}
+.woods .adventure-stage:after {
+  left: auto;
+  right: -4vw;
+  transform: scaleX(-1);
+  height: 65%;
+}
+.adventure .mm-paper {
+  width: min(93vw, 36em);
+  padding: clamp(14px, 1.7vw, 40px);
+  gap: 0.5em;
+  grid-template-columns: minmax(0, 1fr);
+}
+.adventure .mm-tile > div {
+  width: 100%;
+  display: grid;
+  justify-items: center;
+  gap: 0.12em;
+}
+.adventure .mm-paper .mm-tile > div > svg {
+  width: 100%;
+  display: block;
+  max-height: 17dvh;
+  position: static;
+  background: none;
+  padding: 0;
+  border-radius: 0;
+}
+.adventure.woods .mm-tile > div > svg {
+  max-height: 14dvh;
+}
+.adventure.woods .mm-tile span {
+  font-size: 0.88em;
+}
+.adventure .mm-line {
+  margin-block: 0.3em;
+}
+.adventure .mm-paper .mm-tile:not(.farm-hit) {
+  width: min(30%, 7.5em);
+}
+.adventure .mm-paper .mm-tile:has(> svg) {
+  border-color: #168272;
+  background: #dcf5ee;
+}
+.rocket-box svg {
+  display: block;
+  height: clamp(110px, 22dvh, 11em);
+}
+.rocket-box.small svg {
+  height: clamp(60px, 10dvh, 6em);
+}
+.rocket-box .launch {
+  animation: takeoff 0.9s ease-out both;
+}
+.shape-path,
+.animal-path {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.32em;
+  width: 100%;
+}
+.shape-path svg,
+.shape-path span {
+  width: min(14%, 3em);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+}
+.shape-path span {
+  background: #e9eef6;
+  border: 2px dashed #8aabc3;
+  border-radius: 0.5em;
+}
+.animal-path > div {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(30%, 8em);
+}
+.animal-path > div:only-child {
+  width: min(55%, 10em);
+}
+.animal-path svg {
+  width: 100%;
+  max-height: 20dvh;
+  display: block;
+}
+.animal-path .home svg:last-child {
+  position: absolute;
+  width: 58%;
+  top: 24%;
+  left: 20%;
+  animation: homecoming 0.42s ease-out both;
+}
+.animal-path .waiting {
+  opacity: 0.53;
+}
+.animal-path .now {
+  border-bottom: 4px solid #27877d;
+}
+.animal-path .now:only-child {
+  border: none;
+}
+@keyframes takeoff {
+  from {
+    transform: translateY(16%) scale(0.85);
+  }
+  to {
+    transform: translateY(-3%) scale(1);
+  }
+}
+@keyframes homecoming {
+  from {
+    transform: translateY(-12%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@media (max-width: 540px) {
+  .adventure .mm-paper {
+    padding: 15px 8px;
+  }
+  .adventure .mm-paper h1 {
+    font-size: 1.3em;
+  }
+  .shape-path {
+    gap: 4px;
+  }
+  .adventure.woods .mm-tile span {
+    font-size: min(0.88em, 4.3vw);
+  }
+}

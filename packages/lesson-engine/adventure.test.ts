@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest'
+import { library } from '../../content/lessons/library'
+import { adventure, choose, initial, resume, solved } from './adventure'
+
+it('оставляет ферму первой и не запускает неизвестный урок', () => {
+  expect(library[0].id).toBe('harvest')
+  expect(new Set(library.map((l) => l.id)).size).toBe(library.length)
+  expect(adventure('unknown', false)).toBeNull()
+})
+for (const lesson of library.slice(1)) {
+  describe(lesson.title, () => {
+    const school = adventure(lesson.id, false)!
+    const home = adventure(lesson.id, true)!
+    it('поддерживает сокращённый домашний маршрут', () => {
+      expect(home.scenes.length).toBeGreaterThanOrEqual(3)
+      expect(home.scenes.length).toBeLessThan(school.scenes.length)
+      expect(home.scenes.every((s) => school.scenes.includes(s))).toBe(true)
+    })
+    it('позволяет завершить каждую сцену касаниями, не сбрасывая шаги при ошибке', () => {
+      for (const [index, scene] of school.scenes.entries()) {
+        expect(new Set(scene.options).size).toBe(3)
+        expect(scene.hint).toBeTruthy()
+        let p = initial(index)
+        for (const item of scene.solution) {
+          expect(solved(scene, p)).toBe(false)
+          expect(choose(scene, p, scene.options.find((o) => o !== item)!)).toBe(p)
+          p = choose(scene, p, item)
+          expect(resume(school.scenes, JSON.stringify(p))).toEqual(p)
+        }
+        expect(solved(scene, p)).toBe(true)
+        expect(choose(scene, p, scene.options[0])).toBe(p)
+      }
+    })
+    it('восстанавливает только корректные действия в пределах маршрута', () => {
+      expect(resume(home.scenes, '{')).toEqual(initial())
+      expect(resume(home.scenes, JSON.stringify(initial(home.scenes.length)))).toEqual(initial())
+      expect(resume(home.scenes, '{"index":0,"answers":["bad"]}')).toEqual(initial())
+    })
+  })
+}
+it('соблюдает закономерности и соответствие животных их домам', () => {
+  const shapes = adventure('shapes', false)!
+  for (const scene of shapes.scenes) {
+    if (scene.pattern) expect(scene.pattern).toEqual([...scene.solution, ...scene.solution])
+    if (scene.part) expect(scene.solution).toEqual([scene.part])
+  }
+  for (const scene of adventure('habitats', false)!.scenes) {
+    expect(
+      scene.animals!.map((a) => (a === 'bird' ? 'nest' : a === 'fish' ? 'pond' : 'hollow')),
+    ).toEqual(scene.solution)
+  }
+})

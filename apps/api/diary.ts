@@ -2,6 +2,7 @@ import { prepareFiles, saveFiles } from './attachments.ts'
 import type { PoolClient } from 'pg'
 import {
   categories,
+  lessonIds,
   type Action,
   type Role,
   type Kind,
@@ -62,6 +63,12 @@ export async function diary(c: PoolClient, user: Identity, action?: Omit<Action,
       return { status: 400 }
     if (visibility === 'staff' && (user.role === 'parent' || !['tip', 'note', 'reply'].includes(kind)))
       return { status: 403 }
+    let lesson = action.lesson
+    if (
+      lesson !== undefined &&
+      (!['school', 'task', 'result'].includes(kind) || !lessonIds.some((id) => id === lesson))
+    )
+      return { status: 400 }
     const files = await prepareFiles(action.attachments)
     if (!files || (files.length && (editId !== undefined || !['note', 'tip', 'reply'].includes(kind))))
       return { status: 400 }
@@ -92,7 +99,7 @@ export async function diary(c: PoolClient, user: Identity, action?: Omit<Action,
       await c.query('SELECT pg_advisory_xact_lock($1,$2)', [user.school, child])
       const last = (
         await c.query(
-          "SELECT id,kind FROM entries WHERE school=$1 AND child=$2 AND kind IN ('task','result') ORDER BY id DESC LIMIT 1",
+          "SELECT id,kind,lesson FROM entries WHERE school=$1 AND child=$2 AND kind IN ('task','result') ORDER BY id DESC LIMIT 1",
           [user.school, child],
         )
       ).rows[0]
@@ -107,12 +114,14 @@ export async function diary(c: PoolClient, user: Identity, action?: Omit<Action,
             assignment,
           ])
         ).rowCount
+        if (!duplicate && lesson && lesson !== (last?.lesson ?? 'harvest')) return { status: 409 }
+        lesson = last?.lesson ?? 'harvest'
         if (!duplicate && (last?.kind !== 'task' || last.id !== assignment)) return { status: 409 }
       }
     }
     if (!duplicate && !editId) {
       const inserted = await c.query(
-        'INSERT INTO entries(school,child,author,kind,body,assignment,category,visibility,reply_to) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id',
+        'INSERT INTO entries(school,child,author,kind,body,assignment,category,visibility,reply_to,lesson) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id',
         [
           user.school,
           child,
@@ -123,6 +132,7 @@ export async function diary(c: PoolClient, user: Identity, action?: Omit<Action,
           category,
           visibility,
           replyTo ?? null,
+          lesson ?? null,
         ],
       )
       await saveFiles(c, inserted.rows[0].id, files)
@@ -130,7 +140,7 @@ export async function diary(c: PoolClient, user: Identity, action?: Omit<Action,
     }
   }
   const { rows } = await c.query(
-    `SELECT e.id,e.child,e.kind,e.body,e.assignment,a.role, e.category,e.visibility,e.reply_to AS "replyTo", e.author=$3 AS mine,
+    `SELECT e.id,e.child,e.lesson,e.kind,e.body,e.assignment,a.role, e.category,e.visibility,e.reply_to AS "replyTo", e.author=$3 AS mine,
   ARRAY(SELECT json_build_object('id',f.id,'name',f.name,'mime',f.mime,'size',octet_length(f.content))
         FROM diary_files f WHERE f.entry=e.id ORDER BY f.slot) AS attachments,
   ARRAY(SELECT json_build_object('body',v.body,'created',floor(extract(epoch from v.created)*1000)::double precision)

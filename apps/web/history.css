@@ -1,0 +1,47 @@
+.mm dialog.grade-history {
+  width: min(94vw, 680px);
+  max-height: 88dvh;
+  background: #f6f9f8;
+  color: #19344a;
+  padding: 22px;
+  border: 0;
+  border-radius: 22px;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.grade-history::backdrop {
+  background: #112c42aa;
+}
+.mm .grade-history h2 {
+  margin: 0;
+}
+.mm .grade-history section {
+  background: white;
+  border: 1px solid #dce9e6;
+  border-radius: 16px;
+  padding: 16px;
+  margin-top: 14px;
+}
+.mm .grade-history h3 {
+  font-size: 17px;
+  margin: 12px 0 4px;
+}
+.change-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 10px;
+}
+.change-pair > div {
+  background: #f2f4f6;
+  padding: 12px;
+  border-radius: 12px;
+  white-space: pre-wrap;
+}
+.change-pair > div:last-child {
+  background: #e0f6f0;
+}
+.mm .change-pair small {
+  display: block;
+  font-weight: 800;
+  margin-bottom: 6px;
+}

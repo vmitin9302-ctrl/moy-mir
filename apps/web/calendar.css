@@ -1,0 +1,57 @@
+.school-calendar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  align-items: start;
+  gap: 20px;
+}
+.school-calendar .calendar-range {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.mm .school-calendar p {
+  font-size: 16px;
+  margin: 12px 0 18px;
+  max-width: none;
+}
+.mm .school-calendar li:first-child {
+  margin-top: 16px;
+}
+.mm .school-calendar input {
+  min-width: 0;
+  max-width: 100%;
+}
+.mm .school-calendar .primary {
+  margin-top: 14px;
+}
+.mm .school-calendar li {
+  flex-wrap: wrap;
+}
+.mm .school-calendar li .admin-name {
+  flex-basis: 150px;
+}
+.mm .week-strip button.week-closed:not([aria-pressed='true']) {
+  background: #fff0da;
+  color: #70411d;
+}
+.mm .week-holiday {
+  margin-top: 12px;
+  padding: 10px 14px;
+  background: #fff3e1;
+  color: #70411d;
+  border-radius: 14px;
+  font-size: 16px;
+}
+.mm .week-holiday b {
+  display: block;
+}
+@media (max-width: 960px) {
+  .school-calendar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 490px) {
+  .school-calendar .calendar-range {
+    grid-template-columns: 1fr;
+  }
+}

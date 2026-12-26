@@ -1,3 +1,4 @@
+import History from './History'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { BookOpenCheck, Check, Pencil, Plus, RefreshCw } from 'lucide-react'
 import { roles, type Pupil, type SchoolSession } from '../../packages/contracts'
@@ -32,14 +33,9 @@ const staff = new Set(['teacher', 'expert', 'speech', 'psychologist', 'tutor'])
 export default function Classbook(props: Props) {
   const { session, pupil } = props
   const { profile } = session
-  if (
-    !profile.children.includes(pupil.child) ||
-    (!staff.has(profile.role) && profile.role !== 'parent')
-  )
+  if (!profile.children.includes(pupil.child) || (!staff.has(profile.role) && profile.role !== 'parent'))
     return null
-  return (
-    <Journal key={JSON.stringify([session.context, profile.schoolId, pupil.child])} {...props} />
-  )
+  return <Journal key={JSON.stringify([session.context, profile.schoolId, pupil.child])} {...props} />
 }
 
 function Journal({ session, pupil, expire }: Props) {
@@ -64,14 +60,11 @@ function Journal({ session, pupil, expire }: Props) {
   const classes = Array.from(new Set(assigned.map((p) => p.className)))
   const roster = assigned.filter((p) => p.className === group)
   const names = new Map(roster.map((p) => [p.child, p.name]))
-  const lessons = list.filter(
-    (l) => names.has(l.child) && (!student || String(l.child) === student),
-  )
+  const lessons = list.filter((l) => names.has(l.child) && (!student || String(l.child) === student))
   const subjects = Array.from(new Set(lessons.flatMap((l) => (l.subject ? [l.subject] : []))))
   const invalidRange = !!(from && to && from > to)
   const rows = lessons.filter(
-    (l) =>
-      (!from || from <= l.date) && (!to || l.date <= to) && (!subject || l.subject === subject),
+    (l) => (!from || from <= l.date) && (!to || l.date <= to) && (!subject || l.subject === subject),
   )
   const today = dayKey(new Date(now))
   const start = new Date(today + 'T12:00:00')
@@ -126,9 +119,7 @@ function Journal({ session, pupil, expire }: Props) {
           .filter((l) => permitted.has(l.child))
           .sort(
             (a, b) =>
-              (b.date + b.start).localeCompare(a.date + a.start) ||
-              a.child - b.child ||
-              a.id - b.id,
+              (b.date + b.start).localeCompare(a.date + a.start) || a.child - b.child || a.id - b.id,
           ),
       )
       loaded(true)
@@ -138,8 +129,7 @@ function Journal({ session, pupil, expire }: Props) {
         notify(action.grade || action.feedback ? 'Оценка сохранена.' : 'Результат удалён.')
       if (action?.kind === 'attendance') notify('Посещаемость сохранена.')
     } catch {
-      if (!signal?.aborted)
-        warn('Не удалось получить журнал. Проверьте соединение и обновите данные.')
+      if (!signal?.aborted) warn('Не удалось получить журнал. Проверьте соединение и обновите данные.')
     } finally {
       if (!signal?.aborted) lock(false)
     }
@@ -256,11 +246,7 @@ function Journal({ session, pupil, expire }: Props) {
           )}
           <label>
             Предмет
-            <select
-              aria-label="Предмет"
-              value={subject}
-              onChange={(e) => setSubject(e.target.value)}
-            >
+            <select aria-label="Предмет" value={subject} onChange={(e) => setSubject(e.target.value)}>
               <option value="">Все предметы</option>
               {subjects.map((s) => (
                 <option key={s} value={s}>
@@ -337,9 +323,7 @@ function Journal({ session, pupil, expire }: Props) {
                       className={lesson.cancelled ? 'cb-off' : ''}
                     >
                       <td className="cb-date">
-                        <time dateTime={lesson.date + 'T' + lesson.start}>
-                          {dayLabel(lesson.date)}
-                        </time>
+                        <time dateTime={lesson.date + 'T' + lesson.start}>{dayLabel(lesson.date)}</time>
                         <small>{lesson.start}</small>
                       </td>
                       {!family && <td className="cb-name">{names.get(lesson.child)}</td>}
@@ -367,9 +351,7 @@ function Journal({ session, pupil, expire }: Props) {
                                 })
                               }
                             >
-                              <option value="">
-                                {lesson.mark ? 'Снять отметку' : 'Нет отметки'}
-                              </option>
+                              <option value="">{lesson.mark ? 'Снять отметку' : 'Нет отметки'}</option>
                               {Object.entries(attendance).map(([id, label]) => (
                                 <option key={id} value={id} disabled={result && missed(id as Mark)}>
                                   {label}
@@ -402,6 +384,14 @@ function Journal({ session, pupil, expire }: Props) {
                           </button>
                         ) : (
                           !result && <small>Без оценки</small>
+                        )}
+                        {!family && (
+                          <History
+                            session={session}
+                            lesson={lesson}
+                            name={names.get(lesson.child)}
+                            expire={expire}
+                          />
                         )}
                       </td>
                     </tr>
@@ -456,6 +446,7 @@ function Journal({ session, pupil, expire }: Props) {
             <label>
               Комментарий для семьи
               <textarea
+                aria-label="Комментарий для семьи"
                 name="feedback"
                 defaultValue={editing.feedback}
                 disabled={busy}

@@ -1,0 +1,85 @@
+.mm .lesson-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 14px;
+}
+.mm .lesson-options button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 4px;
+  border: 1px solid #cddfdc;
+}
+.mm .lesson-options button:not([aria-pressed='true']):hover {
+  background: #e4f5ef;
+}
+.mm .lesson-shapes,
+.mm .lesson-habitats {
+  position: relative;
+  isolation: isolate;
+}
+.mm .lesson-shapes {
+  background:
+    radial-gradient(circle at 80% 20%, #fff7a4 0 4px, transparent 5px),
+    radial-gradient(circle at 22% 65%, #fff 0 3px, transparent 4px),
+    linear-gradient(135deg, #233361, #6441ac);
+  color: white;
+}
+.mm .lesson-habitats {
+  background:
+    radial-gradient(ellipse at 25% 100%, #92d4a4 0 32%, transparent 33%),
+    radial-gradient(ellipse at 90% 100%, #78c7ac 0 40%, transparent 41%), #def3d5;
+  color: #145945;
+}
+.mm .hero.lesson-shapes .over {
+  color: #ffefaa;
+}
+.mm .hero.lesson-shapes h1 {
+  color: white;
+}
+.mm .lesson-art {
+  position: absolute;
+  width: 32%;
+  height: 65%;
+  right: 10%;
+  top: 18%;
+  stroke-width: 1.4;
+}
+.mm .cover svg {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 65%;
+  stroke-width: 1.7;
+}
+.mm .unread-pill {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 18px;
+  font-size: 14px;
+  background: #ffe393;
+  color: #473312;
+}
+@media (max-width: 950px) {
+  .mm .lesson-options button {
+    flex-direction: column;
+    gap: 4px;
+    font-size: 15px;
+  }
+}
+@media (max-width: 740px) {
+  .mm .lesson-art {
+    width: 44%;
+    height: 130px;
+    left: 28%;
+    top: auto;
+    bottom: 25px;
+  }
+  .mm .lesson-options button {
+    font-size: clamp(13px, 4vw, 16px);
+  }
+}
