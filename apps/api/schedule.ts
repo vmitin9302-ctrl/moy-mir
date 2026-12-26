@@ -2,6 +2,7 @@ import type { PoolClient } from 'pg'
 import type { Identity } from './diary.ts'
 import {
   attendance,
+  grades,
   type ScheduledLesson,
   type ScheduleAction,
 } from '../../packages/contracts/schedule.ts'
@@ -16,7 +17,31 @@ function valid(a: ScheduleAction) {
     if (!positive(a.id) || !positive(a.version)) return false
     keys.push('id', 'version')
   }
+  if (a.kind === 'create') {
+    keys.push('children', 'count', 'interval')
+    if (
+      a.children !== undefined &&
+      (!Array.isArray(a.children) ||
+        a.children.length > 40 ||
+        !a.children.includes(a.child) ||
+        new Set(a.children).size !== a.children.length ||
+        !a.children.every(Number.isInteger))
+    )
+      return false
+    if (a.count !== undefined && (!positive(a.count) || a.count > 16)) return false
+    if (a.interval !== undefined && ![1, 2].includes(a.interval)) return false
+  }
+  if (a.kind === 'edit' || a.kind === 'cancel') {
+    keys.push('following')
+    if (a.following !== undefined && typeof a.following !== 'boolean') return false
+  }
   if (a.kind === 'create' || a.kind === 'edit') {
+    keys.push('subject')
+    if (
+      a.subject !== undefined &&
+      (typeof a.subject !== 'string' || a.subject.length > 80 || /[\x00-\x1f]/.test(a.subject))
+    )
+      return false
     keys.push('date', 'start', 'minutes', 'title', 'room')
     if (
       typeof a.title !== 'string' ||
@@ -46,63 +71,114 @@ function valid(a: ScheduleAction) {
     keys.push('mark')
     if (a.mark !== null && (typeof a.mark !== 'string' || !Object.hasOwn(attendance, a.mark)))
       return false
+  } else if (a.kind === 'grade') {
+    keys.push('grade', 'feedback')
+    if (a.grade !== null && (typeof a.grade !== 'string' || !Object.hasOwn(grades, a.grade)))
+      return false
+    if (typeof a.feedback !== 'string' || a.feedback.length > 500 || a.feedback.includes('\0'))
+      return false
   } else if (a.kind !== 'cancel') return false
   return Object.keys(a).every((k) => keys.includes(k))
 }
 
-async function change(c: PoolClient, user: Identity, a: ScheduleAction) {
-  if (user.role === 'parent' || !user.children.includes(a.child)) return 403
-  if (!valid(a)) return 400
-  // Serialize same-pupil writers before GiST checks. The session already locks the author's account.
-  await c.query('SELECT pg_advisory_xact_lock($1,$2)', [-user.school, a.child])
-  const scope = [user.school, a.child, user.id]
-  if (a.kind !== 'create') {
+// Take locks in pupil order even when two teachers pick the group in different orders.
+async function lockPupils(c: PoolClient, school: number, children: number[]) {
+  await c.query('SELECT pg_advisory_xact_lock($1,n) FROM unnest($2::integer[]) n ORDER BY n', [
+    -school,
+    children,
+  ])
+}
+
+async function save(c: PoolClient, user: Identity, a: ScheduleAction) {
+  let id: number
+  if (a.kind === 'create') {
+    const pupils = a.children ?? [a.child]
+    if (!pupils.every((p) => user.children.includes(p))) return 403
+    await lockPupils(c, user.school, pupils)
+    const classes = await c.query(
+      'SELECT class_id FROM pupils WHERE school=$1 AND child=ANY($2::integer[]) AND NOT archived FOR SHARE',
+      [user.school, pupils],
+    )
+    if (classes.rowCount !== pupils.length || new Set(classes.rows.map((r) => r.class_id)).size !== 1)
+      return 403
+    const created = await c.query(
+      `
+      WITH batch AS (SELECT gen_random_uuid() AS series)
+      INSERT INTO scheduled_lessons(school,child,author,title,room,starts,minutes,subject,
+          series,ordinal,repetitions,weeks,group_size,lead_row)
+      SELECT $1,pupil,$3,$4,$5,$6::timestamp + (n-1)*$10::integer*interval '7 days',$7,$8,
+          batch.series,n,$9,$10,cardinality($2::integer[]),pupil=$11
+      FROM batch CROSS JOIN unnest($2::integer[]) pupil CROSS JOIN generate_series(1,$9::integer) n
+      RETURNING id,child,ordinal`,
+      [
+        user.school,
+        pupils,
+        user.id,
+        a.title.trim(),
+        a.room.trim(),
+        a.date + ' ' + a.start,
+        a.minutes,
+        a.subject?.trim() ?? '',
+        a.count ?? 1,
+        a.interval ?? 1,
+        a.child,
+      ],
+    )
+    id = created.rows.find((r) => r.child === a.child && r.ordinal === 1).id
+  } else {
+    id = a.id
+    // The caller already holds the author's account lock for this transaction.
     const row = (
       await c.query(
-        `SELECT version, cancelled, mark, starts<=timezone($5,clock_timestamp()) AS started
-    FROM scheduled_lessons WHERE school=$1 AND child=$2 AND author=$3 AND id=$4 FOR UPDATE`,
-        [...scope, a.id, Intl.DateTimeFormat().resolvedOptions().timeZone],
+        `SELECT series,ordinal,version,mark,grade,feedback,cancelled,
+       to_char(starts,'YYYY-MM-DD') AS day,starts<=timezone($5,clock_timestamp()) AS started
+       FROM scheduled_lessons WHERE school=$1 AND child=$2 AND author=$3 AND id=$4 FOR UPDATE`,
+        [user.school, a.child, user.id, id, Intl.DateTimeFormat().resolvedOptions().timeZone],
       )
     ).rows[0]
     if (!row) return 403
-    if (
-      row.version !== a.version ||
-      row.cancelled ||
-      (a.kind === 'attendance' ? !row.started : row.mark !== null)
-    )
-      return 409
-  }
-  await c.query('SAVEPOINT schedule_change')
-  let id: number
-  try {
-    if (a.kind === 'create' || a.kind === 'edit') {
-      const fields = [a.title.trim(), a.room.trim(), a.date + ' ' + a.start, a.minutes]
-      if (a.kind === 'create') {
-        id = (
-          await c.query(
-            `INSERT INTO scheduled_lessons(school,child,author,title,room,starts,minutes)
- VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
-            [...scope, ...fields],
-          )
-        ).rows[0].id
-      } else {
-        id = a.id
+    if (row.version !== a.version || row.cancelled) return 409
+    if (a.kind === 'attendance') {
+      if (!row.started || ((a.mark === 'absent' || a.mark === 'excused') && (row.grade || row.feedback)))
+        return 409
+      await c.query('UPDATE scheduled_lessons SET mark=$1,version=version+1 WHERE id=$2', [a.mark, id])
+    } else if (a.kind === 'grade') {
+      if (!row.started || row.mark === 'absent' || row.mark === 'excused') return 409
+      await c.query('UPDATE scheduled_lessons SET grade=$1,feedback=$2,version=version+1 WHERE id=$3', [
+        a.grade,
+        a.feedback.trim(),
+        id,
+      ])
+    } else {
+      const targets = (
         await c.query(
-          'UPDATE scheduled_lessons SET title=$1,room=$2,starts=$3,minutes=$4,version=version+1 WHERE id=$5',
-          [...fields, id],
+          `SELECT id,child,ordinal,group_size,mark,grade,feedback FROM scheduled_lessons
+        WHERE school=$1 AND author=$2 AND series=$3 AND ordinal BETWEEN $4 AND $5 AND NOT cancelled
+        ORDER BY ordinal,child FOR UPDATE`,
+          [user.school, user.id, row.series, row.ordinal, a.following ? 16 : row.ordinal],
+        )
+      ).rows
+      // Never move a partial group after an assignment has been revoked.
+      const sizes = new Map<number, number>()
+      for (const t of targets) sizes.set(t.ordinal, 1 + (sizes.get(t.ordinal) ?? 0))
+      if (!targets.length || targets.some((t) => sizes.get(t.ordinal) !== t.group_size)) return 403
+      if (targets.some((t) => t.mark || t.grade || t.feedback)) return 409
+      const ids = targets.map((t) => t.id)
+      await lockPupils(c, user.school, [...new Set<number>(targets.map((t) => t.child))])
+      if (a.kind === 'cancel') {
+        await c.query(
+          'UPDATE scheduled_lessons SET cancelled=true,version=version+1 WHERE id=ANY($1::integer[])',
+          [ids],
+        )
+      } else {
+        await c.query(
+          `UPDATE scheduled_lessons SET title=$1,room=$2,
+          starts=(starts::date+($3::date-$4::date))+$5::time,minutes=$6,subject=coalesce($7,subject),
+          version=version+1 WHERE id=ANY($8::integer[])`,
+          [a.title.trim(), a.room.trim(), a.date, row.day, a.start, a.minutes, a.subject?.trim(), ids],
         )
       }
-    } else {
-      id = a.id
-      if (a.kind === 'cancel')
-        await c.query('UPDATE scheduled_lessons SET cancelled=true, version=version+1 WHERE id=$1', [id])
-      else
-        await c.query('UPDATE scheduled_lessons SET mark=$1,version=version+1 WHERE id=$2', [a.mark, id])
     }
-  } catch (error) {
-    if ((error as { code?: string }).code !== '23P01') throw error
-    await c.query('ROLLBACK TO SAVEPOINT schedule_change')
-    return 409
   }
   await c.query('INSERT INTO audit(account,event) VALUES($1,$2)', [
     user.id,
@@ -116,15 +192,37 @@ export async function schedule(c: PoolClient, user: Identity, data?: unknown) {
   await c.query("SELECT set_config('mm.account',$1,true)", [String(user.id)])
   if (data !== undefined) {
     if (!data || typeof data !== 'object' || Array.isArray(data)) return { status: 400 }
-    const status = await change(c, user, data as ScheduleAction)
-    if (status !== 200) return { status }
+    const action = data as ScheduleAction
+    if (user.role === 'parent' || !user.children.includes(action.child)) return { status: 403 }
+    if (!valid(action)) return { status: 400 }
+    await c.query('SAVEPOINT schedule_change')
+    try {
+      const status = await save(c, user, action)
+      if (status !== 200) return { status }
+    } catch (error) {
+      const code = (error as { code: string }).code
+      if (!['23P01', '23514'].includes(code)) throw error
+      await c.query('ROLLBACK TO SAVEPOINT schedule_change')
+      return { status: code === '23P01' ? 409 : 400 }
+    }
   }
   const { rows } = await c.query<ScheduledLesson>(
     `SELECT l.id,l.child,l.title,l.room,l.minutes,l.version,l.mark,l.cancelled,
- a.role,l.author=$3 AS mine,to_char(l.starts,'YYYY-MM-DD') AS date,to_char(l.starts,'HH24:MI') AS start
- FROM scheduled_lessons l JOIN accounts a ON a.id=l.author
- WHERE l.school=$1 AND l.child=ANY($2::integer[]) ORDER BY l.starts,l.id`,
+    l.subject,l.series,l.ordinal AS position,l.repetitions AS count,l.weeks AS interval,
+    l.series::text||':'||l.ordinal AS occurrence,l.group_size>1 AS "group",l.grade,l.feedback,
+    a.role,l.author=$3 AS mine,to_char(l.starts,'YYYY-MM-DD') AS date,to_char(l.starts,'HH24:MI') AS start
+    FROM scheduled_lessons l JOIN accounts a ON a.id=l.author
+    WHERE l.school=$1 AND l.child=ANY($2::integer[]) ORDER BY l.starts,l.id`,
     [user.school, user.children, user.id],
   )
+  if (user.role !== 'parent') {
+    const members = new Map<string, number[]>()
+    for (const lesson of rows) {
+      const list = members.get(lesson.occurrence) ?? []
+      list.push(lesson.child)
+      members.set(lesson.occurrence, list)
+      lesson.participants = list
+    }
+  }
   return { status: 200, value: rows }
 }

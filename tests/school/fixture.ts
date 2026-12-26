@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-export async function createSchool(school: string) {
+export async function createSchool(school: string, withGroup = false) {
   const dir = process.env.MM_TEST_DIR
   if (!dir || !/^school-test-[a-f0-9-]{36}$/.test(dir)) throw Error('Нужна отдельная тестовая школа')
   const { manage } = await import('../../packages/database/manage.ts')
@@ -20,12 +20,18 @@ export async function createSchool(school: string) {
         'Даша',
         group.rows[0].id,
       ])
+      if (withGroup)
+        await c.query('INSERT INTO pupils(school,child,name,class_id) VALUES ($1,1,$2,$3)', [
+          id,
+          'Илья',
+          group.rows[0].id,
+        ])
     })
   } finally {
     await pool.end()
   }
-  return async (login: string, role: string) => {
-    await manage('create', login, school, role, '0')
+  return async (login: string, role: string, scope = '0') => {
+    await manage('create', login, school, role, scope)
     const invite = JSON.parse(readFileSync(resolve('.local', dir, 'reset.json'), 'utf8'))
     if (invite.login !== login) throw Error('Приглашение относится к другому логину')
     return invite.code as string

@@ -123,6 +123,102 @@ test('PostgreSQL: семья, маршруты, файлы и специалис
       assert.equal((await c.query("UPDATE scheduled_lessons SET mark='late'")).rowCount, 0)
     })
   })
+  await t.test('групповые серии, журнал, изоляция и откат при конфликте', async () => {
+    const fields = {
+      child: 0,
+      title: 'Весенний сад',
+      subject: 'Чтение',
+      room: '1',
+      date: '2021-02-22',
+      start: '10:00',
+      minutes: 45,
+    }
+    const batch = { ...fields, kind: 'create', children: [0, 1], count: 3, interval: 2 }
+    const rows = async (h = teacher) =>
+      (await (await timetable(h)).json()).filter((r) => r.subject === fields.subject)
+    const send = async (h, action, status = 200) =>
+      assert.equal((await timetable(h, action)).status, status)
+    for (const invalid of [
+      { children: [] },
+      { children: [0, 0] },
+      { children: [1] },
+      { count: 17 },
+      { interval: 0 },
+      { date: '2099-12-30' },
+    ])
+      await send(teacher, { ...batch, ...invalid }, 400)
+    await send(teacher, { ...batch, children: [0, 2] }, 403)
+    const expert = await activate(users[7].code)
+    await send(expert, batch, 403)
+    const previous = (await pool.query('SELECT class_id FROM pupils WHERE school=2 AND child=1')).rows[0]
+      .class_id
+    const otherClass = (
+      await pool.query("INSERT INTO classes(school,name) VALUES(2,'1 Б') RETURNING id")
+    ).rows[0].id
+    await pool.query('UPDATE pupils SET class_id=$1 WHERE school=2 AND child=1', [otherClass])
+    await send(teacher, batch, 403)
+    await pool.query('UPDATE pupils SET class_id=$1 WHERE school=2 AND child=1', [previous])
+    await send(teacher, batch)
+    const group = await rows()
+    assert.equal(group.length, 6)
+    assert.equal(new Set(group.map((r) => r.series)).size, 1)
+    assert.equal(new Set(group.map((r) => r.occurrence)).size, 3)
+    assert.deepEqual(
+      (await rows(remote)).map((r) => r.date),
+      ['2021-02-22', '2021-03-08', '2021-03-22'],
+    )
+    assert.deepEqual((await rows(expert))[0].participants, [0])
+    assert.equal((await rows(remote))[0].participants, undefined)
+    assert.deepEqual(await rows(home), [])
+    await send(expert, { ...fields, kind: 'create', date: '2021-02-15', count: 2 }, 409)
+    assert.equal((await rows()).length, 6)
+    const target = (r) => ({ id: r.id, child: r.child, version: r.version })
+    const first = group.find((r) => r.child === 0)
+    const second = group.find((r) => r.child === 1)
+    const grade = { ...target(first), kind: 'grade', grade: '5', feedback: 'Самостоятельно' }
+    await send(teacher, { ...grade, grade: '6' }, 400)
+    await send(expert, grade, 403)
+    await send(remote, { ...grade, ...target(second) }, 403)
+    await send(teacher, grade)
+    await send(teacher, grade, 409)
+    await send(teacher, { ...target(first), version: 2, kind: 'attendance', mark: 'absent' }, 409)
+    await send(teacher, { ...target(second), kind: 'cancel' }, 409)
+    await send(teacher, {
+      ...grade,
+      ...target(second),
+      grade: 'support',
+      feedback: 'С опорой на картинку',
+    })
+    const family = await rows(remote)
+    assert.equal(family[0].grade, 'support')
+    assert.equal(JSON.stringify(family).includes(grade.feedback), false)
+    const third = group.find((r) => r.position === 3 && r.child === 0)
+    await pool.query('UPDATE pupils SET archived=true WHERE school=2 AND child=1')
+    await send(teacher, { ...target(third), kind: 'cancel' }, 403)
+    assert.deepEqual(await rows(remote), [])
+    await pool.query('UPDATE pupils SET archived=false WHERE school=2 AND child=1')
+    assert.equal(
+      (await rows()).some((r) => r.cancelled),
+      false,
+    )
+    await send(teacher, { ...grade, ...target(third), grade: null, feedback: 'Нужна подсказка' })
+    await send(teacher, { ...target(third), version: 2, kind: 'grade', grade: null, feedback: '' })
+    const later = group.find((r) => r.position === 2 && r.child === 1)
+    await send(teacher, {
+      ...fields,
+      ...target(later),
+      kind: 'edit',
+      following: true,
+      date: '2021-03-22',
+    })
+    const moved = (await rows()).filter((r) => r.position >= 2)
+    assert.deepEqual(
+      moved.map((r) => r.date),
+      ['2021-03-22', '2021-03-22', '2021-04-05', '2021-04-05'],
+    )
+    await send(teacher, { ...target(moved[0]), kind: 'cancel', following: true })
+    assert.equal((await rows()).filter((r) => r.cancelled).length, 4)
+  })
   const material = {
     name: 'лист.txt',
     mime: 'text/plain',

@@ -7,8 +7,19 @@ export const attendance = {
   excused: 'Уважительная причина',
 } as const
 export type Mark = keyof typeof attendance
+export const grades = {
+  '2': '2',
+  '3': '3',
+  '4': '4',
+  '5': '5',
+  mastered: 'Освоено',
+  support: 'С поддержкой',
+  practice: 'В процессе',
+} as const
+export type Grade = keyof typeof grades
 export type LessonFields = {
   child: number
+  subject?: string // 0..80, empty if not specified
   title: string // 1..120
   room: string // 0..80
   date: string // YYYY-MM-DD school local time
@@ -16,6 +27,15 @@ export type LessonFields = {
   minutes: number // 5..180, same day
 }
 export type ScheduledLesson = LessonFields & {
+  group: boolean
+  participants?: number[] // only authorized children for staff
+  occurrence: string // opaque shared key for one event
+  series: string
+  position: number // 1-based
+  count: number
+  interval: 1 | 2
+  grade: Grade | null
+  feedback: string // 0..500
   id: number
   version: number
   role: Role
@@ -25,7 +45,8 @@ export type ScheduledLesson = LessonFields & {
 }
 type Target = Pick<ScheduledLesson, 'id' | 'child' | 'version'>
 export type ScheduleAction =
-  | ({ kind: 'create' } & LessonFields)
-  | ({ kind: 'edit' } & LessonFields & Target)
-  | ({ kind: 'cancel' } & Target)
+  | ({ kind: 'create'; children?: number[]; count?: number; interval?: 1 | 2 } & LessonFields)
+  | ({ kind: 'edit'; following?: boolean } & LessonFields & Target)
+  | ({ kind: 'cancel'; following?: boolean } & Target)
+  | ({ kind: 'grade'; grade: Grade | null; feedback: string } & Target)
   | ({ kind: 'attendance'; mark: Mark | null } & Target)

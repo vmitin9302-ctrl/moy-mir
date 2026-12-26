@@ -38,8 +38,11 @@ try {
     $env:PGCLIENTENCODING = 'UTF8'
     $updates = foreach ($file in @(
         '002_admin','003_diary','004_mfa','005_family',
-        '006_routes','007_attachments','008_specialist','009_schedule'
+        '006_routes','007_attachments','008_specialist','009_schedule','010_classbook'
     )) {
+        if ($file -eq '010_classbook') {
+            "INSERT INTO scheduled_lessons(school,child,author,title,room,starts,minutes,mark) VALUES(1,0,1,'Summer','Hall','2026-01-01 11:00',30,'present');"
+        }
         $sql = [IO.File]::ReadAllText((Join-Path $root "packages/database/$file.sql"))
         $sql.Replace('@schema','moy_mir').Replace('@runtime',$role)
         "INSERT INTO migrations(version) VALUES ($([int]$file.Substring(0,3)));"
@@ -74,8 +77,7 @@ INSERT INTO route_updates(school,child,author,goal,kind,body)
 VALUES (1,0,2,1,'observation','Home practice');
 INSERT INTO diary_files(entry,slot,name,mime,content)
 VALUES (2,1,'note.txt','text/plain',convert_to('Staff attachment','UTF8'));
-INSERT INTO scheduled_lessons(school,child,author,title,room,starts,minutes,mark)
-VALUES(1,0,1,'Summer','Hall','2026-01-01 11:00',30,'present');
+UPDATE scheduled_lessons SET subject='Reading',grade='4',feedback='Good' WHERE id=1;
 INSERT INTO specialist_notes(school,child,author,discipline,skill,exercise,level,note)
 VALUES (1,0,4,'speech','Naming','Picture','hint','Private note');
 "@
@@ -108,7 +110,7 @@ SELECT convert_from(content,'UTF8') FROM diary_files;
 SELECT count(*) FROM specialist_notes;
 SELECT body FROM route_updates WHERE kind='observation';
 SET mm.account = 2;
-SELECT title,mark FROM scheduled_lessons;
+SELECT title,mark,subject,grade,feedback,ordinal,repetitions FROM scheduled_lessons;
 SELECT body FROM entries;
 SELECT count(*) FROM diary_versions;
 SELECT count(*) FROM diary_files;
@@ -127,10 +129,10 @@ UPDATE accounts SET active=false WHERE id=3;
 SELECT count(*) FROM family_links;
 "@
     $expected = @(
-        '1,2,3,4,5,6,7,8,9','1','4','0','t','4','16','7',
+        '1,2,3,4,5,6,7,8,9,10','1','4','0','t','4','16','7',
         't','4','1',
         '2','Edited note','Staff attachment','0','Home practice',
-        'Summer|present','Synthetic note','0','0','0','Sort fruit|Apple|Try pear',
+        'Summer|present|Reading|4|Good|1|1','Synthetic note','0','0','0','Sort fruit|Apple|Try pear',
         '0','0','0','0','Private note','0'
     )
     if ($checks.Count -ne $expected.Count) { throw "Unexpected number of verification rows: $($checks.Count)" }
@@ -149,4 +151,4 @@ SELECT count(*) FROM family_links;
         $env:PGCLIENTENCODING = $oldEncoding
     }
 }
-Write-Host 'Restored synthetic data, migrations 1-9, 16 tables, grants and RLS. Temporary databases, role and archive removed.'
+Write-Host 'Restored synthetic data, migrations 1-10, 16 tables, grants and RLS. Temporary databases, role and archive removed.'

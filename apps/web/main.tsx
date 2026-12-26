@@ -30,6 +30,8 @@ import {
 } from '../../packages/contracts'
 import { Family } from './Family'
 import { AttachmentPicker, readAttachments } from './Attachments'
+const Classbook = lazy(() => import('./Classbook'))
+const Analytics = lazy(() => import('./Analytics'))
 const Schedule = lazy(() => import('./Schedule'))
 const Routes = lazy(() => import('./Routes'))
 const Specialist = lazy(() => import('./Specialist'))
@@ -507,6 +509,8 @@ function App({
               {[
                 'Дневник',
                 'Расписание',
+                'Журнал',
+                'Аналитика',
                 'Индивидуальный маршрут',
                 ...(!teacher && !home ? ['Практика'] : []),
               ].map((name) => (
@@ -529,7 +533,21 @@ function App({
           )}
           {selected && session && profile && expire && tab !== 'Дневник' && (
             <Suspense fallback={<p>Открываем раздел…</p>}>
-              {tab === 'Расписание' ? (
+              {tab === 'Журнал' ? (
+                <Classbook
+                  key={child}
+                  session={{ ...session, profile }}
+                  pupil={selected}
+                  expire={expire}
+                />
+              ) : tab === 'Аналитика' ? (
+                <Analytics
+                  key={child}
+                  session={{ ...session, profile }}
+                  pupil={selected}
+                  expire={expire}
+                />
+              ) : tab === 'Расписание' ? (
                 <Schedule
                   key={child}
                   session={{ ...session, profile }}

@@ -3,6 +3,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, MapPin, Plus, RefreshCw } from
 import { roles, type SchoolSession, type Pupil } from '../../packages/contracts'
 import {
   attendance,
+  grades,
   type Mark,
   type ScheduledLesson,
   type ScheduleAction,
@@ -48,6 +49,110 @@ export default function Schedule(props: Props) {
   )
 }
 
+function GroupOptions({ pupil, pupils, day }: { pupil: Pupil; pupils: Pupil[]; day: string }) {
+  const peers = pupils.filter((p) => p.className === pupil.className && p.child !== pupil.child)
+  const [added, setAdded] = useState<number[]>([])
+  const [count, setCount] = useState('1')
+  const [interval, setIntervalWeeks] = useState('1')
+  const all = added.length === peers.length
+  const n = Number(count)
+  const until =
+    day && Number.isInteger(n) && n > 1 && n <= 16
+      ? move(day, 7 * Number(interval) * (n - 1))
+      : undefined
+  return (
+    <>
+      <fieldset className="week-series">
+        <legend>Повторение</legend>
+        <div className="week-times">
+          <label>
+            Число занятий
+            <input
+              type="number"
+              name="count"
+              required
+              min={1}
+              max={16}
+              value={count}
+              onChange={(e) => setCount(e.target.value)}
+            />
+          </label>
+          {n > 1 && (
+            <label>
+              Интервал
+              <select
+                name="interval"
+                value={interval}
+                onChange={(e) => setIntervalWeeks(e.target.value)}
+              >
+                <option value="1">Каждую неделю</option>
+                <option value="2">Через неделю</option>
+              </select>
+            </label>
+          )}
+        </div>
+        <small aria-live="polite">
+          {until
+            ? until > lastDay
+              ? 'Серия выходит за пределы 2099 года.'
+              : 'Последнее занятие — ' +
+                asDate(until).toLocaleDateString('ru-RU', {
+                  day: 'numeric',
+                  month: 'long',
+                  year: 'numeric',
+                }) +
+                '.'
+            : 'От 1 до 16 занятий, включая первое.'}
+        </small>
+      </fieldset>
+      {peers.length > 0 && (
+        <fieldset className="week-series">
+          <legend>Участники · {pupil.className}</legend>
+          <div className="week-members-head">
+            <span aria-live="polite">
+              Выбрано {added.length + 1} из {peers.length + 1}
+            </span>
+            {peers.length < 40 && (
+              <button
+                type="button"
+                className="back"
+                onClick={() => setAdded(all ? [] : peers.map((p) => p.child))}
+              >
+                {all ? 'Только текущий ученик' : 'Выбрать всех'}
+              </button>
+            )}
+          </div>
+          {peers.length >= 40 && <small>В группе может быть до 40 учеников.</small>}
+          <div className="week-people">
+            <label>
+              <input type="checkbox" checked disabled />
+              {pupil.name}
+            </label>
+            {peers.map((p) => {
+              const checked = added.includes(p.child)
+              return (
+                <label key={p.child}>
+                  <input
+                    type="checkbox"
+                    name="pupils"
+                    value={p.child}
+                    checked={checked}
+                    disabled={!checked && added.length >= 39}
+                    onChange={() =>
+                      setAdded(checked ? added.filter((id) => id !== p.child) : [...added, p.child])
+                    }
+                  />
+                  {p.name}
+                </label>
+              )
+            })}
+          </div>
+        </fieldset>
+      )}
+    </>
+  )
+}
+
 function PupilWeek({ session, pupil, expire }: Props) {
   const { child } = pupil
   const readOnly = ['parent', 'director', 'admin'].includes(session.profile.role)
@@ -56,9 +161,11 @@ function PupilWeek({ session, pupil, expire }: Props) {
   const [week, setWeek] = useState(() => monday(today))
   const [filter, choose] = useState('')
   const [list, setList] = useState<ScheduledLesson[]>([])
+  const [blocked, setBlocked] = useState<Set<string>>(new Set())
   const [ready, setReady] = useState(false)
   const [busy, lock] = useState(true)
   const [editor, edit] = useState<Editor>()
+  const [dayInput, changeDay] = useState('')
   const [error, warn] = useState('')
   const [message, notify] = useState('')
   const dialog = useRef<HTMLDialogElement>(null)
@@ -76,6 +183,7 @@ function PupilWeek({ session, pupil, expire }: Props) {
   }
   function open(next?: Editor) {
     clear()
+    if (next?.kind === 'create') changeDay(next.date)
     edit(next)
   }
   function showWeek(day: string) {
@@ -106,8 +214,8 @@ function PupilWeek({ session, pupil, expire }: Props) {
       if (response.status === 409) {
         warn(
           action?.kind === 'create' || action?.kind === 'edit'
-            ? 'Время занято или расписание изменилось. Выберите другой интервал или закройте форму и обновите расписание.'
-            : 'Не удалось сохранить изменение. Обновите расписание и проверьте время и статус занятия.',
+            ? 'Время занято или расписание изменилось. Изменения не сохранены ни для одного участника. Проверьте даты, отметки и доступность всех учеников.'
+            : 'Изменения не сохранены. Обновите расписание и проверьте время занятия и отметки участников.',
         )
         return
       }
@@ -118,6 +226,7 @@ function PupilWeek({ session, pupil, expire }: Props) {
       if (!response.ok) throw Error()
       const data: ScheduledLesson[] = await response.json()
       if (signal?.aborted) return
+      setBlocked(new Set(data.filter((l) => l.mark || l.grade || l.feedback).map((l) => l.occurrence)))
       setList(
         data
           .filter((l) => l.child === child)
@@ -135,7 +244,7 @@ function PupilWeek({ session, pupil, expire }: Props) {
               ? 'Занятие изменено.'
               : action.kind === 'cancel'
                 ? 'Занятие отменено.'
-                : action.mark
+                : action.kind === 'attendance' && action.mark
                   ? 'Отметка сохранена.'
                   : 'Отметка снята.',
         )
@@ -164,11 +273,12 @@ function PupilWeek({ session, pupil, expire }: Props) {
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!editor || busy) return
+    const fields = new FormData(event.currentTarget)
+    const scope = fields.has('following') ? { following: true } : {}
     if (editor.kind === 'cancel') {
-      void request({ kind: 'cancel', ...target(editor.lesson) })
+      void request({ kind: 'cancel', ...target(editor.lesson), ...scope })
       return
     }
-    const fields = new FormData(event.currentTarget)
     const value = (name: string) => String(fields.get(name) ?? '').trim()
     const lesson = {
       child,
@@ -177,6 +287,7 @@ function PupilWeek({ session, pupil, expire }: Props) {
       start: value('start'),
       minutes: Number(value('minutes')),
       room: value('room'),
+      subject: value('subject'),
     }
     if (!lesson.title) {
       warn('Введите название занятия.')
@@ -186,13 +297,35 @@ function PupilWeek({ session, pupil, expire }: Props) {
       warn('Занятие должно закончиться не позднее полуночи.')
       return
     }
-    void request(
-      editor.kind === 'create'
-        ? { kind: 'create', ...lesson }
-        : { kind: 'edit', ...lesson, ...target(editor.lesson) },
-    )
+    if (editor.kind === 'create') {
+      const count = Number(fields.get('count'))
+      const interval: 1 | 2 = value('interval') === '2' ? 2 : 1
+      if (move(lesson.date, 7 * interval * (count - 1)) > lastDay) {
+        warn('Последнее занятие должно состояться до конца 2099 года.')
+        return
+      }
+      const children = [child, ...fields.getAll('pupils').map(Number)]
+      void request({
+        kind: 'create',
+        ...lesson,
+        ...(children.length > 1 ? { children } : {}),
+        ...(count > 1 ? { count, interval } : {}),
+      })
+    } else void request({ kind: 'edit', ...lesson, ...target(editor.lesson), ...scope })
   }
   const initial = editor?.kind === 'edit' ? editor.lesson : undefined
+  const changing = editor && editor.kind !== 'create' ? editor.lesson : undefined
+  const later = changing
+    ? list.filter((l) => l.series === changing.series && l.position > changing.position && !l.cancelled)
+    : []
+  const seriesBlocked = later.some((l) => blocked.has(l.occurrence))
+  function participants(lesson: ScheduledLesson) {
+    if (readOnly) return ''
+    return session.profile.pupils
+      .filter((p) => lesson.participants?.includes(p.child))
+      .map((p) => p.name)
+      .join(', ')
+  }
   return (
     <section className="mm-week" aria-label="Расписание занятий">
       <div className="week-head">
@@ -300,7 +433,9 @@ function PupilWeek({ session, pupil, expire }: Props) {
                   </h3>
                   {lessons.map((l) => {
                     const canMark = !readOnly && l.mine && !l.cancelled && started(l, now)
-                    const canEdit = !readOnly && l.mine && !l.cancelled && !l.mark
+                    const canEdit = !readOnly && l.mine && !l.cancelled && !blocked.has(l.occurrence)
+                    const graded = !!(l.grade || l.feedback)
+                    const names = participants(l)
                     return (
                       <article key={l.id} className={l.cancelled ? 'week-cancelled' : ''}>
                         <div className="week-time">
@@ -308,7 +443,20 @@ function PupilWeek({ session, pupil, expire }: Props) {
                           <small>до {endTime(l)}</small>
                         </div>
                         <div className="week-info">
+                          {l.subject && <span className="week-subject">{l.subject}</span>}
                           <strong>{l.title}</strong>
+                          {l.group && (
+                            <div className="week-group">
+                              <b>Групповое занятие</b>
+                              {names && <span>{names}</span>}
+                            </div>
+                          )}
+                          {l.count > 1 && (
+                            <div className="week-repeat">
+                              Занятие {l.position} из {l.count} ·{' '}
+                              {l.interval === 2 ? 'через неделю' : 'каждую неделю'}
+                            </div>
+                          )}
                           <small>
                             {roles[l.role]}
                             {l.mine ? ' · Вы' : ''}
@@ -318,6 +466,12 @@ function PupilWeek({ session, pupil, expire }: Props) {
                               <MapPin size={15} />
                               {l.room}
                             </span>
+                          )}
+                          {graded && (
+                            <div className="week-feedback">
+                              {l.grade && <b>{grades[l.grade]}</b>}
+                              {l.feedback && <div>{l.feedback}</div>}
+                            </div>
                           )}
                           {canEdit && (
                             <div className="week-tools">
@@ -352,12 +506,25 @@ function PupilWeek({ session, pupil, expire }: Props) {
                               >
                                 <option value="">{l.mark ? 'Снять отметку' : 'Нет отметки'}</option>
                                 {marks.map((m) => (
-                                  <option key={m} value={m}>
+                                  <option
+                                    key={m}
+                                    value={m}
+                                    disabled={graded && (m === 'absent' || m === 'excused')}
+                                  >
                                     {attendance[m]}
                                   </option>
                                 ))}
                               </select>
-                              {l.mark && <small>Для изменения занятия снимите отметку.</small>}
+                              {l.group && <small>Посещаемость · {pupil.name}</small>}
+                              {!canEdit && (
+                                <small>
+                                  {l.group
+                                    ? 'Для изменения занятия снимите оценки, комментарии и отметки о посещении у всей группы.'
+                                    : graded
+                                      ? 'Сначала удалите оценку и комментарий в журнале, затем снимите отметку о посещении.'
+                                      : 'Для изменения занятия снимите отметку.'}
+                                </small>
+                              )}
                             </>
                           ) : (
                             <span className={l.cancelled ? 'week-off' : 'week-status'}>
@@ -440,11 +607,21 @@ function PupilWeek({ session, pupil, expire }: Props) {
                   <input autoFocus required name="title" maxLength={120} defaultValue={initial?.title} />
                 </label>
                 <label>
+                  Предмет
+                  <input
+                    name="subject"
+                    maxLength={80}
+                    placeholder="Необязательно"
+                    defaultValue={initial?.subject}
+                  />
+                </label>
+                <label>
                   Дата
                   <input
                     required
                     name="date"
                     type="date"
+                    onChange={(e) => changeDay(e.currentTarget.value)}
                     min={firstDay}
                     max={lastDay}
                     defaultValue={editor.kind === 'create' ? editor.date : initial?.date}
@@ -477,6 +654,34 @@ function PupilWeek({ session, pupil, expire }: Props) {
                   />
                 </label>
               </>
+            )}
+            {editor.kind === 'create' && (
+              <GroupOptions pupil={pupil} pupils={session.profile.pupils} day={dayInput} />
+            )}
+            {changing?.group && (
+              <p className="week-group-note">
+                Изменения коснутся всей группы.
+                {participants(changing) && <span>{participants(changing)}</span>}
+              </p>
+            )}
+            {!!later.length && (
+              <fieldset className="week-series">
+                <legend>Занятия серии</legend>
+                <label className="week-follow">
+                  <input type="checkbox" name="following" disabled={seriesBlocked} />
+                  Это и следующие занятия
+                </label>
+                <small>
+                  {seriesBlocked
+                    ? 'Сначала снимите отметки в следующих занятиях. Сейчас можно изменить только одно занятие.'
+                    : 'Занятий в серии с этой даты — ' +
+                      (1 + later.length) +
+                      '. Отменённые занятия пропускаются.' +
+                      (editor.kind === 'edit'
+                        ? ' При переносе все даты сдвинутся на одинаковое число дней.'
+                        : '')}
+                </small>
+              </fieldset>
             )}
             {error && <p role="alert">{error}</p>}
             <div className="week-tools">
