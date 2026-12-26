@@ -68,22 +68,77 @@ export function mount(
   scene.add(body, toy)
   const pedestal = new T.Group()
   if (object) {
-    const wood = new T.MeshStandardMaterial({ color: 0xb67943, roughness: 0.76 })
-    const top = new T.MeshStandardMaterial({
-      color: world === 'space' ? 0xbcc9fa : 0xffedbd,
-      roughness: 0.65,
-    })
-    const edge = new T.MeshStandardMaterial({
-      color: world === 'sea' ? 0x47b9b7 : world === 'space' ? 0x696fc4 : 0xeaad60,
-      roughness: 0.52,
-    })
-    const plate = new T.CylinderGeometry(1, 1, 0.11, low ? 32 : 64)
-    for (const [i, m] of [wood, edge, top].entries()) {
-      const disc = new T.Mesh(plate, m)
-      disc.position.y = i * 0.09
-      disc.scale.setScalar(i === 1 ? 1.02 : 1)
-      pedestal.add(disc)
+    // Turned wood, a polished inlay and a softly rounded lip. The centre remains
+    // matte so that the reflected edge never competes with the teaching object.
+    const trims: Record<StageProps['world'], number> = {
+      farm: 0xdd9644,
+      forest: 0x688e46,
+      letters: 0x936dd2,
+      numbers: 0x308e89,
+      space: 0x6d69b5,
+      sea: 0x279eae,
+      jobs: 0x9e5a34,
+      home: 0xc26b45,
+      feelings: 0xd46480,
+      transport: 0x3f78a8,
+      studio: 0x358e8f,
+      calm: 0xc98978,
     }
+    function turn(profile: number[][], color: number, roughness: number, metalness = 0) {
+      const geometry = new T.LatheGeometry(
+        profile.map(([x, y]) => new T.Vector2(x, y)),
+        low ? 36 : 80,
+      )
+      const material = new T.MeshStandardMaterial({ color, roughness, metalness })
+      pedestal.add(new T.Mesh(geometry, material))
+    }
+    turn(
+      [
+        [0.02, -0.176],
+        [0.88, -0.176],
+        [0.932, -0.158],
+        [0.979, -0.068],
+        [0.979, 0.052],
+      ],
+      trims[world],
+      0.46,
+    )
+    turn(
+      [
+        [0.947, -0.081],
+        [0.988, -0.071],
+        [0.999, -0.041],
+        [0.996, -0.017],
+        [0.976, 0.002],
+      ],
+      0xffca79,
+      0.31,
+      0.29,
+    )
+    turn(
+      [
+        [0.975, 0.004],
+        [1, 0.048],
+        [1, 0.12],
+        [0.987, 0.166],
+        [0.956, 0.2],
+        [0.84, 0.207],
+        [0, 0.207],
+      ],
+      world === 'space' ? 0xcbd5f7 : world === 'sea' ? 0xe1f5df : 0xffe9ba,
+      0.66,
+    )
+    turn(
+      [
+        [0.904, 0.202],
+        [0.901, 0.219],
+        [0.885, 0.23],
+        [0.869, 0.213],
+        [0.866, 0.2],
+      ],
+      trims[world],
+      0.39,
+    )
     pedestal.rotation.x = 0.27
     scene.add(pedestal)
   }
@@ -104,8 +159,11 @@ export function mount(
     new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
   )
   const shade = pad.clone()
-  if (hero !== 'none') scene.add(pad)
-  if (object) scene.add(shade)
+  const baseShade = pad.clone()
+  const feet = [pad.clone(), pad.clone()]
+  let sole = 0
+  if (hero !== 'none') scene.add(pad, ...feet)
+  if (object) scene.add(shade, baseShade)
   const signals: Signals = { scene: 0, fox: 0, tractor: 0, paused: false }
   const motion = makeMotion(signals)
   const due = cadence(low ? 30 : 60)
@@ -127,7 +185,16 @@ export function mount(
     const y = p ? 5 - p.y / 10 : -0.26
     if (p) body.position.x = pad.position.x = (p.x < 50 ? 1 : -1) * Math.min(5, span * 0.18)
     const lift = read().jump && age < 0.86 && read().prefs.effects ? Math.sin((age * Math.PI) / 0.86) : 0
-    body.position.y = -3.49 + lift * lift * 0.56
+    const floor = -3.49
+    const unit = body.scale.x
+    body.position.y = floor - sole * unit + lift * lift * 0.56
+    pad.position.y = floor - 0.026
+    for (const [i, foot] of feet.entries()) {
+      foot.visible = lift < 0.73
+      foot.position.set(body.position.x + (i - 0.5) * (cab ? 1.73 : 0.68) * unit, floor - 0.015, -0.84)
+      const breadth = (1 - lift * 0.79) * unit
+      foot.scale.set((cab ? 0.78 : 0.439) * breadth, 0.093 * breadth, 1)
+    }
     if (read().inspect !== inspect) {
       inspect = read().inspect ?? 0
       inspectAge = 0
@@ -140,7 +207,10 @@ export function mount(
     pedestal.visible = !p
     pedestal.position.set(x, -3.29, 0)
     pedestal.scale.set(Math.min(3.46, span * 0.156), 1, 2.12)
-    shade.position.set(x, p ? -3.94 : -3.07, 1)
+    baseShade.visible = !p
+    baseShade.position.set(x, -3.54, -1)
+    baseShade.scale.set(pedestal.scale.x * 1.33, 0.68, 1)
+    shade.position.set(x, p ? -3.94 : -3.086, 1)
     shade.scale.set(scale * 0.47, 0.362, 1)
     lens.render(elapsed)
     renderer.render(scene, camera)
@@ -229,6 +299,9 @@ export function mount(
               : 0
         model.rotation.y = cab ? -0.61 : 0.2
         player = bindGuide(model, animations, hero)
+        // One exact neutral pose measurement per model, outside the frame loop.
+        sole = new T.Box3().setFromObject(model, true).min.y
+        if (!Number.isFinite(sole)) sole = 0
         body.add(model)
         player.apply(motion.sample(), acting[read().action])
         age = 0

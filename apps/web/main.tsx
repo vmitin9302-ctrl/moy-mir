@@ -19,7 +19,6 @@ const CardEditor = lazy(() => import('./CardEditor'))
 import type { Created } from '../../packages/contracts/builder'
 import Learning, { applyProfile, profileFor } from './Learning'
 import { preferencesStorageKey } from '../../packages/lesson-engine/preferences'
-import { Footprints } from 'lucide-react'
 const Catalog = lazy(() => import('./Catalog'))
 const Builder = lazy(() => import('./Builder'))
 const CustomLesson = lazy(() => import('../../packages/lesson-engine/CustomLesson'))

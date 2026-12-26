@@ -1,27 +1,29 @@
+import { horizon, surface } from './daylight'
+import { landmarks } from './landmarks'
 import * as T from 'three'
 import { bloom, cottage, sapling, stream, studio, type Kit } from './garden'
 
 type Palette = [string, string, number]
 const skies: Record<string, Palette> = {
-  fields: ['#86cef4', '#fff5ca', 0xb2d65f],
-  lagoon: ['#f09cb1', '#ffedbd', 0xf5cb89],
-  shapes: ['#24265d', '#6564a4', 0x888dc2],
-  reef: ['#61e0df', '#167ea6', 0xfad391],
+  fields: ['#86cef4', '#fff5ca', 0x9cc957],
+  lagoon: ['#db8db1', '#ffe391', 0xf5cb89],
+  shapes: ['#12143f', '#46398a', 0x888dc2],
+  reef: ['#4bd7d9', '#105183', 0xfad391],
   autumn: ['#90d1dc', '#ffe8b4', 0xe7b75a],
   seasons: ['#7ca9d5', '#f3eaff', 0xd9edff],
   spring: ['#7acfe8', '#fff7dc', 0xb4d773],
   summer: ['#55bfe5', '#fffad4', 0x9acc62],
   compare: ['#55c8c9', '#fff7b6', 0xe6c27b],
   travel: ['#78c9eb', '#fff0d8', 0xadb9c7],
-  habitats: ['#78d6cd', '#fffadc', 0xa5ce62],
+  habitats: ['#78d6cd', '#fffadc', 0x90c362],
   market: ['#72c8df', '#fff1cc', 0xe5c198],
 }
 const rooms: Record<string, number> = {
   routine: 0x94d7d3,
   palette: 0xffd696,
-  letters: 0xc6b8ed,
-  counting: 0x92d9c5,
-  emotions: 0xf2bbcd,
+  letters: 0x897ac3,
+  counting: 0x56c1c3,
+  emotions: 0xd884a7,
 }
 const cream = 0xffefd0,
   white = 0xfffbef,
@@ -86,52 +88,7 @@ export function landscape(
   air.addColorStop(1, haze)
   ctx.fillStyle = air
   ctx.fillRect(0, 0, width, 10)
-  if (space) {
-    for (let k = 0; k < 6; k++) {
-      const x = ((k + 0.6) * width) / 6,
-        y = 1.3 + 1.1 * sin(k)
-      const haze = ctx.createRadialGradient(x, y, 0.2, x, y, 3.17)
-      haze.addColorStop(0, k % 2 ? '#57ace154' : '#ef98d749')
-      haze.addColorStop(1, '#ae9ffe00')
-      ctx.fillStyle = haze
-      ctx.fillRect(x - 3.2, y - 3.2, 6.4, 6.4)
-    }
-    for (let i = 0; i < width * 7; i++) {
-      const x = rng() * width,
-        y = rng() * 6,
-        r = 0.012 + rng() ** 5 * 0.086
-      ctx.fillStyle = i % 4 ? '#fff6dfb0' : '#9ae7ffb0'
-      ctx.beginPath()
-      ctx.arc(x, y, r, 0, pi * 2)
-      ctx.fill()
-      if (r > 0.075) {
-        ctx.fillRect(x - 0.014, y - 2 * r, 0.028, 4 * r)
-        ctx.fillRect(x - 1.6 * r, y - 0.014, 3.2 * r, 0.028)
-      }
-    }
-  } else if (reef) {
-    ctx.fillStyle = '#dcfff831'
-    for (let i = 0; i < width; i++) {
-      let x = rng() * (width + 2)
-      ctx.beginPath()
-      ctx.moveTo(x, 0)
-      ctx.lineTo(x + 0.09 + rng() * 0.6, 0)
-      ctx.lineTo(x - 2.65, 6)
-      ctx.lineTo(x - 4.3, 6)
-      ctx.fill()
-    }
-  } else if (!room) {
-    const x = width * 0.78
-    const glow = ctx.createRadialGradient(x, 1.23, 0.48, x, 1.23, 2.55)
-    glow.addColorStop(0, '#fff8b993')
-    glow.addColorStop(1, '#fff8b900')
-    ctx.fillStyle = glow
-    ctx.fillRect(x - 3, 0, 6, 5)
-    ctx.fillStyle = '#fffae1'
-    ctx.beginPath()
-    ctx.arc(x, 1.23, 0.52, 0, 2 * pi)
-    ctx.fill()
-  }
+  if (!room) horizon(ctx, id, width, low)
   const backdrop = new T.CanvasTexture(canvas)
   backdrop.colorSpace = T.SRGBColorSpace
   scene.background = backdrop
@@ -145,34 +102,9 @@ export function landscape(
     moving.push((t) => animate(group, t))
   }
 
-  // Continuous floor, enough extra surface for the widest orthographic frame.
-  put('block', floor, 0, -0.48, -5.5, half + 3, 0.48, 11.5)
-  if (!room && !space) {
-    for (let i = 0; i < width / 2 + 2; i++) {
-      const x = i * 2 - half - 1
-      const color = winter
-        ? [0x93adcb, 0xb6cadb]
-        : reef
-          ? [0x277e94, 0x368d9e]
-          : autumn
-            ? [0xc5b578, 0xce9859]
-            : [0x76b6a6, 0x87c495]
-      put('puff', color[i % 2], x, 0.01, -17 - (i % 2), 2.9, 1.16 + rng() * 1.33, 1.86)
-    }
-    if (!reef)
-      float(
-        ({ put }) => {
-          for (const x of [-0.43 * width, 0.11 * width, 0.44 * width]) {
-            const h = 1.98 + rng() * 0.59
-            for (let i = -1; i < 2; i++)
-              put('puff', white, x + i * 0.76, h + (i ? 0 : 0.2), -18, 0.85, i ? 0.32 : 0.62, 0.59)
-          }
-        },
-        (g, t) => {
-          g.position.x = 0.42 * sin(t * 0.155)
-        },
-      )
-  }
+  const floorLight = surface(root, id, width, floor, room)
+  moving.push(floorLight.update)
+  cleanup.push(floorLight.dispose)
   function make() {
     // Draw each prop in local coordinates. Size follows the safe margin on portrait screens.
     function prop(x: number, z: number, s: number, y = room || market ? 0.043 : 0, k = b) {
@@ -198,7 +130,7 @@ export function landscape(
       shade(0.73, 0.52)
       for (let i = -2; i <= 2; i++)
         p(
-          'puff',
+          'leaf',
           i % 2 ? c : reef ? 0x47c5ad : leaf,
           i * 0.175,
           0.32 + 0.18 * cos(i),
@@ -262,7 +194,9 @@ export function landscape(
         const h = 0.45 + detail() * 0.52
         const colour = winter ? 0x9dade0 : autumn ? 0xe2a259 : 0x71bca2
         put('post', winter ? 0x958b94 : oak, x, h * 0.48, -14, 0.083, h * 0.48, 0.083)
-        put('puff', colour, x, h * 1.45, -14, 0.62 * h, h, 0.92 * h)
+        put('crown', colour, x, h * 1.45, -14, 0.89 * h, h, 0.92 * h)
+        shadow(x + 0.21 * h, -14, 0.99 * h, 0.74 * h)
+        if (!low) put('crown', colour, x + 0.69 * h, h, -13.9, 0.61 * h, 0.79 * h, 0.65 * h)
       }
     }
     if (!low && !space && !room && !market && id !== 'travel' && !winter) {
@@ -321,6 +255,7 @@ export function landscape(
         sapling(b, a * (flank - 2.6), -8, 1.07, 330 + a)
         sapling(b, a * (flank + 2.55), -6, 1.36, 342 + a)
         const x = flank * a
+        shadow(x, -3.28, 3.69, 0.616)
         for (let j = -4; j <= 4; j++)
           put('block', cream, x + j * 0.65, 0.51, -3.3, 0.186, 0.55, 0.124, 0.039 * j)
         put('block', cream, x, 0.68, -3.09, 3.1, 0.104, 0.102)
@@ -329,9 +264,6 @@ export function landscape(
       }
     }
     if (id === 'lagoon') {
-      put('block', 0x5bbebc, 0, 0.037, -11, half + 1, 0.05, 4.35)
-      for (let j = 0; j < width * 2; j++)
-        put('puff', 0xb1e5d8, (rng() - 0.5) * width, 0.1, -8 - rng() * 5, 0.72, 0.018, 0.061)
       for (const a of sides) {
         const x = flank * a
         for (let j = 0; j < 9; j++)
@@ -339,17 +271,17 @@ export function landscape(
         for (let j = 0; j < 11; j++) {
           const r = (2 * pi * j) / 11
           put(
-            'puff',
+            'leaf',
             j % 2 ? jade : leaf,
             x + 2.1 * a + sin(r) * 1.12,
             3.85 + sin(j) * 0.23,
             -5 + cos(r) * 1.12,
-            0.5,
-            0.22,
+            0.479,
             1.57,
+            0.31,
             0,
             r,
-            0.23,
+            1.81,
           )
         }
         for (let j = 0; j < 5; j++)
@@ -405,7 +337,7 @@ export function landscape(
               p('post', oak, side * 0.43, 2.31, 0, 0.146, 0.82, 0.144, -side * 0.65)
             for (let i = -1; i <= 1; i++) {
               p(
-                'puff',
+                'crown',
                 colors[i + 1],
                 i * 0.88,
                 i ? 3.27 : 4.15,
@@ -557,8 +489,12 @@ export function landscape(
       for (const a of sides) {
         for (let i = 0; i < 3; i++) {
           const x = flank * a + a * (i - 1) * 2.08 * scale
-          const n = market ? 3 : i === 1 ? 5 : 3
-          const { p, shade } = prop(x, -13 + (i % 2), scale * (market ? 0.79 : 0.855))
+          const n = market ? (i === 0 ? 4 : 3) : i === 1 ? 5 : 3
+          const { p, shade } = prop(
+            x - a * (market ? 1.562 : 0.52) * scale,
+            -13 + (i % 2),
+            scale * (market ? 0.935 : 0.881),
+          )
           shade(2, 1.4)
           p('block', [0xf6ac71, 0x76bcb7, 0xe68378][a < 0 ? 2 - i : i], 0, n * 0.54, 0, 1, n * 0.54, 1)
           p('block', cream, 0, n * 1.08, 0, 1.12, 0.145, 1.13)
@@ -686,17 +622,6 @@ export function landscape(
         }
       }
     }
-    if (room || market) {
-      for (let z = -11; z < 6; z += 1.45) {
-        put('block', Math.floor(z) % 2 ? 0xe6b683 : 0xeaba87, 0, 0.014, z, half + 3, 0.023, 0.717)
-        if (!low)
-          for (const a of sides) {
-            const u = flank * a + scale * (rng() - 0.5) * 3
-            put('puff', 0xdba674, u, 0.038, z, scale * (0.52 + rng()), 0.004, 0.045)
-            put('puff', 0xdba674, u + a * 0.67 * scale, 0.038, z + 0.15, 0.59 * scale, 0.004, 0.029)
-          }
-      }
-    }
     if (market) {
       for (const a of sides) {
         const x = flank * a
@@ -727,72 +652,46 @@ export function landscape(
       }
     }
     if (room) {
-      put('block', room, 0, 4, -13.6, half + 3, 5, 0.4)
       put('block', cream, 0, 0.22, -13.08, half + 3, 0.222, 0.15)
       put('block', cream, 0, 1.32, -13.08, half + 3, 0.062, 0.09)
       for (let x = -half; x <= half; x += 1.16) put('block', cream, x, 0.86, -13.12, 0.032, 0.45, 0.043)
-      // Wooden wall clock, framed picture and asymmetrical reading lights.
-      for (const a of sides) {
-        const x = a * width * 0.238
-        if (width < 15 && a === -1) continue
-        if (a < 0) {
-          put('puff', oak, x, 3.86, -12.95, 0.96, 0.96, 0.13)
-          put('puff', cream, x, 3.86, -12.81, 0.83, 0.83, 0.096)
-          for (let j = 0; j < 12; j++) {
-            const t = (j * pi) / 6
-            put(
-              'bead',
-              j % 3 === 0 ? red : wood,
-              x + sin(t) * 0.69,
-              3.86 + cos(t) * 0.69,
-              -12.72,
-              0.044,
-              0.044,
-              0.046,
-            )
-          }
-          put('block', ink, x - 0.16, 4.01, -12.69, 0.046, 0.28, 0.03, 0.82)
-          put('block', ink, x + 0.14, 4.12, -12.67, 0.036, 0.34, 0.029, -0.52)
-          put('bead', red, x, 3.86, -12.61, 0.084, 0.086, 0.04)
-        } else {
-          put('block', white, x, 3.76, -12.86, 1.12, 0.966, 0.096, 0.09)
-          put('block', 0x91ced6, x, 3.76, -12.73, 0.966, 0.78, 0.046, 0.09)
-          put('puff', gold, x + 0.38, 4.01, -12.65, 0.34, 0.34, 0.027)
-          put('puff', jade, x + 0.13, 3.32, -12.63, 0.77, 0.283, 0.025)
-          put('puff', leaf, x - 0.28, 3.26, -12.56, 0.65, 0.28, 0.021)
-        }
-      }
-      if (width > 15) {
-        const x = width * 0.13
-        put('block', wood, x, 6.39, -11, 0.028, 1.04, 0.027)
-        put(
-          'peak',
-          id === 'letters' ? grape : id === 'routine' ? teal : peach,
-          x,
-          5.05,
-          -11,
-          0.83,
-          0.62,
-          0.82,
-        )
-        put('puff', 0xffe7a5, x, 4.39, -11, 0.39, 0.22, 0.37)
-      }
-      // Painted dots are quiet near the central task area.
-      if (!low)
-        for (const a of sides)
-          for (let j = 0; j < 7; j++)
-            for (let i = 0; i < 6; i++) {
+      if (id === 'routine')
+        for (const a of sides) {
+          const x = a * width * 0.238
+          if (width < 15 && a === -1) continue
+          if (a < 0) {
+            put('puff', oak, x, 3.86, -12.95, 0.96, 0.96, 0.13)
+            put('puff', cream, x, 3.86, -12.81, 0.83, 0.83, 0.096)
+            for (let j = 0; j < 12; j++) {
+              const t = (j * pi) / 6
               put(
-                'puff',
-                cream,
-                a * (flank + scale * (i - 2.5 + 0.42 * (j % 2))),
-                1.83 + j * 0.85,
-                -13.19,
-                0.069,
-                0.069,
-                0.027,
+                'bead',
+                j % 3 === 0 ? red : wood,
+                x + sin(t) * 0.69,
+                3.86 + cos(t) * 0.69,
+                -12.72,
+                0.044,
+                0.044,
+                0.046,
               )
             }
+            put('block', ink, x - 0.16, 4.01, -12.69, 0.046, 0.28, 0.03, 0.82)
+            put('block', ink, x + 0.14, 4.12, -12.67, 0.036, 0.34, 0.029, -0.52)
+            put('bead', red, x, 3.86, -12.61, 0.084, 0.086, 0.04)
+          } else {
+            put('block', white, x, 3.76, -12.86, 1.12, 0.966, 0.096, 0.09)
+            put('block', 0x91ced6, x, 3.76, -12.73, 0.966, 0.78, 0.046, 0.09)
+            put('puff', gold, x + 0.38, 4.01, -12.65, 0.34, 0.34, 0.027)
+            put('puff', jade, x + 0.13, 3.32, -12.63, 0.77, 0.283, 0.025)
+            put('puff', leaf, x - 0.28, 3.26, -12.56, 0.65, 0.28, 0.021)
+          }
+        }
+      if (width > 15 && id === 'routine') {
+        const x = width * 0.13
+        put('block', wood, x, 6.39, -11, 0.028, 1.04, 0.027)
+        put('peak', teal, x, 5.05, -11, 0.83, 0.62, 0.82)
+        put('puff', 0xffe7a5, x, 4.39, -11, 0.39, 0.22, 0.37)
+      }
       for (const a of sides) {
         const x = flank * a
         const { p, bead, disc, shade, heart } = prop(x, -9.35, scale)
@@ -871,107 +770,23 @@ export function landscape(
             heart(0, 0.83, 2.644, 0.517, gold)
           }
         }
-        if (['counting', 'letters', 'emotions'].includes(id)) {
+        if (id === 'letters') {
           for (const j of sides) p('block', oak, j * 2.089, 2.129, 0, 0.132, 2.075, 0.72)
           for (let i = 0; i < 3; i++) {
             const v = 0.26 + i * 1.812
             p('block', oak, 0, v, 0, 2.265, 0.134, 0.797)
             p('block', cream, 0, v + 0.069, 0.791, 2.223, 0.051, 0.029)
-            if (id === 'letters') {
-              for (let j = 0; j < 7; j++) {
-                const h = 1.09 + 0.387 * rng(),
-                  u = -1.587 + 0.524 * j,
-                  c = candy[(j + i * 2 + 3 + a) % 6]
-                p('block', c, u, v + 0.132 + h * 0.5, 0, 0.238, h * 0.5, 0.631)
-                for (const k of [0.318, 0.461]) p('block', cream, u, v + k, 0.628, 0.211, 0.033, 0.035)
-                disc(cream, u, v + h - 0.122, 0.621, 0.098, 0.038)
-              }
-            } else if (id === 'emotions') {
-              for (let j = -1; j <= 1; j++) {
-                const u = j * 1.251,
-                  c = candy[(i * 2 + j + 3 + a) % 6]
-                p('puff', c, u, v + 0.712, 0, 0.577, 0.576, 0.535)
-                for (const k of sides) bead(ink, u + k * 0.209, v + 0.794, 0.498, 0.059)
-                for (let k = -2; k <= 2; k++)
-                  bead(ink, u + 0.072 * k, v + 0.568 + k * k * 0.016, 0.512, 0.041)
-                p('puff', jade, u + 0.159, v + 1.306, 0, 0.267, 0.108, 0.147, 0.349)
-              }
-            } else if (i === 2) {
-              for (let j = 0; j < 4; j++)
-                p(
-                  'puff',
-                  candy[j],
-                  -0.952,
-                  v + 0.326 + j * 0.287,
-                  0,
-                  0.777 - 0.101 * j,
-                  0.193,
-                  0.78 - 0.101 * j,
-                )
-              bead(red, -0.952, v + 1.477, 0, 0.241)
-              p('puff', peach, 0.936, v + 0.824, 0, 0.673, 0.697, 0.676)
-              p('ring', cream, 0.936, v + 0.824, 0, 0.673, 0.694, 0.673, 0.51, 0.751)
-            } else {
-              for (let j = -1; j <= 1; j++) {
-                const u = j * 1.27
-                p('block', candy[(i * 2 + j + 3 + a) % 6], u, v + 0.742, 0, 0.593, 0.604, 0.597)
-                if (j === 0) disc(cream, u, v + 0.742, 0.596, 0.34)
-                else if (j < 0) p('block', white, u, v + 0.742, 0.604, 0.227, 0.229, 0.062, pi * 0.25)
-                else heart(u, v + 0.753, 0.605, 0.383, cream)
-              }
+            for (let j = 0; j < 7; j++) {
+              const h = 1.09 + 0.387 * rng(),
+                u = -1.587 + 0.524 * j,
+                c = candy[(j + i * 2 + 3 + a) % 6]
+              p('block', c, u, v + 0.132 + h * 0.5, 0, 0.238, h * 0.5, 0.631)
+              for (const k of [0.318, 0.461]) p('block', cream, u, v + k, 0.628, 0.211, 0.033, 0.035)
+              disc(cream, u, v + h - 0.122, 0.621, 0.098, 0.038)
             }
           }
         }
       }
-    }
-    // Light falls off towards the edges of the table. Bake the grain, streaks and
-    // indirect occlusion together rather than sampling extra maps in every shader.
-    if (!low) {
-      const sheet = document.createElement('canvas')
-      sheet.width = high ? 768 : 384
-      sheet.height = high ? 512 : 256
-      const brush = sheet.getContext('2d')!
-      brush.scale(sheet.width, sheet.height)
-      const vignette = brush.createRadialGradient(0.5, 0.71, 0.09, 0.5, 0.71, 0.665)
-      vignette.addColorStop(0, '#fff0ba4d')
-      vignette.addColorStop(0.43, '#fff4c00b')
-      vignette.addColorStop(1, '#2c295055')
-      brush.fillStyle = vignette
-      brush.fillRect(0, 0, 1, 1)
-      const noise = stream(318)
-      for (let i = 0; i < 1400; i++) {
-        brush.fillStyle = i % 2 ? '#6542250c' : '#fff4d817'
-        brush.fillRect(noise(), noise(), noise() * (room || market ? 0.06 : 0.006), 0.003)
-      }
-      if (reef) {
-        brush.strokeStyle = '#fff4ba33'
-        brush.lineWidth = 0.002
-        for (let i = 0; i < 66; i++) {
-          brush.beginPath()
-          brush.ellipse(noise(), noise(), 0.05 + noise() * 0.077, 0.043, noise() * 0.31, 0, pi * 2)
-          brush.stroke()
-        }
-      }
-      const pattern = new T.CanvasTexture(sheet)
-      pattern.colorSpace = T.SRGBColorSpace
-      const surface = new T.Mesh(
-        new T.PlaneGeometry(width + 0.3, 21),
-        new T.MeshBasicMaterial({
-          map: pattern,
-          transparent: true,
-          depthWrite: false,
-          toneMapped: false,
-        }),
-      )
-      surface.position.set(0, room || market ? 0.041 : 0.007, -5)
-      surface.rotation.x = -pi * 0.5
-      surface.renderOrder = -1
-      root.add(surface)
-      cleanup.push(() => {
-        pattern.dispose()
-        surface.material.dispose()
-        surface.geometry.dispose()
-      })
     }
     if (room || market) {
       for (const a of sides) {
@@ -1066,6 +881,7 @@ export function landscape(
     }
   }
   make()
+  landmarks(id, width, b, float, low)
   cleanup.push(b.finish())
   return {
     tick(time: number) {

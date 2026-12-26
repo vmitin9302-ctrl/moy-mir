@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { preview } from 'vite'
 import { chromium } from '@playwright/test'
@@ -11,12 +11,17 @@ const sample = process.argv.includes('--review')
 const mode = process.argv.includes('--low') ? 'low' : 'auto'
 const width = Number(process.env.MM_WIDTH || 1366)
 const height = Number(process.env.MM_HEIGHT || 768)
-const out = 'test-results/atlas' + width
+const out = process.env.MM_ATLAS || 'test-results/atlas' + width
+const port = Number(process.env.MM_LIBRARY_PORT || 5217)
+assert(Number.isInteger(port) && port > 1023 && port < 65536)
+const catalog = process.env.MM_CATALOG
+  ? JSON.parse(readFileSync(process.env.MM_CATALOG, 'utf8'))
+  : { library, worlds }
 mkdirSync(out, { recursive: true })
 const server = await preview({
   root: 'apps/web',
   build: { outDir: resolve(process.env.MM_DIST || 'apps/web/dist') },
-  preview: { port: 5217, host: '127.0.0.1', strictPort: true },
+  preview: { port, host: '127.0.0.1', strictPort: true },
 })
 let browser
 try {
@@ -28,35 +33,58 @@ try {
   page.on('console', (m) => {
     if (m.type() === 'error' || /too many active webgl/i.test(m.text())) errors.push(m.text())
   })
-  await page.addInitScript((quality) => {
-    localStorage.setItem(
-      'mm:preferences:v1:school:demo-island',
-      JSON.stringify({ quality, narrate: false }),
-    )
-    const original = WebGL2RenderingContext.prototype.clear
-    const contexts = new WeakSet()
-    const data = (window.measure = { marks: [], created: 0, lost: 0 })
-    WebGL2RenderingContext.prototype.clear = function (mask) {
-      if (!contexts.has(this)) {
-        contexts.add(this)
-        data.created++
-        this.canvas.addEventListener('webglcontextlost', () => data.lost++, { once: true })
+  await page.addInitScript(
+    ({ quality, profile }) => {
+      localStorage.setItem(
+        'mm:preferences:v1:school:demo-island',
+        JSON.stringify({ quality, narrate: false }),
+      )
+      const original = WebGL2RenderingContext.prototype.clear
+      const contexts = new WeakSet()
+      const data = (window.measure = { marks: [], tasks: [], created: 0, lost: 0 })
+      // In diagnostic runs, compare frame submission to a separate browser clock.
+      // A delayed requestAnimationFrame callback is distinguishable from an expensive draw.
+      data.profile = []
+      if (profile) {
+        let last = performance.now(),
+          tick = 0
+        const beat = (t) => {
+          const now = performance.now()
+          if (now - last > 42)
+            data.profile.push({ at: now, gap: now - last, timestamp: t - tick, lag: now - t })
+          last = now
+          tick = t
+          requestAnimationFrame(beat)
+        }
+        requestAnimationFrame(beat)
       }
-      if (mask & this.COLOR_BUFFER_BIT && !this.getParameter(this.DRAW_FRAMEBUFFER_BINDING))
-        data.marks.push(performance.now())
-      return original.call(this, mask)
-    }
-    document.addEventListener(
-      'click',
-      (e) => {
-        if (e.target.closest('.arch-start')) data.start = performance.now()
-      },
-      true,
-    )
-  }, mode)
+      if (PerformanceObserver.supportedEntryTypes.includes('longtask'))
+        new PerformanceObserver((list) => {
+          for (const t of list.getEntries()) data.tasks.push({ start: t.startTime, ms: t.duration })
+        }).observe({ entryTypes: ['longtask'] })
+      WebGL2RenderingContext.prototype.clear = function (mask) {
+        if (!contexts.has(this)) {
+          contexts.add(this)
+          data.created++
+          this.canvas.addEventListener('webglcontextlost', () => data.lost++, { once: true })
+        }
+        if (mask & this.COLOR_BUFFER_BIT && !this.getParameter(this.DRAW_FRAMEBUFFER_BINDING))
+          data.marks.push(performance.now())
+        return original.call(this, mask)
+      }
+      document.addEventListener(
+        'click',
+        (e) => {
+          if (e.target.closest('.arch-start')) data.start = performance.now()
+        },
+        true,
+      )
+    },
+    { quality: mode, profile: process.env.MM_PROFILE === '1' },
+  )
   const tap = (name) => page.getByRole('button', { name, exact: true }).click()
   const shot = (id) => page.screenshot({ path: out + '/' + id + '.png', fullPage: true })
-  await page.goto('http://127.0.0.1:5217/')
+  await page.goto('http://127.0.0.1:' + port + '/')
   await tap('Остров приключений')
   await page.locator('.arch-map canvas').waitFor()
   if (sample) {
@@ -68,10 +96,13 @@ try {
     (sample
       ? 'together mystery story matrix echo invite shopping hot scale street mosaic both'.split(' ')
       : undefined)
-  const list = selection ? selection.map((id) => library.find((item) => item.id === id)) : library
+  const list = selection
+    ? selection.map((id) => catalog.library.find((item) => item.id === id))
+    : catalog.library
+  if (process.env.MM_REVERSE === '1') list.reverse()
   for (const item of list) {
     const { id, title, worldId, hero } = item
-    await tap(worlds[worldId])
+    await tap(catalog.worlds[worldId])
     await tap(title)
     await page
       .locator(
@@ -89,6 +120,8 @@ try {
       async (wait) => {
         const a = window.measure
         a.marks = []
+        a.tasks = []
+        a.profile = []
         const s = performance.now()
         await new Promise((r) => setTimeout(r, wait))
         const duration = performance.now() - s
@@ -104,7 +137,14 @@ try {
           duration,
           frames: a.marks.length,
           fps: Math.round((a.marks.length * 10000) / duration) / 10,
+          p50: interval[Math.floor(interval.length * 0.5)],
           p95: interval[Math.floor(interval.length * 0.95)],
+          p99: interval[Math.floor(interval.length * 0.99)],
+          meanMs: interval.reduce((a, b) => a + b, 0) / interval.length,
+          minFps: 1000 / interval.at(-1),
+          longMs: a.tasks.filter((t) => t.start >= s).map((t) => t.ms),
+          gaps: a.marks.slice(1).flatMap((t, i) => (t - a.marks[i] >= 50 ? [[i, t - a.marks[i]]] : [])),
+          stalls: a.profile.slice(0, 10).map((t) => [t.at - s, t.gap, t.timestamp, t.lag]),
           max: interval.at(-1),
           live: a.created - a.lost,
           renderer: extension && gl.getParameter(extension.UNMASKED_RENDERER_WEBGL),

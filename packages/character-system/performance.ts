@@ -404,8 +404,8 @@ export function bindPerformance(
             0.067 * think +
             0.035 * bounce * (id === 'shurshik' ? 1 : 0.21),
           p.headYaw + 0.23 * demonstrate - 0.161 * think + 0.14 * tip + turn * Math.sin(cycle * 1.41),
-          p.headTilt -
-            0.087 * hello +
+          p.headTilt +
+            (id === 'luchik' ? 0.103 : -0.087) * hello +
             0.156 * think +
             0.096 * tip +
             0.041 * bounce * (id === 'ponya' ? 1 : 0.25),

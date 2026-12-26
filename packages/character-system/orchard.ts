@@ -1,3 +1,4 @@
+import { horizon } from './daylight'
 import { lawn } from './meadowSurface'
 import { wax } from './surfaces'
 import * as T from 'three'
@@ -6,7 +7,6 @@ import type { Item } from '../lesson-engine/engine'
 export const slope = 0.232
 const tilt = Math.asin(slope)
 const peach = 0xffaf41,
-  willow = 0x91bd37,
   walnut = 0x955130,
   cream = 0xffefc9
 type Factory = ReturnType<typeof studio>
@@ -101,7 +101,28 @@ export function pasture(scene: T.Scene, factory: Factory, width: number, lite: b
   const rng = stream(4192),
     b = factory.batch(scene),
     { put } = b
-  const clean = [lawn(scene, width, lite)]
+  const previousSky = scene.background
+  const sky = document.createElement('canvas')
+  sky.width = Math.round((lite ? 38 : 77) * width)
+  sky.height = lite ? 300 : 600
+  const paint = sky.getContext('2d')!
+  paint.scale(sky.width / width, sky.height / 10)
+  const air = paint.createLinearGradient(0, 0, 0, 5)
+  air.addColorStop(0, '#7bcaee')
+  air.addColorStop(1, '#ffe7b2')
+  paint.fillStyle = air
+  paint.fillRect(0, 0, width, 10)
+  horizon(paint, 'fields', width, lite)
+  const airMap = new T.CanvasTexture(sky)
+  airMap.colorSpace = T.SRGBColorSpace
+  scene.background = airMap
+  const clean = [
+    lawn(scene, width, lite),
+    () => {
+      if (scene.background === airMap) scene.background = previousSky
+      airMap.dispose()
+    },
+  ]
   const size = Math.min(1, width / 14)
   for (let j = 0; j < 2; j++) {
     for (let i = -7; i <= 7; i++) {
@@ -197,7 +218,7 @@ export function pasture(scene: T.Scene, factory: Factory, width: number, lite: b
         for (let k = 0; k < 8; k++) {
           const a = k * Math.PI * 0.25
           put(
-            'puff',
+            'leaf',
             k % 2 ? 0xffda41 : 0xffac16,
             x + Math.sin(a) * 0.126 * size,
             h + Math.cos(a) * 0.126 * size,
@@ -231,7 +252,7 @@ export function pasture(scene: T.Scene, factory: Factory, width: number, lite: b
       )
     for (let j = -2; j <= 2; j++)
       cb.put(
-        'puff',
+        'crown',
         0xffffff,
         x * width + j * 0.48 * size,
         y - 0.064 * j * j + 0.18 + asym * 0.093 * j,
@@ -241,6 +262,33 @@ export function pasture(scene: T.Scene, factory: Factory, width: number, lite: b
         0.52 * size,
       )
   }
+  // Split blades and tiny florets along the entrance to the path.
+  for (const side of [-1, 1]) {
+    const count = lite ? 3 : 9
+    for (let i = 0; i < count; i++) {
+      const u = side * (0.47 - 0.05 * rng()) * width,
+        z = 13 + rng() * 6.2
+      const height = (0.836 + 0.52 * rng()) * size
+      put('post', 0x517e35, u, height * 0.5, z, 0.018, height * 0.5, 0.021)
+      for (let m = 0; m < 7; m++) {
+        const x = u + 0.096 * Math.sin(m * 2.399)
+        const y = height - 0.057 * m
+        put(
+          'leaf',
+          m % 2 ? 0xffe085 : 0xf5b548,
+          x,
+          y,
+          z,
+          0.058,
+          0.161,
+          0.054,
+          -0.46 * Math.sin(m * 2.399),
+        )
+      }
+      for (const k of [-1, 1])
+        put('leaf', 0x61ac45, u + k * 0.13, 0.279 * height, z, 0.086, 0.317 * height, 0.081, -k * 0.627)
+    }
+  }
   clean.push(cb.finish(), b.finish())
   const breeze = new T.Group()
   scene.add(breeze)
@@ -249,7 +297,7 @@ export function pasture(scene: T.Scene, factory: Factory, width: number, lite: b
     const x = width * (i % 2 === 0 ? 1 : -1) * (0.445 + rng() * 0.107),
       z = 6 + rng() * 16
     if (width < 11 && z > 13) continue
-    leaves.put('puff', i % 3 ? 0x97d14a : 0x629b37, x, 0.36, z, 0.112, 0.51, 0.159, (rng() - 0.5) * 1.45)
+    leaves.put('leaf', i % 3 ? 0x97d14a : 0x629b37, x, 0.36, z, 0.112, 0.51, 0.159, (rng() - 0.5) * 1.45)
   }
   clean.push(leaves.finish())
   const sway = foliage(breeze, true)

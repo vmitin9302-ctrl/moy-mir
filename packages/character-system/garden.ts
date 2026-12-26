@@ -6,7 +6,41 @@ export function stream(seed: number) {
 }
 
 export function studio(high: boolean, light = false) {
+  // A folded leaf with a raised midrib and a tapered point. Reuse the topology
+  // across garden foliage, seagrass, flowers and decorative fabric.
+  const leaf = new T.SphereGeometry(1, light ? 8 : 14, light ? 6 : 10)
+  const crown = new T.SphereGeometry(1, light ? 10 : 20, light ? 7 : 15)
+  for (const shape of [leaf, crown]) {
+    const pos = shape.attributes.position
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i),
+        y = pos.getY(i),
+        z = pos.getZ(i)
+      if (shape === leaf) {
+        const width = (1.03 - 0.24 * y) * Math.sqrt(Math.max(0.1, 1 - y * y))
+        const curl = -1.38 * y * y + 0.41 * Math.abs(x) + 0.23 * Math.sin(3 * y) + 0.31
+        pos.setXYZ(i, x * width, y, z * 0.39 + curl)
+      } else {
+        const noise =
+          1 + 0.056 * Math.sin(9 * x + 4 * z) * Math.cos(8 * y + 4 * x) + 0.04 * Math.sin(11 * z - 4 * x)
+        pos.setXYZ(i, x * noise * (1 - 0.13 * y), y * noise, z * noise)
+      }
+    }
+    shape.computeVertexNormals()
+  }
+  const sail = new T.SphereGeometry(1, 10, 8)
+  const cloth = sail.attributes.position
+  for (let i = 0; i < cloth.count; i++) {
+    const y = cloth.getY(i),
+      u = (1 - y) * 0.5
+    const x = Math.cos(sail.attributes.uv.getX(i) * 2 * Math.PI)
+    cloth.setXYZ(i, (0.5 + 0.5 * x) * u - 0.5, y, cloth.getZ(i) * 0.24 + u * (1 - u))
+  }
+  sail.computeVertexNormals()
   const geo = {
+    leaf,
+    crown,
+    sail,
     puff: new T.SphereGeometry(1, light ? 8 : high ? 18 : 12, light ? 6 : high ? 12 : 9),
     bead: new T.IcosahedronGeometry(1, 1),
     block: new RoundedBoxGeometry(2, 2, 2, 1, 0.18),
@@ -39,8 +73,12 @@ export function studio(high: boolean, light = false) {
     for (let i = 0; i < pos.count; i++) {
       const y = pos.getY(i),
         x = pos.getX(i)
-      const k = name === 'puff' || name === 'bead' ? 0.78 + 0.22 * y - 0.036 * x : 0.895 + 0.105 * y
-      col.push(k, k, 0.95 * k + 0.05)
+      const k =
+        name === 'puff' || name === 'bead' || name === 'crown' || name === 'leaf'
+          ? 0.78 + 0.22 * y - 0.036 * x
+          : 0.895 + 0.105 * y
+      const vein = name === 'leaf' ? Math.pow(Math.max(0, 1 - Math.abs(x)), 17) * 0.28 : 0
+      col.push(k + vein, k + vein, 0.95 * k + 0.05 + 0.84 * vein)
     }
     g.setAttribute('color', new T.Float32BufferAttribute(col, 3))
   }
@@ -260,7 +298,7 @@ export function sapling(b: Kit, x: number, z: number, s: number, seed: number, y
     for (let i = -1; i <= 1; i++) {
       const a = (0.69 + rng() * 0.2) * s
       put(
-        'puff',
+        'crown',
         [0x87c53e, 0x56ac42, 0xa1ce43, 0x4aa660][Math.floor(rng() * 4)],
         x + i * 0.43 * s,
         y + (i === 0 ? 2.08 : 1.66) * s,
@@ -279,7 +317,7 @@ export function bloom(b: Kit, x: number, z: number, s: number, color: number, y 
   for (let j = 0; j < 5; j++) {
     const a = j * Math.PI * 0.4
     put(
-      'bead',
+      'leaf',
       color,
       x + 0.088 * Math.sin(a) * s,
       y + (0.44 + 0.084 * Math.cos(a)) * s,
