@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { createContext, useContext, useId, useState, useRef } from 'react'
 import {
   symbols,
   type Picture,
@@ -19,6 +19,13 @@ import {
   type ReefCard,
 } from '../../content/lessons/adventures'
 
+export const Workshop = createContext(false)
+const pictures = import.meta.glob<string>('./workshop/*.webp', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+})
+export const model = (name: string) => pictures['./workshop/' + name + '.webp']
 const palette = {
   circle: ['#93efff', '#3abade', '#2374b2'],
   square: ['#ffe797', '#ffbc44', '#d37a19'],
@@ -28,6 +35,16 @@ const palette = {
 export function TileArt({ item }: { item: Picture }) {
   const id = useId()
   const paint = 'url(#' + id + ')'
+  const rich = useContext(Workshop)
+  if (
+    rich &&
+    ['square', 'circle', 'triangle', 'bird', 'fish', 'squirrel', 'hollow', 'pond', 'nest'].includes(item)
+  )
+    return (
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <image width="120" height="120" href={model(item)} />
+      </svg>
+    )
   if (Object.hasOwn(mixtures, item) || ['above', 'below', 'between', 'inside'].includes(item))
     return (
       <>
@@ -61,6 +78,18 @@ export function TileArt({ item }: { item: Picture }) {
     const ink = /\d/.test(glyph) ? '#17686b' : '#644498'
     return (
       <svg viewBox="0 0 120 120" aria-hidden="true">
+        {rich && (
+          <text
+            x="60"
+            y="99"
+            fontWeight="950"
+            fontSize="95"
+            textAnchor="middle"
+            fill={/\d/.test(glyph) ? '#81cbba' : '#c6a6dd'}
+          >
+            {glyph}
+          </text>
+        )}
         <text x="60" y="93" fontWeight="950" fontSize="95" textAnchor="middle" fill={ink}>
           {glyph}
         </text>
@@ -129,10 +158,7 @@ export function TileArt({ item }: { item: Picture }) {
                 strokeWidth="5"
                 strokeLinecap="round"
               />
-              <path
-                fill="#589b35"
-                d="M75 22Q75 -6 109 -5Q102 26 75 22M75 22Q47 16 56 0Q78 -1 75 22"
-              />
+              <path fill="#589b35" d="M75 22Q75 -6 109 -5Q102 26 75 22M75 22Q47 16 56 0Q78 -1 75 22" />
             </>
           ) : item === 'pond' ? (
             <>
@@ -152,10 +178,7 @@ export function TileArt({ item }: { item: Picture }) {
                 strokeLinecap="round"
               />
               <ellipse cx="73" cy="82" rx="23" ry="8" fill="#339660" />
-              <path
-                d="M73 82Q45 75 58 64L69 71Q73 48 78 70Q101 56 90 74Q84 82 73 82"
-                fill="#ff89a9"
-              />
+              <path d="M73 82Q45 75 58 64L69 71Q73 48 78 70Q101 56 90 74Q84 82 73 82" fill="#ff89a9" />
             </>
           ) : (
             <>
@@ -214,19 +237,11 @@ export function TileArt({ item }: { item: Picture }) {
                 d="M32 51Q-10 42 14 83Q32 99 32 51M108 51Q150 42 126 83Q108 99 108 51"
               />
               <path d="M57 63Q70 51 83 63L70 73" fill="#ed8c29" />
-              <path
-                d="M50 109h10M80 109h10"
-                stroke="#ef922d"
-                strokeWidth="8"
-                strokeLinecap="round"
-              />
+              <path d="M50 109h10M80 109h10" stroke="#ef922d" strokeWidth="8" strokeLinecap="round" />
             </>
           ) : (
             <>
-              <path
-                fill="#d15f2b"
-                d="M75 110Q144 111 136 35Q119 2 101 24Q84 41 110 54Q122 70 82 76"
-              />
+              <path fill="#d15f2b" d="M75 110Q144 111 136 35Q119 2 101 24Q84 41 110 54Q122 70 82 76" />
               <path
                 fill="#ff9233"
                 d="M65 106Q35 113 39 68L22 44Q15 -9 32 8L49 26L72 25L90 5Q105 10 97 45Q117 73 88 81Q93 108 65 106"
@@ -252,6 +267,18 @@ export function TileArt({ item }: { item: Picture }) {
 
 export function Rocket({ parts, launch }: { parts: Picture[]; launch: boolean }) {
   const has = (part: Picture) => parts.includes(part)
+  if (useContext(Workshop))
+    return (
+      <svg className={launch ? 'launch' : ''} viewBox="0 0 200 200" aria-hidden="true">
+        {launch && (
+          <g>
+            <path d="M69 162Q73 185 100 200Q127 185 131 162" fill="#ff873d" />
+            <path d="M80 162Q82 180 100 191Q118 180 120 162" fill="#ffed78" />
+          </g>
+        )}
+        <image key={parts.length} width="200" height="200" href={model('rocket' + parts.length)} />
+      </svg>
+    )
   return (
     <svg className={launch ? 'launch' : ''} viewBox="0 0 160 200" aria-hidden="true">
       {launch && <path d="M55 144Q56 173 80 198Q103 170 105 144" fill="#ffbc36" />}
@@ -299,6 +326,21 @@ export function Rocket({ parts, launch }: { parts: Picture[]; launch: boolean })
 }
 
 function IllustratedWord({ word }: { word: Word }) {
+  const names: Record<Word, string> = {
+    МАК: 'poppy',
+    СОМ: 'catfish',
+    ДОМ: 'house',
+    СОК: 'juice',
+    ДЫМ: 'smoke',
+    МОСТ: 'bridge',
+    СЫР: 'cheese',
+  }
+  if (useContext(Workshop))
+    return (
+      <svg viewBox="0 0 180 140" aria-hidden="true">
+        <image x="20" width="140" height="140" href={model(names[word])} />
+      </svg>
+    )
   return (
     <svg viewBox="0 0 180 140" aria-hidden="true">
       <ellipse cx="90" cy="126" rx="67" ry="7" fill="#9878b7" opacity=".14" />
@@ -392,13 +434,7 @@ function IllustratedWord({ word }: { word: Word }) {
             strokeLinejoin="round"
             fill="none"
           />
-          <path
-            d="M53 35L61 98"
-            stroke="white"
-            strokeWidth="6"
-            strokeLinecap="round"
-            opacity=".65"
-          />
+          <path d="M53 35L61 98" stroke="white" strokeWidth="6" strokeLinecap="round" opacity=".65" />
           <circle cx="128" cy="96" r="32" fill="#ff932e" />
           <circle cx="128" cy="96" r="27" fill="#ffc145" stroke="#fff4d6" strokeWidth="4" />
           <path
@@ -454,67 +490,115 @@ function IllustratedWord({ word }: { word: Word }) {
 const names = { ball: 'Мяч', duck: 'Уточка', car: 'Машинка' }
 function Toys({ toy, amount, done }: { toy: Toy; amount: number; done: boolean }) {
   const [touched, mark] = useState<number[]>([])
+  const rich = useContext(Workshop)
+  const [row, reorder] = useState(() => Array.from({ length: amount }, (_, i) => i))
+  const drag = useRef<{ start: number; delta: number } | null>(null)
+  const shifted = useRef(false)
+  function move(i: number, by: number) {
+    const target = Math.min(amount - 1, Math.max(0, row.indexOf(i) + by))
+    const next = row.filter((item) => item !== i)
+    next.splice(target, 0, i)
+    reorder(next)
+  }
   return (
     <div className="toy-rack">
-      {Array.from({ length: amount }, (_, i) => {
+      {row.map((i, pos) => {
         const order = touched.indexOf(i)
         return (
           <button
             key={i}
             aria-label={names[toy] + ' ' + (i + 1)}
             aria-pressed={order >= 0}
-            onClick={() => mark(order < 0 ? [...touched, i] : touched.filter((n) => n !== i))}
+            onPointerDown={(e) => {
+              shifted.current = false
+              if (!rich || !e.isPrimary) return
+              e.currentTarget.setPointerCapture(e.pointerId)
+              drag.current = { start: e.clientX, delta: 0 }
+            }}
+            onPointerMove={(e) => {
+              if (!drag.current || !e.currentTarget.hasPointerCapture(e.pointerId)) return
+              const w = e.currentTarget.offsetWidth
+              const dx = (drag.current.delta = Math.min(
+                (amount - pos - 1) * w,
+                Math.max(-pos * w, e.clientX - drag.current.start),
+              ))
+              if (Math.abs(dx) > 7) shifted.current = true
+              e.currentTarget.style.transform = 'translateX(' + dx + 'px)'
+            }}
+            onPointerUp={(e) => {
+              const dx = drag.current?.delta
+              drag.current = null
+              e.currentTarget.style.transform = ''
+              if (dx) move(i, Math.round(dx / e.currentTarget.offsetWidth))
+            }}
+            onLostPointerCapture={(e) => {
+              drag.current = null
+              e.currentTarget.style.transform = ''
+            }}
+            onKeyDown={(e) => {
+              if (rich && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+                e.preventDefault()
+                move(i, e.key === 'ArrowLeft' ? -1 : 1)
+              }
+            }}
+            onClick={(event) => {
+              if (!event.detail || !shifted.current)
+                mark(order < 0 ? [...touched, i] : touched.filter((n) => n !== i))
+            }}
             disabled={done}
           >
             <div>
               <svg viewBox="0 0 120 120" aria-hidden="true">
-                <ellipse cx="60" cy="108" rx="48" ry="6" fill="#8c786e" opacity=".23" />
-                {toy === 'car' ? (
-                  <>
-                    <path
-                      d="M8 92V65Q10 54 25 52L40 28Q65 19 86 32L98 54Q113 57 113 67V93Z"
-                      fill="#ed6046"
-                    />
-                    <path d="M35 52L45 34H60V52M67 34H81L90 52H67" fill="#b2eaff" />
-                    {[31, 90].map((x) => (
-                      <g key={x}>
-                        <circle cx={x} cy="92" r="16" fill="#254159" />
-                        <circle cx={x} cy="92" r="8" fill="#d5effd" />
-                      </g>
-                    ))}
-                    <circle cx="103" cy="72" r="6" fill="#ffed84" />
-                  </>
-                ) : toy === 'duck' ? (
-                  <>
-                    <path
-                      fill="#ffc442"
-                      d="M28 61Q56 41 89 65L111 54Q116 106 63 106Q11 106 28 61"
-                    />
-                    <circle cx="41" cy="43" r="30" fill="#ffda56" />
-                    <circle cx="34" cy="37" r="6" fill="#312845" />
-                    <path fill="#f67534" d="M23 47H3Q1 65 25 59" />
-                    <path fill="#ffec8b" d="M48 79Q52 61 91 79Q52 105 48 79" />
-                  </>
+                {rich ? (
+                  <image width="120" height="120" href={model(toy)} />
                 ) : (
                   <>
-                    <circle cx="60" cy="60" r="49" fill="#60c6db" />
-                    <path
-                      fill="#f15e54"
-                      d="M19 33Q52 10 84 104Q107 90 109 56Q89 70 49 12Q30 18 19 33"
-                    />
-                    <path
-                      d="M30 39Q44 20 66 23"
-                      fill="none"
-                      stroke="white"
-                      strokeOpacity=".65"
-                      strokeLinecap="round"
-                      strokeWidth="9"
-                    />
+                    <ellipse cx="60" cy="108" rx="48" ry="6" fill="#8c786e" opacity=".23" />
+                    {toy === 'car' ? (
+                      <>
+                        <path
+                          d="M8 92V65Q10 54 25 52L40 28Q65 19 86 32L98 54Q113 57 113 67V93Z"
+                          fill="#ed6046"
+                        />
+                        <path d="M35 52L45 34H60V52M67 34H81L90 52H67" fill="#b2eaff" />
+                        {[31, 90].map((x) => (
+                          <g key={x}>
+                            <circle cx={x} cy="92" r="16" fill="#254159" />
+                            <circle cx={x} cy="92" r="8" fill="#d5effd" />
+                          </g>
+                        ))}
+                        <circle cx="103" cy="72" r="6" fill="#ffed84" />
+                      </>
+                    ) : toy === 'duck' ? (
+                      <>
+                        <path fill="#ffc442" d="M28 61Q56 41 89 65L111 54Q116 106 63 106Q11 106 28 61" />
+                        <circle cx="41" cy="43" r="30" fill="#ffda56" />
+                        <circle cx="34" cy="37" r="6" fill="#312845" />
+                        <path fill="#f67534" d="M23 47H3Q1 65 25 59" />
+                        <path fill="#ffec8b" d="M48 79Q52 61 91 79Q52 105 48 79" />
+                      </>
+                    ) : (
+                      <>
+                        <circle cx="60" cy="60" r="49" fill="#60c6db" />
+                        <path
+                          fill="#f15e54"
+                          d="M19 33Q52 10 84 104Q107 90 109 56Q89 70 49 12Q30 18 19 33"
+                        />
+                        <path
+                          d="M30 39Q44 20 66 23"
+                          fill="none"
+                          stroke="white"
+                          strokeOpacity=".65"
+                          strokeLinecap="round"
+                          strokeWidth="9"
+                        />
+                      </>
+                    )}
                   </>
                 )}
               </svg>
             </div>
-            {(order >= 0 || done) && <b>{done ? i + 1 : order + 1}</b>}
+            {(order >= 0 || done) && <b>{done ? pos + 1 : order + 1}</b>}
           </button>
         )
       })}
@@ -639,6 +723,10 @@ const storyTokens = new Set<Picture>([
 ])
 
 function Robot({ mood }: { mood: Picture }) {
+  if (useContext(Workshop))
+    return (
+      <image x="1" y="-4" width="118" height="118" href={model(mood === 'help' ? 'asking' : mood)} />
+    )
   const happy = mood === 'glad',
     sad = mood === 'sad'
   return (
@@ -648,13 +736,7 @@ function Robot({ mood }: { mood: Picture }) {
       <rect x="4" y="45" width="112" height="33" rx="13" fill="#3f8196" />
       <rect x="11" y="21" width="98" height="83" rx="28" fill="#308998" />
       <rect x="11" y="19" width="98" height="80" rx="27" fill="#6bd6c5" />
-      <path
-        d="M26 36Q29 27 45 27"
-        fill="none"
-        stroke="#c6ffec"
-        strokeWidth="5"
-        strokeLinecap="round"
-      />
+      <path d="M26 36Q29 27 45 27" fill="none" stroke="#c6ffec" strokeWidth="5" strokeLinecap="round" />
       <rect x="20" y="36" width="80" height="56" rx="19" fill="#1c4057" />
       {[39, 81].map((x) => (
         <g key={x}>
@@ -862,6 +944,7 @@ function StoryArt({
   done: boolean
 }) {
   const { image } = card
+  const rich = useContext(Workshop)
   const rabbit = ['rain', 'socks', 'boots', 'pack'].includes(image)
   const weather = image === 'rain'
   const dressed = image === 'pack' || (done && image === 'boots')
@@ -898,62 +981,67 @@ function StoryArt({
                 strokeLinecap="round"
               />
             ))}
-            <path
-              d="M217 9V119M149 118H288"
-              stroke="#ab7549"
-              strokeWidth="8"
-              strokeLinecap="round"
-            />
-            <g transform="translate(24 0)">
-              <path
-                d="M48 48Q5 -7 38 5Q51 12 62 40M74 41Q86 -15 103 7Q112 25 82 49"
-                fill="#dbc3af"
+            <path d="M217 9V119M149 118H288" stroke="#ab7549" strokeWidth="8" strokeLinecap="round" />
+            {rich ? (
+              <image
+                x="12"
+                y="0"
+                width="144"
+                height="144"
+                href={model(
+                  'rabbit' +
+                    (done && image === 'pack' ? 4 : dressed ? 3 : socks ? 2 : !weather || done ? 1 : 0),
+                )}
               />
-              <path
-                d="M33 13L50 39M93 13L80 39"
-                stroke="#e59492"
-                strokeWidth="7"
-                strokeLinecap="round"
-              />
-              <ellipse cx="64" cy="101" rx="33" ry="34" fill="#dcc7b5" />
-              <ellipse cx="64" cy="61" rx="47" ry="34" fill="#ead6c4" />
-              {[45, 83].map((x) => (
-                <g key={x}>
-                  <circle cx={x} cy="61" r="7" fill="#253b51" />
-                  <circle cx={x - 2} cy="59" r="2" fill="white" />
-                  <rect
-                    x={x - 17}
-                    y="119"
-                    width="35"
-                    height="16"
-                    rx="8"
-                    fill={dressed ? '#e18a2f' : socks ? '#39ac98' : '#cfad93'}
-                  />
-                </g>
-              ))}
-              <path d="M58 71Q64 68 70 71L64 77Z" fill="#ad5960" />
-              <path
-                d="M55 79Q61 85 64 78Q69 85 75 79"
-                stroke="#513935"
-                fill="none"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-              />
-              {(!weather || done) && <path d="M30 123L38 89Q64 100 90 89L99 123Z" fill="#ffba32" />}
-              {(!weather || done) && <path d="M64 96V122" stroke="white" strokeWidth="4" />}
-              {done && image === 'pack' && (
+            ) : (
+              <g transform="translate(24 0)">
+                <path d="M48 48Q5 -7 38 5Q51 12 62 40M74 41Q86 -15 103 7Q112 25 82 49" fill="#dbc3af" />
                 <path
-                  d="M40 94L43 114M88 94L85 114"
-                  stroke="#367cbb"
-                  strokeWidth="8"
+                  d="M33 13L50 39M93 13L80 39"
+                  stroke="#e59492"
+                  strokeWidth="7"
                   strokeLinecap="round"
                 />
-              )}
-            </g>
+                <ellipse cx="64" cy="101" rx="33" ry="34" fill="#dcc7b5" />
+                <ellipse cx="64" cy="61" rx="47" ry="34" fill="#ead6c4" />
+                {[45, 83].map((x) => (
+                  <g key={x}>
+                    <circle cx={x} cy="61" r="7" fill="#253b51" />
+                    <circle cx={x - 2} cy="59" r="2" fill="white" />
+                    <rect
+                      x={x - 17}
+                      y="119"
+                      width="35"
+                      height="16"
+                      rx="8"
+                      fill={dressed ? '#e18a2f' : socks ? '#39ac98' : '#cfad93'}
+                    />
+                  </g>
+                ))}
+                <path d="M58 71Q64 68 70 71L64 77Z" fill="#ad5960" />
+                <path
+                  d="M55 79Q61 85 64 78Q69 85 75 79"
+                  stroke="#513935"
+                  fill="none"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                />
+                {(!weather || done) && <path d="M30 123L38 89Q64 100 90 89L99 123Z" fill="#ffba32" />}
+                {(!weather || done) && <path d="M64 96V122" stroke="white" strokeWidth="4" />}
+                {done && image === 'pack' && (
+                  <path
+                    d="M40 94L43 114M88 94L85 114"
+                    stroke="#367cbb"
+                    strokeWidth="8"
+                    strokeLinecap="round"
+                  />
+                )}
+              </g>
+            )}
           </g>
         ) : (
           <g transform="translate(71 0) scale(1.28)">
-            <rect x="31" y="91" width="58" height="15" fill="#317581" rx="7" />
+            {!rich && <rect x="31" y="91" width="58" height="15" fill="#317581" rx="7" />}
             <Robot mood={mood as Picture} />
             {image === 'glad' && (
               <path d="M-17 22L-13 10L-8 22L4 27L-8 31L-13 43L-17 31L-30 27Z" fill="#ffc34e" />
@@ -975,9 +1063,7 @@ function StoryArt({
                 strokeLinecap="round"
               />
             )}
-            {image === 'help' && (
-              <rect x="112" y="69" width="44" height="35" rx="4" fill="#b67847" />
-            )}
+            {image === 'help' && <rect x="112" y="69" width="44" height="35" rx="4" fill="#b67847" />}
             {image === 'drink' && <path d="M135 37Q111 65 135 70Q155 65 135 37" fill="#4d9fcb" />}
           </g>
         )}
@@ -1006,6 +1092,7 @@ const discoveryTokens = new Set<Picture>([
   'sameSize',
 ])
 function Vehicle({ item }: { item: Picture }) {
+  if (useContext(Workshop)) return <image width="120" height="120" href={model(item)} />
   switch (item) {
     case 'bus':
       return (
@@ -1258,6 +1345,7 @@ function Foot({ x, y, size, left }: { x: number; y: number; size: number; left: 
   )
 }
 function Dino() {
+  if (useContext(Workshop)) return <image x="-12" y="13" width="125" height="125" href={model('dino')} />
   return (
     <g>
       <path d="M8 87L-9 76L7 62L-5 46L21 42L25 25L44 37L61 26L68 44" fill="#ed9960" />
@@ -1270,13 +1358,7 @@ function Dino() {
       <circle cx="47" cy="62" r="9" fill="#183a49" />
       <circle cx="50" cy="59" r="3" fill="white" />
       <circle cx="95" cy="71" r="3" fill="#236257" />
-      <path
-        d="M57 83Q70 94 95 86"
-        fill="none"
-        stroke="#286452"
-        strokeWidth="3"
-        strokeLinecap="round"
-      />
+      <path d="M57 83Q70 94 95 86" fill="none" stroke="#286452" strokeWidth="3" strokeLinecap="round" />
       <circle cx="31" cy="78" r="5" fill="#e89064" />
     </g>
   )
@@ -1367,13 +1449,7 @@ function Coin({ value }: { value: number }) {
       <circle cx="50" cy="54" r="44" fill="#c47720" />
       <circle cx="50" cy="48" r="44" fill="#ffd45d" />
       <circle cx="50" cy="48" r="36" fill="#ffe18b" stroke="#eda533" strokeWidth="4" />
-      <path
-        d="M15 34Q22 15 43 11"
-        fill="none"
-        stroke="#fff4c1"
-        strokeWidth="5"
-        strokeLinecap="round"
-      />
+      <path d="M15 34Q22 15 43 11" fill="none" stroke="#fff4c1" strokeWidth="5" strokeLinecap="round" />
       <text x="50" y="69" textAnchor="middle" fontSize="59" fontWeight="950" fill="#824411">
         {value}
       </text>
@@ -1382,6 +1458,7 @@ function Coin({ value }: { value: number }) {
 }
 
 function Goods({ product }: { product: Product }) {
+  if (useContext(Workshop)) return <image width="100" height="100" href={model(product)} />
   if (product === 'honey')
     return (
       <g>
@@ -1428,13 +1505,7 @@ function Goods({ product }: { product: Product }) {
     )
   return (
     <g>
-      <path
-        d="M50 30Q46 16 37 8"
-        fill="none"
-        stroke="#7c5234"
-        strokeWidth="6"
-        strokeLinecap="round"
-      />
+      <path d="M50 30Q46 16 37 8" fill="none" stroke="#7c5234" strokeWidth="6" strokeLinecap="round" />
       <path d="M48 20Q54 -1 81 5Q78 23 48 20" fill="#529f41" />
       <path
         d={
@@ -1457,6 +1528,7 @@ function Goods({ product }: { product: Product }) {
 }
 
 function Plush() {
+  if (useContext(Workshop)) return <image width="100" height="100" href={model('bear')} />
   return (
     <g>
       {[20, 80].map((x) => (
@@ -1474,13 +1546,7 @@ function Plush() {
       ))}
       <ellipse cx="50" cy="67" rx="23" ry="16" fill="#ffe2b3" />
       <ellipse cx="50" cy="59" rx="9" ry="6" fill="#4f352f" />
-      <path
-        d="M43 69Q50 78 57 69"
-        fill="none"
-        stroke="#4f352f"
-        strokeWidth="3"
-        strokeLinecap="round"
-      />
+      <path d="M43 69Q50 78 57 69" fill="none" stroke="#4f352f" strokeWidth="3" strokeLinecap="round" />
     </g>
   )
 }
@@ -1509,9 +1575,7 @@ function Purchase({ card, done }: { card: PurchaseCard; done: boolean }) {
         {Array.from({ length: sum }, (_, i) => {
           const paid = done || chosen.includes(i)
           const seat =
-            i < a.price
-              ? 25 + 15 * (i - (a.price - 1) / 2)
-              : 75 + 15 * (i - a.price - (b.price - 1) / 2)
+            i < a.price ? 25 + 15 * (i - (a.price - 1) / 2) : 75 + 15 * (i - a.price - (b.price - 1) / 2)
           const x = paid
             ? 50 + 16 * ((done ? i : chosen.indexOf(i)) - ((done ? sum : chosen.length) - 1) / 2)
             : seat
@@ -1631,12 +1695,7 @@ function ForestScene({ season, done }: { season: Season; done: boolean }) {
     fall = season === 'autumn'
   return (
     <div className="forest-scene">
-      <svg
-        className="journey-window"
-        role="img"
-        aria-label={observations[season]}
-        viewBox="0 0 420 162"
-      >
+      <svg className="journey-window" role="img" aria-label={observations[season]} viewBox="0 0 420 162">
         <defs>
           <clipPath id={id}>
             <rect x="0" y="0" width="420" height="162" rx="24" />
@@ -1650,10 +1709,7 @@ function ForestScene({ season, done }: { season: Season; done: boolean }) {
             fill={cold ? '#d5eafa' : spring ? '#abcb77' : summer ? '#81c46c' : '#e4a844'}
           />
           {[0, 55, 238, 325].map((x, i) => (
-            <g
-              key={x}
-              transform={`translate(${x} ${i % 2 ? 17 : 38}) scale(${i % 2 ? 0.96 : 0.8})`}
-            >
+            <g key={x} transform={`translate(${x} ${i % 2 ? 17 : 38}) scale(${i % 2 ? 0.96 : 0.8})`}>
               <path
                 d="M46 0L16 41H28L7 67H19L0 91H91L72 67H84L64 41H75Z"
                 fill={cold ? '#4c8c91' : '#409163'}
@@ -1733,10 +1789,7 @@ function ForestScene({ season, done }: { season: Season; done: boolean }) {
             {[0, 1, 2, 3, 4].map((i) => {
               if (cold)
                 return (
-                  <g
-                    key={i}
-                    transform={`translate(${20 + i * 76} ${12 + (i % 3) * 11}) scale(.27)`}
-                  >
+                  <g key={i} transform={`translate(${20 + i * 76} ${12 + (i % 3) * 11}) scale(.27)`}>
                     <path
                       d="M50 5V95M5 50H95M20 20L80 80M20 80L80 20"
                       stroke="#fff"
@@ -1882,14 +1935,7 @@ function Drawing({ blend, done }: { blend: Blend; done: boolean }) {
         ) : (
           <>
             {[0, 60, 120, 180, 240, 300].map((deg) => (
-              <ellipse
-                key={deg}
-                transform={`rotate(${deg} 157 66)`}
-                cx="157"
-                cy="39"
-                rx="15"
-                ry="20"
-              />
+              <ellipse key={deg} transform={`rotate(${deg} 157 66)`} cx="157" cy="39" rx="15" ry="20" />
             ))}
             <circle cx="157" cy="66" r="16" fill="#f7c94d" />
           </>
@@ -1936,9 +1982,7 @@ function Studio({ blend, done }: { blend: Blend; done: boolean }) {
                 aria-pressed={done || chosen}
                 disabled={done}
                 aria-label={paintNames[paint] + ' краска'}
-                onClick={() =>
-                  select(chosen ? picked.filter((p) => p !== paint) : [...picked, paint])
-                }
+                onClick={() => select(chosen ? picked.filter((p) => p !== paint) : [...picked, paint])}
               >
                 <i style={{ background: pigments[paint] }} />
                 <span>{paintNames[paint]}</span>
@@ -1964,6 +2008,7 @@ const clue: Record<Location, string> = {
   between: 'Один обруч слева, другой справа от рыбки.',
 }
 function ReefPair({ position, guide }: { position: Location; guide: boolean }) {
+  const rich = useContext(Workshop)
   const above = position === 'above',
     below = position === 'below',
     both = position === 'between'
@@ -1992,26 +2037,27 @@ function ReefPair({ position, guide }: { position: Location; guide: boolean }) {
       )}
       <g transform={`translate(0 ${fy})`}>
         <g className="swimmer">
-          <path
-            fill="#f6812a"
-            d="M14 0Q44 -28 34 -1Q46 24 14 0M-12 -13Q-10 -30 11 -14M-13 13Q-5 28 11 13"
-          />
-          <ellipse cx="-5" cy="0" rx="26" ry="18" fill="#ff9e31" stroke="#bf5422" strokeWidth="2" />
-          <path
-            d="M-5 -16Q3 0 -5 16M9 -13Q17 0 9 13"
-            fill="none"
-            stroke="#fff1cd"
-            strokeWidth="6"
-          />
-          <circle cx="-19" cy="-4" r="6" fill="white" />
-          <circle cx="-20" cy="-4" r="4" fill="#20334a" />
-          <path
-            d="M-23 6Q-19 10 -14 5"
-            stroke="#863c24"
-            strokeWidth="2.6"
-            strokeLinecap="round"
-            fill="none"
-          />
+          {rich ? (
+            <image x="-39" y="-39" width="78" height="78" href={model('fish')} />
+          ) : (
+            <>
+              <path
+                fill="#f6812a"
+                d="M14 0Q44 -28 34 -1Q46 24 14 0M-12 -13Q-10 -30 11 -14M-13 13Q-5 28 11 13"
+              />
+              <ellipse cx="-5" cy="0" rx="26" ry="18" fill="#ff9e31" stroke="#bf5422" strokeWidth="2" />
+              <path d="M-5 -16Q3 0 -5 16M9 -13Q17 0 9 13" fill="none" stroke="#fff1cd" strokeWidth="6" />
+              <circle cx="-19" cy="-4" r="6" fill="white" />
+              <circle cx="-20" cy="-4" r="4" fill="#20334a" />
+              <path
+                d="M-23 6Q-19 10 -14 5"
+                stroke="#863c24"
+                strokeWidth="2.6"
+                strokeLinecap="round"
+                fill="none"
+              />
+            </>
+          )}
         </g>
       </g>
     </>

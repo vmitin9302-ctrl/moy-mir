@@ -35,6 +35,10 @@ for (const [choice, answer, id] of [
       expect(hit.top).toBeGreaterThan(650)
       expect(hit.bottom).toBeLessThanOrEqual(864)
     }
+    if (!choice) {
+      await expect(page.locator('.farm-world')).toHaveAttribute('data-live', 'true', { timeout: 15000 })
+      await page.waitForTimeout(650)
+    }
     await page.screenshot({ path: 'test-results/board-' + id + '.png' })
     await button(page, answer).tap()
     await expect(button(page, 'Дальше')).toBeEnabled()

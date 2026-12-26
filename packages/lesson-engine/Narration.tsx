@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Preferences } from './preferences'
+import { spokenLine } from './spoken'
+import type { SpeechWord } from '../character-system/expression'
 
 export function russianVoices() {
   return (
@@ -18,7 +20,7 @@ export function useNarration(
   const [speaking, mark] = useState(false)
   const [failed, fail] = useState(false)
   const active = useRef<SpeechSynthesisUtterance | null>(null)
-  const [word, setWord] = useState<{ index: number; text: string } | null>(null)
+  const [word, setWord] = useState<SpeechWord | null>(null)
   const main = voices.find((v) => v.voiceURI === prefs.voice) ?? voices[0]
   const second =
     voices.find((v) => v.voiceURI === prefs.secondVoice) ?? voices.find((v) => v !== main) ?? main
@@ -43,7 +45,7 @@ export function useNarration(
       return
     }
     fail(false)
-    const phrase = new SpeechSynthesisUtterance(line.replace(/([?!.])\./g, '$1'))
+    const phrase = new SpeechSynthesisUtterance(spokenLine(line))
     active.current = phrase
     phrase.voice = voice
     phrase.lang = voice.lang
@@ -53,16 +55,21 @@ export function useNarration(
       if (e.name === 'word' && active.current === phrase)
         setWord({
           index: e.charIndex,
+          rate: phrase.rate,
           text: phrase.text.slice(e.charIndex).match(/^[\p{L}\p{N}-]+/u)?.[0] ?? '',
         })
     }
-    phrase.onstart = () => mark(true)
+    phrase.onstart = () => {
+      if (active.current === phrase) mark(true)
+    }
     phrase.onend = () => {
+      if (active.current !== phrase) return
       setWord(null)
       mark(false)
       active.current = null
     }
     phrase.onerror = (e) => {
+      if (active.current !== phrase) return
       setWord(null)
       mark(false)
       active.current = null

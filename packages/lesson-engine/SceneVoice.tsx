@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Volume2, Square } from 'lucide-react'
 import { wave } from './personal'
-type Props = { pcm: string; volume: number; paused: boolean; onPlay: () => void }
-export default function SceneVoice({ pcm, volume, paused, onPlay }: Props) {
+type Props = { pcm: string; rate: number; volume: number; paused: boolean; onPlay: () => void }
+export default function SceneVoice({ pcm, rate, volume, paused, onPlay }: Props) {
   const sound = useMemo(() => new Audio(wave(pcm)), [pcm])
   const [playing, set] = useState(false)
   const [failed, warn] = useState(false)
@@ -41,6 +41,7 @@ export default function SceneVoice({ pcm, volume, paused, onPlay }: Props) {
         }
         onPlay()
         sound.volume = volume
+        sound.playbackRate = rate / 0.9
         sound.currentTime = 0
         warn(false)
         set(true)

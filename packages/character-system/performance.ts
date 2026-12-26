@@ -1,7 +1,9 @@
-import { articulation, syllables, expressionTargets, type SpeechWord } from './expression'
+import { articulation, syllables, type SpeechWord } from './expression'
 import * as T from 'three'
 
 export type Signals = {
+  picked?: number[]
+  hover?: number
   scene: number
   fox: number
   tractor: number
@@ -43,6 +45,8 @@ export function makeMotion(initial: Signals) {
   function sample() {
     return {
       time,
+      scene: previous.scene,
+      age: time - entered,
       framing,
       entry,
       wave,
@@ -95,7 +99,11 @@ export function makeMotion(initial: Signals) {
       tractorSpeech = ease(tractorSpeech, input.speaking === 'tractor' ? 1 : 0, dt, 17)
       look = ease(
         look,
-        input.speaking === 'tractor' ? 1 : input.speaking === 'fox' ? 0 : hint * 0.82,
+        input.speaking === 'tractor'
+          ? 1
+          : input.speaking === 'fox'
+            ? 0
+            : Math.max(hint * 0.82, [2, 3, 5, 7].includes(input.scene) && age < 1.3 ? 0.42 : 0),
         dt,
         5,
       )
@@ -110,7 +118,8 @@ export function makeMotion(initial: Signals) {
         wordStart = time - dt
         vowels = syllables(input.speechWord)
       }
-      const shape = articulation(vowels, time - wordStart, time)
+      const tempo = (input.speechWord?.rate ?? 0.9) / 0.9
+      const shape = articulation(vowels, (time - wordStart) * tempo, time * tempo)
       open = ease(open, input.speaking ? shape.open : 0, dt, 32)
       width = ease(width, input.speaking ? shape.width : 1, dt, 22)
       previous = { ...input }
@@ -120,82 +129,87 @@ export function makeMotion(initial: Signals) {
 }
 type Pose = ReturnType<ReturnType<typeof makeMotion>['sample']>
 
-export function setMouth(mesh: T.Mesh, amount: number, width: number, radius = 0.12) {
-  mesh.scale.x = width * radius
-  mesh.visible = amount > 0.025
-  mesh.scale.y = Math.max(0.001, amount * 0.076)
-}
-
-// Blender samples every bone for every action. Keep only intentional motion so
-// that blinking, greeting and the wheel rotation never overwrite one another.
+// Blend limb channels independently of eyelids and articulation. Restore the
+// bind transform before each procedural adjustment so repeated poses never drift.
 export function bindPerformance(model: T.Object3D, clips: T.AnimationClip[], fox: boolean) {
   const mixer = new T.AnimationMixer(model)
-  function layer(name: string, tracks: string[]) {
+  const bone = (name: string) => model.getObjectByName(name)
+  function layer(name: string, pattern: RegExp) {
     const source = clips.find((c) => c.name === name)
     if (!source) return
     const clip = new T.AnimationClip(
       name,
       source.duration,
-      source.tracks.filter((t) => tracks.includes(t.name)),
+      source.tracks.filter((t) => pattern.test(t.name)),
     )
-    const action = mixer.clipAction(clip).play()
-    action.paused = true
-    return action
+    if (!clip.tracks.length) return
+    const a = mixer.clipAction(clip).play()
+    a.paused = true
+    return (t: number, weight = 1) => {
+      a.time = t
+      a.setEffectiveWeight(weight)
+    }
   }
-  const blink = layer('blink', ['eyes.scale'])
-  const idle = layer('idle', ['tail.quaternion', 'ear1.quaternion'])
-  const gesture = fox ? layer('wave', ['arm1.quaternion']) : layer('happy', ['body.scale'])
-  const head = model.getObjectByName('head')
-  const left = model.getObjectByName('arm-1')
-  const right = model.getObjectByName('arm1')
-  const ear = model.getObjectByName('ear-1')
-  const face = fox ? head : model.getObjectByName('body')
-  const mouth = new T.Mesh(
-    new T.SphereGeometry(1, 20, 12),
-    new T.MeshStandardMaterial({ color: 0x352036 }),
-  )
-  mouth.name = 'voice'
-  mouth.position.set(0, fox ? 0.423 : 1.094, fox ? 0.805 : 1.426)
-  mouth.scale.set(fox ? 0.102 : 0.147, 0.04, 0.015)
-  mouth.visible = false
-  face?.add(mouth)
-  const emotion = expressionTargets(model, fox)
-  const eyes = model.getObjectByName('eyes')
-  const eyeBase = eyes?.position.clone()
-  let blinkHeight = eyes?.scale.y ?? 1
-  const waveBase = new T.Quaternion()
+  const hands = /^(arm|elbow|hand|paw)/
+  const idle = layer('idle', /^(tail|ear)/)
+  const breath = layer('breathing', /^(chest|scarf)/)
+  const blink = layer('blink', /^eyes[.]scale/)
+  const wave = layer(fox ? 'wave' : 'happy', fox ? hands : /^body[.]scale/)
+  const point = layer('point_right', hands)
+  const hint = layer('give_hint', hands)
+  const clap = layer('clap', hands)
+  const celebrate = layer('celebrate', hands)
+  const goodbye = layer('goodbye', hands)
+  const eyes = bone('eyes')!,
+    gaze = bone('gaze')!,
+    jaw = bone('jaw')!,
+    head = bone('head')
+  const start = gaze.position.clone()
+  const accents = ['corner1', 'corner-1', 'brow1', 'brow-1']
+    .map((name) => bone(name)!)
+    .filter(Boolean)
+    .map((obj) => ({ obj, y: obj.position.y }))
+  let eyelid = 1
   return {
     apply(p: Pose) {
-      // Restore the last sampled orientation even when the mixer skips identical keyframes.
-      right?.quaternion.copy(waveBase)
-      if (blink) blink.time = fox ? p.foxBlink : p.tractorBlink
-      if (idle) idle.time = (p.time * 0.58) % idle.getClip().duration
-      if (gesture) gesture.time = fox ? p.wave : p.nod
-      if (eyes) eyes.scale.y = blinkHeight
+      const stretch = p.stretch
+      const playing = p.wave < 2
+      const bye = p.scene === 8
+      const aim =
+        ([2, 3, 5, 7].includes(p.scene) ? 1 : 0) *
+        smooth(p.age / 0.32) *
+        (1 - smooth((p.age - 1.8) / 0.6)) *
+        (1 - p.hint) *
+        (1 - p.joy)
+      const salute = playing ? 1 - smooth((p.wave - 1.62) / 0.38) : 0
+      const weight = p.joy * (1 - salute)
+      idle?.((p.time * 0.47) % 2)
+      breath?.((p.time * 0.41) % 2)
+      blink?.(fox ? p.foxBlink : p.tractorBlink)
+      wave?.(fox ? p.wave : p.nod, fox ? (bye ? 0 : salute) : 1)
+      goodbye?.(p.wave, bye ? salute : 0)
+      point?.(Math.min(1, p.age * 1.6), aim * (1 - salute))
+      hint?.(1, p.hint * (1 - salute))
+      celebrate?.(Math.min(1, p.age), stretch)
+      clap?.((p.time * 1.4) % 2, weight)
+      eyes.scale.y = eyelid
       mixer.update(0)
-      if (eyes && eyeBase) {
-        blinkHeight = eyes.scale.y
-        eyes.scale.y = blinkHeight * p.eyeHeight
-        eyes.position.x = eyeBase.x + (fox ? p.foxGaze : p.tractorGaze)
-        eyes.position.y = eyeBase.y + p.gazeHeight
-      }
-      emotion(p.joy, p.hint)
-      if (right) {
-        waveBase.copy(right.quaternion)
-        const lift = p.stretch * 1.47 + (1 - p.stretch) * p.hint * 0.81
-        right.rotation.z = Math.max(right.rotation.z, lift)
-      }
-      if (left) left.rotation.z = -p.stretch * 1.47
+      eyelid = eyes.scale.y
+      eyes.scale.y = eyelid * p.eyeHeight
+      gaze.position.set(
+        start.x + (fox ? p.foxGaze : -Math.abs(p.tractorGaze)) * 0.58,
+        start.y + p.gazeHeight * 0.54,
+        start.z,
+      )
+      const amount = fox ? p.foxMouth : p.tractorMouth
+      jaw.scale.set(p.mouthWidth, 1 + 5.4 * amount, 1)
+      for (const { obj, y } of accents)
+        obj.position.y = y + (obj.name.startsWith('brow') ? 0.035 * p.hint : 0.04 * p.joy)
       if (head) head.rotation.set(p.headPitch, p.headYaw, p.headTilt)
-      if (ear) ear.rotation.z = 0.105 * p.hint + 0.045 * Math.sin(p.time * 2.3)
-      setMouth(mouth, fox ? p.foxMouth : p.tractorMouth, p.mouthWidth, fox ? 0.102 : 0.147)
     },
     stop() {
       mixer.stopAllAction()
       mixer.uncacheRoot(model)
-      mouth.removeFromParent()
-      mouth.geometry.dispose()
-      mouth.material.dispose()
     },
   }
 }

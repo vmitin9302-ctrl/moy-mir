@@ -16,14 +16,15 @@ it('проекция пути Тоши соответствует смещени
 it('обе оси GLB вращают шины с учётом радиуса и останавливаются в конце пути', async () => {
   const bytes = await readFile(new URL('../../art/characters/tosha/tosha.glb', import.meta.url))
   const { scene, animations } = await new GLTFLoader().parseAsync(
-    bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '',
+    bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+    '',
   )
   const mixer = new AnimationMixer(scene)
   mixer.clipAction(animations.find((clip) => clip.name === 'blink')!).play()
   scene.scale.setScalar(0.78)
   const spin = bindWheels(scene)
   expect(spin).toBeDefined()
-  const axles = ['wheel_front', 'wheel_rear']
+  const axles = ['wheel_front', 'wheel_rear', 'wheel_trailer']
   function sample(distance: number) {
     mixer.update(0.02)
     spin!(distance)
@@ -45,8 +46,12 @@ it('обе оси GLB вращают шины с учётом радиуса и 
   const moving = sample(0.45)
   for (const [i, name] of axles.entries()) {
     const angle = scene.getObjectByName(name)!.rotation.x
-    expect(-angle * [0.456, 0.712][i] * scene.scale.x).toBeCloseTo(0.45)
+    expect(-angle * [0.456, 0.712, 0.37][i] * scene.scale.x).toBeCloseTo(0.45)
     expect(moving.get(name)!.distanceTo(initial.get(name)!)).toBeGreaterThan(0.05)
   }
+  spin!(0.42, 0.5)
+  expect(scene.getObjectByName('steer_front')!.rotation.y).toBeGreaterThan(0.1)
+  expect(scene.getObjectByName('trailer')!.rotation.y).toBeLessThan(0)
   expect(sample(0)).toEqual(initial)
+  expect(scene.getObjectByName('steer_front')!.rotation.y).toBeCloseTo(0)
 })

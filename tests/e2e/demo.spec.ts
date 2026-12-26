@@ -20,6 +20,13 @@ test('от классного урока до рекомендации', async (
     ]) {
       await page.setViewportSize({ width, height })
       await page.evaluate(() => document.fonts.ready)
+      if (id === 'lesson')
+        await page.evaluate(
+          () =>
+            new Promise<void>((resolve) =>
+              requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+            ),
+        )
       await page.screenshot({ path: 'test-results/' + id + width + '.png', fullPage: true })
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     }
@@ -32,6 +39,7 @@ test('от классного урока до рекомендации', async (
   await click('Начать урок', 'Лисёнок Лучик')
   await expect(page.getByRole('status')).toContainText('Лучик')
   await click('Дальше')
+  await expect(page.locator('.farm-world')).toHaveAttribute('data-live', 'true', { timeout: 15000 })
   await shots('lesson')
   await click(
     'Красное яблоко',

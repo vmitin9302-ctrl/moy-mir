@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, CircleUserRound, KeyRound, LogOut, X } from 'luc
 import { QRCodeSVG } from 'qrcode.react'
 import { roles, type SchoolSession } from '../../packages/contracts'
 import './school.css'
+import { WelcomeArt } from './Studio'
 
 type Mode = 'login' | 'activate' | 'reset' | 'change'
 export type SchoolActions = {
@@ -168,7 +169,11 @@ export function School({ children }: { children: (actions: SchoolActions) => Rea
       const response = challenge
         ? await post('mfa', { ticket: challenge.ticket, otp: field('otp') })
         : authenticating
-          ? await post('login', { login: field('login').trim(), password, enroll: fields.has('enroll') })
+          ? await post('login', {
+              login: field('login').trim(),
+              password,
+              enroll: fields.has('enroll'),
+            })
           : changing
             ? await post('password', { currentPassword: field('currentPassword'), password })
             : await post('activate', {
@@ -375,6 +380,7 @@ export function School({ children }: { children: (actions: SchoolActions) => Rea
       </header>
       <div className="school-card">
         <section className="school-welcome">
+          <WelcomeArt />
           <span className="over">Школа и дом</span>
           <strong>Учимся вместе</strong>
           <p>Уроки, домашние задания и дневник в одном месте.</p>

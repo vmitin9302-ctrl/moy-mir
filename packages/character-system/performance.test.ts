@@ -1,4 +1,3 @@
-import { Mesh } from 'three'
 import { it, expect } from 'vitest'
 import { readFile } from 'node:fs/promises'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -61,7 +60,7 @@ it.each(['luchik', 'tosha'])(
           : Math.abs(scene.getObjectByName('body')!.scale.y - 1),
       )
       blink = Math.min(blink, scene.getObjectByName('eyes')!.scale.y)
-      voice = Math.max(voice, scene.getObjectByName('voice')!.scale.y)
+      voice = Math.max(voice, (scene.getObjectByName('jaw')!.scale.y - 1) / 5.4)
     }
     expect(lift).toBeGreaterThan(fox ? 1 : 0.05)
     expect(blink).toBeLessThan(0.15)
@@ -103,26 +102,36 @@ it.each(['luchik', 'tosha'])(
     const actor = bindPerformance(scene, animations, fox)
     const clock = makeMotion(neutral)
     const eyes = scene.getObjectByName('eyes')!
-    const start = eyes.position.clone()
-    const expressions: Record<string, number[]> = {}
-    scene.traverse((mesh) => {
-      if (mesh instanceof Mesh && mesh.morphTargetDictionary)
-        for (const key of Object.keys(mesh.morphTargetDictionary))
-          expressions[key] = mesh.morphTargetInfluences!
-    })
+    const gaze = scene.getObjectByName('gaze')!
+    const start = gaze.position.clone()
+    const brow = scene.getObjectByName('brow1')!
+    const lip = scene.getObjectByName('corner1')!
+    const lower = brow.position.y,
+      neutralLip = lip.position.y
     for (let i = 0; i < 60; i++)
       actor.apply(clock.step({ ...neutral, mood: 'hint', speaking: fox ? 'tractor' : 'fox' }, 1 / 60))
-    expect((eyes.position.x - start.x) * (fox ? 1 : -1)).toBeGreaterThan(0.03)
-    if (fox) expect(expressions.curious[0]).toBeGreaterThan(0.98)
+    expect((gaze.position.x - start.x) * (fox ? 1 : -1)).toBeGreaterThan(0.017)
+    expect((brow.position.y - lower) / 0.035).toBeGreaterThan(0.98)
     for (let i = 0; i < 60; i++) actor.apply(clock.step({ ...neutral, mood: 'success' }, 1 / 60))
-    expect(expressions.smile[0]).toBeGreaterThan(0.98)
+    expect((lip.position.y - neutralLip) / 0.04).toBeGreaterThan(0.98)
     const height = eyes.scale.y
     for (let i = 0; i < 100; i++) actor.apply(clock.sample())
     expect(eyes.scale.y).toBeCloseTo(height)
     expect(height).toBeCloseTo(0.77)
     for (let i = 0; i < 120; i++) actor.apply(clock.step(neutral, 1 / 60))
-    expect(eyes.position.distanceTo(start)).toBeLessThan(0.001)
-    expect(expressions.smile[0]).toBeLessThan(0.001)
+    expect(gaze.position.distanceTo(start)).toBeLessThan(0.001)
+    expect((lip.position.y - neutralLip) / 0.04).toBeLessThan(0.001)
     actor.stop()
   },
 )
+
+it('скорость фразы управляет длительностью артикуляции', () => {
+  const say = (rate: number) => {
+    const clock = makeMotion(neutral)
+    for (let i = 0; i < 15; i++)
+      clock.step({ ...neutral, speaking: 'fox', speechWord: { index: 0, text: 'А', rate } }, 1 / 60)
+    return clock.sample().foxMouth
+  }
+  expect(say(0.65)).toBeGreaterThan(0.4)
+  expect(say(1.1)).toBeLessThan(0.1)
+})

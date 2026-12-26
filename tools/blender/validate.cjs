@@ -6,30 +6,69 @@ const assert = require('node:assert/strict')
 async function check(id, name, clips) {
   const folder = path.resolve(__dirname, '../../art/characters', id)
   const data = fs.readFileSync(path.join(folder, id + '.glb'))
-  const {issues, info} = await validator.validateBytes(new Uint8Array(data))
-  console.log(id, issues.numErrors, 'errors', issues.numWarnings, 'warnings', info.totalTriangleCount, 'triangles')
+  const { issues, info } = await validator.validateBytes(new Uint8Array(data))
+  console.log(
+    id,
+    issues.numErrors,
+    'errors',
+    issues.numWarnings,
+    'warnings',
+    info.totalTriangleCount,
+    'triangles',
+  )
   if (issues.numWarnings || issues.numErrors) console.log(issues.messages.slice(0, 6))
   assert.equal(issues.numErrors, 0)
+  assert.equal(issues.numWarnings, 0)
   const json = JSON.parse(data.toString('utf8', 20, 20 + data.readUInt32LE(12)))
-  assert.ok(json.skins.length)
-  assert.deepEqual(json.animations.map(a => a.name).sort(), clips.sort())
+  assert.equal(json.skins.length, 1)
+  const bones = json.skins[0].joints.map((i) => json.nodes[i].name)
+  for (const b of ['eyes', 'gaze', 'jaw', 'corner1', 'corner-1', 'brow1', 'brow-1'])
+    assert.ok(bones.includes(b))
+  assert.ok(info.totalTriangleCount <= (id === 'luchik' ? 32000 : 43000), 'triangle budget')
+  assert.ok(data.length < 2 * 1024 * 1024, 'GLB budget')
+  assert.deepEqual(json.animations.map((a) => a.name).sort(), clips.sort())
   for (const clip of json.animations) {
     assert.ok(clip.channels.length)
-    assert.ok(clip.samplers.some(s => json.accessors[s.input].count > 1))
+    assert.ok(clip.samplers.some((s) => json.accessors[s.input].count > 1))
   }
-  const meta = {id, name, version: id === 'tosha' ? '0.2.0' : '0.1.0', author: 'Мой мир', license: 'NOASSERTION',
-    animations: clips, bytes: data.length, dependencies: [], quality: ['standard'],
-    preview: ['front.png', 'side.png', 'back.png', 'pose.png']}
-  for (const file of [...meta.preview, id+'.blend', id+'.glb']) {
+  const meta = {
+    id,
+    name,
+    version: '0.14.0',
+    author: 'Мой мир',
+    license: 'NOASSERTION',
+    animations: clips,
+    bytes: data.length,
+    dependencies: [],
+    quality: ['standard', 'quiet'],
+    triangles: info.totalTriangleCount,
+    bones: bones.length,
+    preview: ['front.png', 'side.png', 'back.png', 'pose.png', 'quiet.webp'],
+  }
+  for (const file of [...meta.preview, id + '.blend', id + '.glb']) {
     const bytes = fs.readFileSync(path.join(folder, file))
     assert.ok(!/[a-z]:[\\/]Users[\\/]|\/home\/|\/Users\//i.test(bytes.toString('latin1')))
   }
   const target = path.join(folder, 'asset.json')
-  const content = JSON.stringify(meta, null, 2)+'\n'
-  if (!fs.existsSync(target) || fs.readFileSync(target,'utf8') !== content) fs.writeFileSync(target, content)
+  const content = JSON.stringify(meta, null, 2) + '\n'
+  if (!fs.existsSync(target) || fs.readFileSync(target, 'utf8') !== content)
+    fs.writeFileSync(target, content)
 }
 async function main() {
-  await check('luchik', 'Лучик', ['blink', 'idle', 'wave'])
-  await check('tosha', 'Тоша', ['blink','happy'])
+  await check(
+    'luchik',
+    'Лучик',
+    'idle breathing blink look_left look_right look_at_object walk run sit stand_up wave talk smile happy think surprise point_left point_right point_down clap celebrate give_hint goodbye'.split(
+      ' ',
+    ),
+  )
+  await check(
+    'tosha',
+    'Тоша',
+    'idle blink happy talk smile look_left look_right wave surprise drive'.split(' '),
+  )
 }
-main().catch(e=>{ console.error(e); process.exitCode=1 })
+main().catch((e) => {
+  console.error(e)
+  process.exitCode = 1
+})

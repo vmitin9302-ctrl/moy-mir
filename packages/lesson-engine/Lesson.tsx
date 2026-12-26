@@ -19,6 +19,7 @@ import { harvest } from '../../content/lessons/harvest'
 import { answer, complete, course, restore, start } from './engine'
 import { names, Produce } from './Produce'
 import { loadPreferences, preferencesStorageKey, savePreferences, type Preferences } from './preferences'
+import Graphics from './Graphics'
 import Board from './Board'
 import AAC from './AAC'
 import './lesson.css'
@@ -145,7 +146,17 @@ function Session({ home, progressKey, profile, onExit, onFinish }: Props & { pro
     <section
       data-board={preferences.board}
       data-theme={preferences.theme}
-      className={'mm-lesson' + (quiet ? ' mm-quiet' : '') + (large ? ' mm-large' : '')}
+      className={
+        'mm-lesson' +
+        (quiet ||
+        preferences.gentle ||
+        preferences.theme !== 'normal' ||
+        preferences.flat ||
+        preferences.quality === 'minimal'
+          ? ' mm-quiet'
+          : '') +
+        (large ? ' mm-large' : '')
+      }
       aria-label={harvest.title}
     >
       <div className="mm-bar">
@@ -177,14 +188,20 @@ function Session({ home, progressKey, profile, onExit, onFinish }: Props & { pro
           </button>
         )}
       </div>
-      <div className={'mm-stage ' + (done && !('items' in s) ? 'mm-story' : '')}>
+      <div
+        data-step={s.id}
+        data-large={preferences.magnify}
+        className={'mm-stage ' + (done && !('items' in s) ? 'mm-story' : '')}
+      >
         <Farm
+          prefs={preferences}
+          picked={p.picked}
           scene={s.id}
           speechWord={audio.word}
           speaking={audio.speaking ? (note.startsWith('Тоша') ? 'tractor' : 'fox') : null}
           mood={done && 'items' in s ? 'success' : note ? 'hint' : 'neutral'}
           paused={paused}
-          reduced={quiet}
+          reduced={quiet || preferences.theme !== 'normal'}
           onHero={(hero) =>
             tell(
               harvest.heroes[hero] + ': ' + (s.kind === 'intro' || s.kind === 'end' ? s.praise : s.hint),
@@ -192,11 +209,14 @@ function Session({ home, progressKey, profile, onExit, onFinish }: Props & { pro
           }
         />
         <div className="mm-paper">
-          <h1 tabIndex={-1} ref={heading}>
-            {s.title}
-          </h1>
-          <div role="status" className={done && 'items' in s ? 'mm-good' : ''}>
-            {message}
+          <div key={s.id} className="farm-prompt">
+            <h1 tabIndex={-1} ref={heading}>
+              {s.title}
+            </h1>
+            <div role="status" className={done && 'items' in s ? 'mm-good' : ''}>
+              {message}
+            </div>
+            {simple && !done && !note && <small>{s.hint}</small>}
           </div>
           {s.kind === 'sort' ? (
             <>
@@ -230,6 +250,7 @@ function Session({ home, progressKey, profile, onExit, onFinish }: Props & { pro
                     return (
                       <button
                         className="mm-tile"
+                        data-fruit={i}
                         key={i}
                         disabled={done || selected}
                         aria-pressed={selected}
@@ -254,7 +275,6 @@ function Session({ home, progressKey, profile, onExit, onFinish }: Props & { pro
               </>
             )
           )}
-          {simple && !done && !note && <small>{s.hint}</small>}
         </div>
       </div>
       {storageError && <div role="alert">Браузер не сохраняет ход занятия.</div>}
@@ -281,6 +301,7 @@ function Session({ home, progressKey, profile, onExit, onFinish }: Props & { pro
         )}
         <button
           ref={nextButton}
+          title={s.kind === 'intro' ? 'Пропустить вступление' : undefined}
           className="mm-primary"
           disabled={!done}
           onClick={() => (s.kind === 'end' ? leave(true) : go(p.index + 1))}
@@ -293,6 +314,7 @@ function Session({ home, progressKey, profile, onExit, onFinish }: Props & { pro
         <div className="mm-menu">
           <strong>Пауза</strong>
           <NarrationSettings farm audio={audio} prefs={preferences} change={changePreferences} />
+          <Graphics prefs={preferences} change={changePreferences} />
           <Board
             left={preferences.boardLeft}
             changeLeft={(boardLeft) => changePreferences({ boardLeft })}

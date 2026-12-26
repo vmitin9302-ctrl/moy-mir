@@ -6,6 +6,29 @@ import type { RouteGoal } from '../../packages/contracts/routes'
 import { analytics, coveredChildren, type Scope } from '../../packages/report/analytics'
 import { calendarDay } from '../../packages/report/progress'
 import './analytics.css'
+function Gauge({ value }: { value: number | null }) {
+  if (value === null) return null
+  return (
+    <svg
+      aria-hidden
+      className="an-gauge"
+      viewBox="0 0 50 50"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="5.5"
+    >
+      <circle cx="25" cy="25" r="20" opacity=".12" />
+      <circle
+        cx="25"
+        cy="25"
+        r="20"
+        pathLength="100"
+        strokeDasharray={value + ' 100'}
+        transform="rotate(-90 25 25)"
+      />
+    </svg>
+  )
+}
 
 type Props = { session: SchoolSession; pupil: Pupil; expire: () => void }
 type Data = { lessons: ScheduledLesson[]; goals: RouteGoal[] }
@@ -41,7 +64,18 @@ function Results({ data }: { data: Report }) {
         ].map(([title, now, before]) => (
           <div key={title}>
             <dt>{title}</dt>
-            <dd>{now}</dd>
+            <dd>
+              {now}
+              {title === 'Посещаемость' ? (
+                <Gauge value={current.attendance} />
+              ) : title === 'Освоено шагов' ? (
+                <Gauge
+                  value={
+                    current.routes.steps ? (100 * current.routes.completed) / current.routes.steps : null
+                  }
+                />
+              ) : null}
+            </dd>
             <dd>Ранее · {before}</dd>
           </div>
         ))}
@@ -88,8 +122,7 @@ function Results({ data }: { data: Report }) {
             })}
           </ol>
           <small>
-            Прочерк означает, что отметок нет. Для среднего балла учитываются только оценки от 2 до
-            5.
+            Прочерк означает, что отметок нет. Для среднего балла учитываются только оценки от 2 до 5.
           </small>
         </div>
         <div className="panel an-distribution">
@@ -110,11 +143,7 @@ function Results({ data }: { data: Report }) {
               {group.keys.map((key) => (
                 <div key={key}>
                   <span>{grades[key]}</span>
-                  <progress
-                    aria-label={grades[key]}
-                    max={group.n || 1}
-                    value={current.byGrade[key]}
-                  />
+                  <progress aria-label={grades[key]} max={group.n || 1} value={current.byGrade[key]} />
                   <b>{current.byGrade[key]}</b>
                 </div>
               ))}
@@ -163,12 +192,11 @@ function Results({ data }: { data: Report }) {
         <section className="panel">
           <h3>Посещение занятий</h3>
           <p>
-            Посещено {current.visited} из {current.marked} отмеченных. Опозданий ·{' '}
-            {current.byMark.late}.
+            Посещено {current.visited} из {current.marked} отмеченных. Опозданий · {current.byMark.late}.
           </p>
           <p>
-            Пропущено · {current.byMark.absent}. По уважительной причине · {current.byMark.excused}.
-            Без отметки · {current.scheduled - current.marked}.
+            Пропущено · {current.byMark.absent}. По уважительной причине · {current.byMark.excused}. Без
+            отметки · {current.scheduled - current.marked}.
           </p>
           <small>
             Опоздание считается посещением. В расчёт входят оба вида пропусков. Отменённые занятия
@@ -182,8 +210,8 @@ function Results({ data }: { data: Report }) {
           </p>
           <p>Освоено шагов · {steps(current.routes)}.</p>
           <small>
-            По каждой цели взята последняя оценка за период. Цели без оценки не меняют число
-            освоенных шагов.
+            По каждой цели взята последняя оценка за период. Цели без оценки не меняют число освоенных
+            шагов.
           </small>
         </section>
       </div>
@@ -194,11 +222,7 @@ function Results({ data }: { data: Report }) {
 export default function Analytics(props: Props) {
   return (
     <Panel
-      key={JSON.stringify([
-        props.session.context,
-        props.session.profile.schoolId,
-        props.pupil.child,
-      ])}
+      key={JSON.stringify([props.session.context, props.session.profile.schoolId, props.pupil.child])}
       {...props}
     />
   )
@@ -322,8 +346,8 @@ function Panel({ session, pupil, expire }: Props) {
         <>
           {scope === 'class' && (
             <p>
-              Доступно учеников · {report.pupilCount}. Групповое занятие учитывается один раз,
-              оценки и посещения — отдельно для каждого ученика.
+              Доступно учеников · {report.pupilCount}. Групповое занятие учитывается один раз, оценки и
+              посещения — отдельно для каждого ученика.
             </p>
           )}
           <Results data={report} />

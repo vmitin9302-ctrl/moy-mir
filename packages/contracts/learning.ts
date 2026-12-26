@@ -1,4 +1,21 @@
-export type Settings = {
+export const qualityModes = ['auto', 'minimal', 'low', 'medium', 'high'] as const
+export type GraphicsSettings = {
+  quality: (typeof qualityModes)[number]
+  effects: boolean
+  still: boolean
+  gentle: boolean
+  flat: boolean
+  magnify: boolean
+}
+export const visuals: GraphicsSettings = {
+  quality: 'auto',
+  effects: true,
+  still: false,
+  gentle: false,
+  flat: false,
+  magnify: false,
+}
+export type Settings = GraphicsSettings & {
   board: boolean
   large: boolean
   simple: boolean
@@ -10,6 +27,7 @@ export type Settings = {
 }
 export type LearningProfile = { settings: Settings; child: number; version: number }
 export const standard: Settings = {
+  ...visuals,
   board: false,
   large: false,
   simple: false,
@@ -24,6 +42,9 @@ export function validSettings(value: unknown): value is Settings {
   const s = value as Settings
   return (
     Object.keys(s).length === Object.keys(standard).length &&
+    Object.keys(standard).every((k) => Object.hasOwn(s, k)) &&
+    qualityModes.includes(s.quality) &&
+    [s.still, s.flat, s.effects, s.gentle, s.magnify].every((v) => typeof v === 'boolean') &&
     [s.board, s.large, s.simple, s.quiet, s.narrate].every((v) => typeof v === 'boolean') &&
     ['normal', 'calm', 'contrast'].includes(s.theme) &&
     [0.65, 0.9, 1.1].includes(s.rate) &&

@@ -1,6 +1,6 @@
 import * as T from 'three'
 
-export type SpeechWord = { index: number; text: string }
+export type SpeechWord = { index: number; text: string; rate?: number }
 
 // Word boundaries provide real onset times. Estimate syllables between those events.
 export function syllables(word?: SpeechWord | null) {

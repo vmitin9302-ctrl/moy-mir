@@ -1,11 +1,14 @@
 import { PersonalCards, type PersonalCard } from '../../packages/lesson-engine/personal'
 import { personalCards } from './cardMedia'
 import { Store, SunSnow, Palette, Fish } from 'lucide-react'
+import foxPicture from '../../art/characters/luchik/quiet.webp'
+import './island.css'
+const Island = lazy(() => import('./Island'))
 const CardEditor = lazy(() => import('./CardEditor'))
 import type { Created } from '../../packages/contracts/builder'
 import Learning, { applyProfile, profileFor } from './Learning'
 import { preferencesStorageKey } from '../../packages/lesson-engine/preferences'
-import { Footprints, Bus, BookMarked } from 'lucide-react'
+import { Footprints, Bus } from 'lucide-react'
 const Catalog = lazy(() => import('./Catalog'))
 const Builder = lazy(() => import('./Builder'))
 const CustomLesson = lazy(() => import('../../packages/lesson-engine/CustomLesson'))
@@ -51,6 +54,7 @@ const Lesson = lazy(() => import('../../packages/lesson-engine/Lesson'))
 import { library } from '../../content/lessons/library'
 import { Rocket, Trees, Apple, CaseUpper, Dices, Bell, X, Smile, Backpack } from 'lucide-react'
 import './library.css'
+import { WelcomeArt, SectionGlyph, LessonMini, DeskArt } from './Studio'
 const MoreLessons = lazy(() => import('../../packages/lesson-engine/MoreLessons'))
 const Messages = lazy(() => import('./Messages'))
 const topics: Record<string, { icon: typeof Apple; label: string; sample: string }> = {
@@ -161,6 +165,7 @@ function App({
   const [help, setHelp] = useState('Самостоятельно')
   const [error, fail] = useState(false)
   const [fileError, fileWarning] = useState(false)
+  const [island, explore] = useState(false)
   const [practice, train] = useState(false)
   const [busy, lock] = useState(false)
   const [done, finish] = useState(false)
@@ -285,7 +290,6 @@ function App({
     (practice ? 'practice' : home ? 'home-' + child : 'board-' + child)
   const storage = preferencesStorageKey(home || practice, preferenceId)
   const title = lesson.title
-  const Cover = material ? BookMarked : topics[lesson.id].icon
   const sample = material ? 'Прошли занятие «' + material.title + '».' : topics[lesson.id].sample
   const msg = conflict ? (
     <p role="alert">
@@ -301,6 +305,10 @@ function App({
     )
   )
   function leave(completed: boolean) {
+    if (island) {
+      show('desk')
+      return
+    }
     provide([])
     if (practice) {
       train(false)
@@ -310,7 +318,7 @@ function App({
     finish(completed)
     show('gate')
   }
-  async function startLesson() {
+  async function startLesson(toIsland = false) {
     if (session) {
       lock(true)
       try {
@@ -340,14 +348,44 @@ function App({
         lock(false)
       }
     } else provide(demoCards[storage] ?? [])
-    show('lesson')
+    if (toIsland) {
+      finish(false)
+      explore(true)
+    } else show('lesson')
   }
+  const islandProfile = session ? preferenceId : 'demo-island'
+  if (island && screen !== 'lesson')
+    return (
+      <Suspense fallback={<p>Открываем остров…</p>}>
+        <PersonalCards.Provider value={activeCards}>
+          <Island
+            storage={preferencesStorageKey(home, islandProfile)}
+            exit={() => {
+              provide([])
+              explore(false)
+              choose('harvest')
+              if (session) show('gate')
+            }}
+            open={(id) => {
+              choose(id)
+              show('lesson')
+            }}
+          />
+        </PersonalCards.Provider>
+      </Suspense>
+    )
   if (screen === 'lesson') {
     const Player = lesson.id === 'harvest' ? Lesson : MoreLessons
-    const id = practice ? 'practice' : home ? 'home-' + child + '-' + attempt : 'board-' + child
+    const id = island
+      ? 'island-' + islandProfile
+      : practice
+        ? 'practice'
+        : home
+          ? 'home-' + child + '-' + attempt
+          : 'board-' + child
     const shared = {
       progressKey: 'mm-' + (profile ? profile.schoolId + '-' : '') + id,
-      preferencesKey: preferenceId,
+      preferencesKey: island ? islandProfile : preferenceId,
       home: home || practice,
       onExit: () => leave(false),
       onFinish: () => leave(true),
@@ -561,6 +599,7 @@ function App({
       {!role ? (
         <>
           <section className="hero">
+            <WelcomeArt />
             <div>
               <span className="over">Школа и дом</span>
               <h1>
@@ -571,6 +610,11 @@ function App({
               <p>Я Лучик. Покажу, как проводить уроки и повторять их дома.</p>
             </div>
           </section>
+          <button className="island-entry" onClick={() => explore(true)}>
+            <img src={foxPicture} alt="" />
+            Остров приключений
+            <ArrowRight />
+          </button>
           <h2>Выберите роль</h2>
           <section className="roles">
             {profiles.map(({ id, Icon, copy }) => (
@@ -599,7 +643,7 @@ function App({
             <ArrowLeft />К урокам
           </button>
           <section className={'hero lesson-' + lesson.id}>
-            {lesson.id !== 'harvest' && <Cover aria-hidden className="lesson-art" />}
+            <LessonMini id={lesson.id} large />
             <div>
               <span className="over">{lesson.world}</span>
               <h1>{title}</h1>
@@ -615,7 +659,7 @@ function App({
                 : '5–7 минут'}
           </p>
           <p>{lesson.description} Темп можно менять по ходу занятия.</p>
-          <button className="primary" disabled={busy} onClick={startLesson}>
+          <button className="primary" disabled={busy} onClick={() => startLesson()}>
             <Play />
             Начать урок
           </button>
@@ -630,6 +674,7 @@ function App({
             </p>
           )}
           <div className="top">
+            <DeskArt role={role} />
             <h1>
               {teacher
                 ? 'Кабинет учителя'
@@ -665,6 +710,13 @@ function App({
               ))}
             </div>
           </div>
+          {session && selected && (teacher || home) && (
+            <button className="island-entry" disabled={busy} onClick={() => startLesson(true)}>
+              <img src={foxPicture} alt="" />
+              Остров приключений
+              <ArrowRight />
+            </button>
+          )}
           {!session && selected && (teacher || home) && (
             <details className="demo-preferences">
               <summary>Настройки ребёнка</summary>
@@ -720,6 +772,7 @@ function App({
                     }
                   }}
                 >
+                  <SectionGlyph name={name} />
                   {name}
                   {name === 'Сообщения' && unread > 0 && (
                     <span className="unread-pill" aria-label={'Непрочитано ' + unread}>
@@ -840,7 +893,7 @@ function App({
                     {teacher && (
                       <div className="lesson-options" role="group" aria-label="Выбор урока">
                         {library.map((item) => {
-                          const { icon: Icon, label } = topics[item.id]
+                          const { label } = topics[item.id]
                           return (
                             <button
                               type="button"
@@ -853,7 +906,7 @@ function App({
                                 finish(false)
                               }}
                             >
-                              <Icon aria-hidden size={23} />
+                              <LessonMini id={item.id} />
                               {label}
                             </button>
                           )
@@ -872,7 +925,7 @@ function App({
                       }}
                     >
                       <div className={'cover lesson-' + lesson.id}>
-                        {lesson.id !== 'harvest' && <Cover size={70} aria-hidden />}
+                        <LessonMini id={lesson.id} />
                       </div>
                       <div>
                         <span className="over">{lesson.world}</span>

@@ -3,6 +3,7 @@ import { Settings2, Check, Eye } from 'lucide-react'
 import type { Pupil, SchoolSession } from '../../packages/contracts'
 import { standard, type LearningProfile, type Settings } from '../../packages/contracts/learning'
 import { loadPreferences, savePreferences } from '../../packages/lesson-engine/preferences'
+import Graphics from '../../packages/lesson-engine/Graphics'
 import './learning.css'
 export async function profileFor(session: SchoolSession, child: number, update?: LearningProfile) {
   const response = await fetch('/api/learning', {
@@ -61,7 +62,7 @@ export default function Learning({
     profileFor(session, child)
       .then((row) => {
         if (alive) {
-          edit(row?.settings ?? local)
+          edit(row ? { ...standard, ...row.settings } : local)
           setVersion(row?.version ?? 0)
           loaded(true)
         }
@@ -127,6 +128,7 @@ export default function Learning({
         <div className="learn-cols">
           <fieldset disabled={busy} className="panel">
             <legend>Во время урока</legend>
+            <Graphics prefs={settings} change={change} />
             {toggles.map(([k, label]) => (
               <label key={k}>
                 <input

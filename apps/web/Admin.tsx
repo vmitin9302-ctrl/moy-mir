@@ -1,4 +1,5 @@
 import Catalog from './Catalog'
+import { DeskArt } from './Studio'
 import SchoolCalendar from './SchoolCalendar'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
@@ -237,6 +238,7 @@ export default function Admin({ session, logout, account, expire }: SchoolAction
         </button>
       </header>
       <div className="top">
+        <DeskArt role={platform ? 'admin' : 'director'} />
         <div>
           <div className="over">
             {platform

@@ -1,320 +1,286 @@
 import * as T from 'three'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import luchik from '../../art/characters/luchik/luchik.glb?url'
-import tosha from '../../art/characters/tosha/tosha.glb?url'
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import { approach, bindWheels, pitch, yaw } from './drive'
+import { loadActor, luchik, tosha } from './models'
+import { approach, bindWheels, yaw } from './drive'
+import { makeMotion, bindPerformance, type Signals } from './performance'
+import { studio, lightRig } from './garden'
+import { pasture, basket, appleTree, fruit, slope, tilt } from './orchard'
+import { harvest } from '../../content/lessons/harvest'
+import type { GraphicsSettings } from '../contracts/learning'
+import { qualityLevel } from '../lesson-engine/preferences'
 
-import { makeMotion, bindPerformance, setMouth, type Signals } from './performance'
-
-export function mount(canvas: HTMLCanvasElement, context: WebGL2RenderingContext, signals: Signals) {
+export function mount(
+  canvas: HTMLCanvasElement,
+  context: WebGL2RenderingContext,
+  signals: Signals,
+  prefs: GraphicsSettings,
+  ready: () => void,
+  failure: () => void,
+) {
+  const level = qualityLevel(prefs),
+    high = level === 'high',
+    lite = level === 'low'
   const renderer = new T.WebGLRenderer({ canvas, context, alpha: true, antialias: true })
+  canvas.dataset.quality = level
+  renderer.shadowMap.autoUpdate = false
   const scene = new T.Scene()
-  const camera = new T.OrthographicCamera(0, 1, 1, 0, 0.1, 8000)
-  camera.position.z = 4000
-  scene.add(new T.HemisphereLight(0xfffcfa, 0xffd7c7, 1.65))
-  const key = new T.DirectionalLight(0xfff9e7, 2.1)
-  key.position.set(-3, 6, 4)
-  const rim = new T.DirectionalLight(0xffefc8, 2.2)
-  rim.position.set(3, 3, -3)
-  scene.add(key, rim)
-
-  const sphere = new T.SphereGeometry(1, 28, 20)
-  const round = new RoundedBoxGeometry(2, 2, 2, 4, 0.36)
-  const tire = new T.CylinderGeometry(1, 1, 2, 36).rotateZ(Math.PI / 2)
-  const materials = new Map<string, T.MeshStandardMaterial>()
-  const geometries = new Set<T.BufferGeometry>()
-  function group(parent: T.Object3D, x = 0, y = 0, z = 0) {
-    const obj = new T.Group()
-    parent.add(obj)
-    obj.position.set(x, y, z)
-    return obj
-  }
-  function form(
-    parent: T.Object3D,
-    color: string,
-    x: number,
-    y: number,
-    z: number,
-    w: number,
-    h: number,
-    d: number,
-    geometry: T.BufferGeometry = sphere,
-  ) {
-    if (!materials.has(color))
-      materials.set(
-        color,
-        new T.MeshStandardMaterial({
-          color,
-          roughness: 0.65,
-          transparent: color === '#386443',
-          opacity: color === '#386443' ? 0.24 : 1,
-        }),
-      )
-    geometries.add(geometry)
-    const obj = new T.Mesh(geometry, materials.get(color))
-    obj.position.set(x, y, z)
-    obj.scale.set(w, h, d)
-    parent.add(obj)
-    return obj
-  }
-  const fur = '#ff8229',
-    cream = '#fff4da',
-    chocolate = '#7c3826',
-    ink = '#292335',
-    teal = '#09b6aa',
-    gold = '#ffb724'
-  function smile(parent: T.Object3D, y: number, z: number) {
-    const curve = new T.CatmullRomCurve3([
-      new T.Vector3(-0.16, 0.06, 0),
-      new T.Vector3(),
-      new T.Vector3(0.16, 0.06, 0),
-    ])
-    form(parent, ink, 0, y, z, 1, 1, 1, new T.TubeGeometry(curve, 14, 0.018, 8, false))
-  }
-  const eyes: { g: T.Group; x: number; y: number }[] = []
-  function eye(parent: T.Object3D, x: number, y: number, z: number) {
-    const g = group(parent, x, y, z)
-    eyes.push({ g, x, y })
-    form(g, ink, 0, 0, 0, 0.088, 0.126, 0.063)
-    form(g, '#ffffff', -0.027, 0.044, 0.056, 0.028, 0.028, 0.013)
-    form(g, cream, 0.029, -0.046, 0.057, 0.012, 0.012, 0.01)
-  }
-  const fox = group(scene)
-  form(fox, '#386443', 0, 0, -1, 1.06, 0.14, 0.02)
-  const body = group(fox)
-  body.rotation.y = 0.18
-  body.rotation.x = 0.075
-  const tail = group(body, -0.25, 0.38, -0.31)
-  form(tail, fur, -0.4, 0.16, 0, 0.54, 0.26, 0.27).rotation.z = -0.35
-  form(tail, cream, -0.76, 0.37, 0, 0.31, 0.23, 0.24).rotation.z = -0.65
-  form(body, fur, 0, 0.68, 0, 0.46, 0.57, 0.38)
-  form(body, cream, 0, 0.68, 0.235, 0.33, 0.45, 0.17)
-  const arms: T.Group[] = []
-  for (const s of [-1, 1]) {
-    form(body, chocolate, s * 0.235, 0.135, 0.1, 0.218, 0.137, 0.275)
-    const arm = group(body, s * 0.34, 0.92, 0.06)
-    arms.push(arm)
-    form(arm, fur, 0, -0.19, 0, 0.14, 0.265, 0.145)
-    form(arm, chocolate, 0, -0.41, 0, 0.135, 0.15, 0.153)
-  }
-  form(body, teal, 0, 1.07, 0.01, 0.53, 0.157, 0.46)
-  form(body, teal, 0.32, 0.9, 0.36, 0.105, 0.227, 0.08, round).rotation.z = 0.51
-  form(body, gold, 0.32, 1.06, 0.38, 0.092, 0.092, 0.064)
-  const head = group(body, 0, 1.57, 0.015)
-  form(head, fur, 0, 0.085, 0, 0.814, 0.665, 0.61)
-  const ears: T.Group[] = []
-  for (const s of [-1, 1]) {
-    const ear = group(head, s * 0.49, 0.46, -0.07)
-    ears.push(ear)
-    const profile = [
-      new T.Vector2(0.28, 0),
-      new T.Vector2(0.252, 0.21),
-      new T.Vector2(0.12, 0.52),
-      new T.Vector2(0.068, 0.59),
-      new T.Vector2(0, 0.61),
-    ]
-    const shell = new T.LatheGeometry(profile, 28)
-    form(ear, fur, 0, 0, 0, 1, 1, 0.73, shell)
-    form(ear, '#ffb396', 0, 0.025, 0.112, 0.65, 0.75, 0.47, shell)
-    form(head, cream, s * 0.314, -0.179, 0.31, 0.475, 0.282, 0.277).rotation.z = s * 0.12
-    form(head, '#fd9376', s * 0.505, -0.122, 0.564, 0.098, 0.044, 0.027)
-    eye(head, s * 0.291, 0.074, 0.559)
-    form(head, chocolate, s * 0.305, 0.283, 0.549, 0.079, 0.023, 0.019).rotation.z = -s * 0.16
-  }
-  form(head, cream, 0, -0.204, 0.525, 0.33, 0.202, 0.155)
-  form(head, ink, 0, -0.117, 0.69, 0.12, 0.078, 0.074)
-  smile(head, -0.269, 0.677)
-  form(head, fur, -0.095, 0.692, 0, 0.204, 0.084, 0.105).rotation.z = -0.62
-
-  const tractor = group(scene)
-  form(tractor, '#386443', 0, 0, -1.4, 1.22, 0.14, 0.02)
-  const chassis = group(tractor)
-  chassis.rotation.set(pitch, yaw, 0)
-  const cab = group(chassis)
-  form(cab, '#06887c', 0, 0.615, 0, 0.6, 0.267, 0.96, round)
-  form(cab, teal, 0, 1.08, -0.37, 0.63, 0.73, 0.572, round)
-  form(cab, '#fffbe6', 0, 1.426, 0.108, 0.559, 0.316, 0.139, round)
-  form(cab, '#95dfec', 0.565, 1.41, -0.411, 0.105, 0.32, 0.368, round)
-  form(cab, gold, 0, 1.832, -0.37, 0.738, 0.114, 0.682, round)
-  form(cab, teal, 0, 0.87, 0.678, 0.58, 0.337, 0.476, round)
-  form(cab, '#38536a', 0, 0.564, 1.128, 0.63, 0.084, 0.123, round)
-  form(cab, '#445766', 0.464, 1.353, 0.515, 0.047, 0.245, 0.047, round)
-  form(cab, '#445766', 0.464, 1.566, 0.515, 0.07, 0.062, 0.069, round)
-  smile(cab, 0.788, 1.157)
-  const wheels: T.Group[] = []
-  for (const s of [-1, 1]) {
-    eye(cab, s * 0.225, 1.48, 0.246)
-    form(cab, gold, s * 0.374, 0.986, 1.145, 0.132, 0.132, 0.071)
-    form(cab, '#fff6bd', s * 0.374, 0.986, 1.183, 0.098, 0.098, 0.062)
-    for (const rear of [true, false]) {
-      const r = rear ? 0.534 : 0.36
-      const wheel = group(chassis, 0.696 * s, r, rear ? -0.565 : 0.734)
-      wheel.scale.setScalar(r)
-      wheels.push(wheel)
-      form(wheel, '#26374b', 0, 0, 0, 0.36, 0.97, 0.97, tire)
-      form(wheel, '#34465c', 0, 0, 0, 0.423, 0.927, 0.927)
-      form(wheel, gold, s * 0.357, 0, 0, 0.149, 0.598, 0.598, tire)
-      form(wheel, cream, s * 0.485, 0, 0, 0.101, 0.304, 0.304, tire)
-      for (let i = 0; i < 12; i++) {
-        const a = (i * Math.PI) / 6
-        form(
-          wheel,
-          '#34465c',
-          0,
-          0.96 * Math.cos(a),
-          0.96 * Math.sin(a),
-          0.359,
-          0.086,
-          0.117,
-          round,
-        ).rotation.x = a
-      }
-    }
-  }
-
-  const tree = group(scene, 0, 0, -900)
-  form(tree, chocolate, 0, 0.66, 0, 0.123, 0.71, 0.13, round)
-  form(tree, '#62a535', 0.06, 1.49, 0, 0.63, 0.83, 0.55)
-  form(tree, '#79b637', -0.43, 1.21, 0.16, 0.55, 0.51, 0.43)
-  form(tree, '#79b637', 0.465, 1.24, 0.085, 0.482, 0.596, 0.397)
-  for (const [x, y] of [
-    [-0.5, 1.45],
-    [0.19, 1.68],
-    [0.6, 1.08],
-    [-0.21, 1.12],
-  ] as const)
-    form(tree, '#f04831', x, y, 0.545, 0.104, 0.111, 0.11)
-
-  let w = 0,
-    h = 0,
-    size = 1,
-    inset = 0
+  const camera = new T.OrthographicCamera(-10, 10, 5, -5, 0.1, 100)
+  camera.position.set(0, 48 * slope, 48 * Math.cos(tilt))
+  camera.lookAt(0, 0, 0)
+  scene.fog = new T.Fog(0xdcf6ff, 48, 72)
+  const darken = lightRig(scene, renderer, high)
+  const factory = studio(high, lite)
+  const fox = new T.Group(),
+    tractor = new T.Group(),
+    trees = new T.Group(),
+    bin = new T.Group(),
+    shades = new T.Group()
+  scene.add(fox, tractor, trees, bin, shades)
+  const weave = factory.batch(bin)
+  basket(weave)
+  const releaseBin = weave.finish()
+  const shade = factory.batch(shades)
+  shade.shadow(0, 0, 1.45, 1.2)
+  shade.shadow(0.04, 0.1, 0.95, 0.73)
+  const freeShade = shade.finish()
+  const tyres = new T.Group()
+  scene.add(tyres)
+  const under = factory.batch(tyres)
+  under.shadow(0, -0.44, 1.76, 2.65)
+  under.shadow(0, -2.44, 1.5, 1.61)
+  for (const side of [-1, 1])
+    for (const z of [-0.62, 0.85, -2.66]) under.shadow(side * 0.84, z, 0.45, 0.47)
+  const freeTyres = under.finish()
   const motion = makeMotion(signals)
-  let pose = motion.sample()
-  let last = performance.now(),
-    id = 0
-  const foxVoice = form(head, ink, 0, -0.25, 0.689, 0.12, 0.02, 0.013)
-  const cabVoice = form(cab, ink, 0, 0.805, 1.167, 0.12, 0.025, 0.013)
-  let disposed = false
-  let ground = 0
+  let zoom = 1,
+    pose = motion.sample(),
+    id = 0,
+    loaded = 0,
+    disposed = false,
+    last = performance.now(),
+    width = 0,
+    span = 0,
+    scale = 0,
+    framed = -1,
+    station = -1
+  const clean = [darken, releaseBin, freeShade, freeTyres]
+  let wind: ReturnType<typeof pasture> | undefined, unplant: (() => void) | undefined
   let spin: ReturnType<typeof bindWheels>
-  const cleanup: (() => void)[] = []
-  const updates: (() => void)[] = []
-  function load(url: string, parent: T.Group, original: T.Group, isFox: boolean) {
-    new GLTFLoader().load(
+  const actors: ReturnType<typeof bindPerformance>[] = []
+  function cast(url: string, parent: T.Group, isFox: boolean) {
+    loadActor(
       url,
       ({ scene: model, animations }) => {
-        const performance = bindPerformance(model, animations, isFox)
-        function release() {
-          performance.stop()
-          model.traverse((mesh) => {
-            if (mesh instanceof T.SkinnedMesh) mesh.skeleton.dispose()
-            if (mesh instanceof T.Mesh) {
-              mesh.geometry.dispose()
-              for (const m of [mesh.material].flat()) m.dispose()
+        const actor = bindPerformance(model, animations, isFox)
+        function dispose() {
+          actor.stop()
+          model.traverse((m) => {
+            if (m instanceof T.SkinnedMesh) m.skeleton.dispose()
+            if (m instanceof T.Mesh) {
+              m.geometry.dispose()
+              for (const a of [m.material].flat()) a.dispose()
             }
           })
         }
         if (disposed) {
-          release()
+          dispose()
           return
         }
-        cleanup.push(release)
-        model.scale.setScalar(isFox ? 0.76 : 0.78)
-        model.rotation.set(pitch, isFox ? 0.15 : yaw, 0)
-        if (!isFox) spin = bindWheels(model)
-        original.visible = false
+        clean.push(dispose)
+        actors.push(actor)
         parent.add(model)
-        updates.push(() => {
-          performance.apply(pose)
-          if (!isFox) model.rotation.x = pitch + pose.cabPitch
-        })
+        if (!isFox) spin = bindWheels(model)
+        if (++loaded === 2) {
+          draw(0)
+          ready()
+          last = performance.now()
+        }
       },
-      undefined,
       () => {
-        /* Keep the procedural character when the asset is unavailable. */
+        if (!disposed) failure()
       },
     )
   }
-  load(luchik, fox, body, true)
-  load(tosha, tractor, chassis, false)
-  function draw() {
-    const { time: clock, entry } = pose
-    const wave = Math.sin((pose.wave * Math.PI) / 2)
-    const nod = Math.sin((pose.nod * Math.PI) / 2)
-    head.rotation.set(pose.headPitch, pose.headYaw, pose.headTilt)
-    tail.rotation.z = 0.12 * Math.sin(clock * 2.4)
-    ears.forEach((e, i) => (e.rotation.z = (i ? -1 : 1) * (0.385 + 0.046 * Math.sin(clock * 2.4 + i))))
-    arms[0]!.rotation.z = -0.42 - pose.stretch * 1.47
-    arms[1]!.rotation.z =
-      0.42 + Math.max(pose.stretch * 1.47, pose.hint * 0.83, wave * (1.48 + 0.2 * Math.sin(clock * 10)))
-    eyes.forEach(({ g, x, y }, index) => {
-      g.position.x = x + (index < 2 ? pose.foxGaze : pose.tractorGaze)
-      g.position.y = y + pose.gazeHeight
-      g.scale.y =
-        pose.eyeHeight *
-        Math.min(1, 0.06 + Math.abs((index < 2 ? pose.foxBlink : pose.tractorBlink) - 1) * 4)
-    })
-    setMouth(foxVoice, pose.foxMouth, pose.mouthWidth)
-    setMouth(cabVoice, pose.tractorMouth, pose.mouthWidth)
-    const offset = entry * (inset + 1.4 * size)
-    const { distance, rise } = approach(offset)
-    tractor.position.set(w - inset + offset, ground + rise, 0)
-    cab.rotation.x = 0.08 * nod * Math.sin(pose.nod * 6) + pose.cabPitch
-    spin?.(distance / size)
-    wheels.forEach((o) => (o.rotation.x = -distance / (size * o.scale.x)))
+  const harvests: ReturnType<typeof fruit>[] = []
+  const times: number[] = []
+  function clearFruit() {
+    harvests.splice(0).forEach((v) => v.dispose())
+    times.length = 0
+  }
+  function setup() {
+    clearFruit()
+    station = signals.scene
+    const s = harvest.scenes.find((v) => v.id === station)!
+    trees.visible = [2, 3, 5].includes(station)
+    bin.visible = station === 4 || trees.visible || station === 7 || station === 8
+    if ('items' in s) {
+      for (const item of s.items) {
+        const apple = fruit(factory, item)
+        harvests.push(apple)
+        scene.add(apple.g)
+        times.push(0)
+      }
+    }
+  }
+  function layout() {
+    const w = Math.max(1, canvas.clientWidth),
+      h = Math.max(1, canvas.clientHeight)
+    width = (10 * w) / h
+    camera.left = -width / 2
+    camera.right = width / 2
+    camera.updateProjectionMatrix()
+    renderer.setPixelRatio(
+      Math.min(
+        devicePixelRatio,
+        high ? 1.7 : 1.25,
+        (lite ? 1080 : high ? 2560 : 1800) / w,
+        (lite ? 800 : 1440) / h,
+      ),
+    )
+    renderer.setSize(w, h, false)
+    span = Math.min(3.38, width * (width < 11 ? 0.274 : 0.16))
+    scale = Math.min(span * 0.438, prefs.magnify ? 1.46 : 1.13)
+    const root = canvas.closest<HTMLElement>('.mm-stage')!
+    root.style.setProperty('--step', (span * h) / 10 + 'px')
+    root.style.setProperty('--fruit', (Math.min(span * 0.96, scale * 1.92) * h) / 10 + 'px')
+    wind?.dispose()
+    wind = pasture(scene, factory, width, lite)
+    unplant?.()
+    const b = factory.batch(trees)
+    appleTree(b, span)
+    unplant = b.finish()
+    bin.position.set(0, 0.018, 17.8)
+    bin.scale.setScalar(Math.min(1.4, width * 0.109))
+    framed = -1
+  }
+  function draw(dt: number) {
+    // Reuse the shadow pass while the child is choosing. Characters have soft
+    // contact shadows, so their idle pose doesn't invalidate the garden.
+    if (station !== signals.scene || framed === -1) renderer.shadowMap.needsUpdate = true
+    if (station !== signals.scene) setup()
+    const still = prefs.still || prefs.gentle
+    const greeting = signals.scene === 1 || signals.scene === 8
+    const f = still ? 0 : pose.framing
+    // Ease during greetings only. The projection stays fixed throughout the choice.
+    const focus =
+      greeting && !still
+        ? 1 + 0.034 * Math.min(1, pose.age / 1.6) ** 2 * (3 - 2 * Math.min(1, pose.age / 1.6))
+        : 1
+    if (framed === -1 || focus !== zoom) {
+      framed = f
+      camera.zoom = zoom = focus
+      camera.updateProjectionMatrix()
+    }
+    const narrow = width < 11
+    const SF = Math.min((narrow ? 0.125 : 0.093) * width, 1.39 + f * 0.18)
+    const ST = Math.min((narrow ? 0.091 : 0.077) * width, 1.41 + f * 0.12)
+    const xf = -width * (narrow ? 0.298 : 0.355 - f * 0.104)
+    fox.position.set(xf, 0.024, narrow ? 16.32 : 17.65)
+    fox.scale.setScalar(SF)
+    fox.rotation.y = 0.235
+    shades.position.set(xf, 0.05, narrow ? 16.32 : 17.65)
+    shades.scale.copy(fox.scale)
+    const entry = prefs.gentle || station !== 1 ? 0 : pose.entry
+    const offset = entry * width * 0.41
+    const { distance } = approach(offset)
+    tractor.position.set(
+      width * (narrow ? 0.228 : 0.283 - f * 0.077) + offset,
+      0.025,
+      (narrow ? 16.26 : 17.38) - distance * Math.cos(yaw),
+    )
+    tractor.scale.setScalar(ST)
+    tractor.rotation.y = yaw
+    tyres.position.copy(tractor.position)
+    tyres.position.y = 0.06
+    tyres.scale.copy(tractor.scale)
+    tyres.rotation.y = yaw
+    for (const actor of actors) actor.apply(pose)
+    spin?.(distance / ST, entry, pose.cabPitch)
+    const relaxed = prefs.effects && !prefs.gentle && (greeting || station === 6)
+    wind?.wind(relaxed ? pose.time : 0)
+    trees.rotation.z =
+      prefs.effects && !prefs.gentle && signals.mood === 'success'
+        ? 0.009 * Math.sin(pose.time * 1.6)
+        : 0
+    for (let i = 0; i < harvests.length; i++) {
+      const obj = harvests[i].g
+      const sorting = station === 4
+      const j = sorting
+        ? i < (signals.picked?.length ?? 0)
+          ? i
+          : -1
+        : (signals.picked?.indexOf(i) ?? -1)
+      obj.visible = !sorting || i <= (signals.picked?.length ?? 0)
+      const prior = times[i]
+      const t = (times[i] = j < 0 ? 0 : prefs.gentle ? 1 : Math.min(1, times[i] + dt / 0.66))
+      if (prior !== t) renderer.shadowMap.needsUpdate = true
+      const u = t * t * (3 - 2 * t),
+        h = 1.67
+      const x = sorting ? 0 : (i - 1) * span
+      const size = bin.scale.x
+      obj.position.set(
+        T.MathUtils.lerp(x, ((j % 3) - 1) * 0.613 * size, u),
+        T.MathUtils.lerp(sorting ? 2.38 : h, size * (j === 1 ? 1.27 : 1.06), u) +
+          Math.sin(t * Math.PI) * 0.71,
+        7 + u * 10.96,
+      )
+      const hint =
+        signals.mood === 'hint' &&
+        ((station === 2 && i === 1) || (station === 7 && i === 0) || (station === 5 && i !== 1))
+      const boost = signals.hover === i || hint ? 1.095 : 1
+      obj.scale.setScalar(T.MathUtils.lerp(scale * boost, 0.49 * size, u))
+      obj.rotation.z =
+        ((sorting && i === 1) || (station === 7 && i === 0) ? -0.35 : 0.08 * (i - 1)) +
+        0.52 * Math.sin(t * Math.PI)
+    }
     renderer.render(scene, camera)
   }
-  function tick(now: number) {
-    id = requestAnimationFrame(tick)
-    if (document.hidden || signals.paused) {
+  let slow = 0,
+    sampled = 0
+  let next = 0
+  const interval = 1000 / (lite || prefs.gentle ? 30 : 60)
+  function frame(now: number) {
+    id = requestAnimationFrame(frame)
+    if (signals.paused || document.hidden || loaded !== 2) {
       last = now
       return
     }
-    if (now - last < 15) return
-    const framing = pose.framing
-    pose = motion.step(signals, (now - last) / 1000)
+    // Carry the fractional part forward on 90/120/144 Hz displays.
+    if (now + 1 < next || now <= last) return
+    next = (now - next > interval ? now : next) + interval
+    const dt = Math.min(0.08, (now - last) / 1000)
     last = now
-    if (framing !== pose.framing) layout()
-    for (const update of updates) update()
-    draw()
+    pose = motion.step(signals, dt * (prefs.gentle ? 0.68 : 1))
+    draw(dt)
+    if (prefs.quality === 'auto' && sampled < 100) {
+      sampled++
+      if (dt > 0.035) slow++
+      if (sampled === 100 && slow > 56) {
+        renderer.shadowMap.enabled = false
+        renderer.setPixelRatio(Math.min(1, 1100 / canvas.clientWidth))
+        canvas.dataset.adapted = 'true'
+      }
+    }
   }
-  function resize() {
-    w = Math.max(1, canvas.clientWidth)
-    h = Math.max(1, canvas.clientHeight)
-    camera.right = w
-    camera.top = h
-    camera.updateProjectionMatrix()
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5, 1920 / w, 1260 / h))
-    renderer.setSize(w, h, false)
-    layout()
-    draw()
-  }
-  function layout() {
-    const mobile = window.matchMedia('(max-width:680px)').matches
-    const greeting = pose.framing
-    inset = w * (mobile ? 0.195 : 0.11 + greeting * 0.14)
-    size = Math.min(inset * (mobile ? 0.78 : 0.78 - greeting * 0.25), (mobile ? 145 : h * 0.5) / 2.82)
-    const bottom = (mobile ? 0 : h * 0.05) + size * 0.13
-    fox.position.set(inset, bottom, 0)
-    fox.scale.setScalar(size)
-    ground = bottom
-    tractor.scale.setScalar(size)
-    tree.position.set(w * 0.065, h * 0.485, -900)
-    tree.scale.setScalar(Math.min(w * 0.114, h * 0.169))
-  }
-  resize()
-  const observer = new ResizeObserver(resize)
+  layout()
+  const observer = new ResizeObserver(() => {
+    if (!disposed) {
+      layout()
+      if (loaded === 2) draw(0)
+    }
+  })
   observer.observe(canvas)
-  id = requestAnimationFrame(tick)
+  cast(luchik, fox, true)
+  cast(tosha, tractor, false)
+  id = requestAnimationFrame(frame)
   return () => {
     disposed = true
-    cleanup.forEach((release) => release())
-    observer.disconnect()
     cancelAnimationFrame(id)
-    materials.forEach((m) => m.dispose())
-    geometries.forEach((g) => g.dispose())
+    observer.disconnect()
+    clearFruit()
+    wind?.dispose()
+    unplant?.()
+    clean.forEach((f) => f())
+    factory.dispose()
     renderer.dispose()
     renderer.forceContextLoss()
   }

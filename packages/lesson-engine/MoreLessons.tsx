@@ -5,7 +5,9 @@ import { library } from '../../content/lessons/library'
 import { symbols, type Picture } from '../../content/lessons/adventures'
 import { adventure, choose, initial, resume, solved } from './adventure'
 import { loadPreferences, preferencesStorageKey, savePreferences, type Preferences } from './preferences'
-import { PromptArt, Rocket, TileArt } from './AdventureArt'
+import { PromptArt, Rocket, TileArt, Workshop, model } from './AdventureArt'
+import { qualityLevel } from './preferences'
+import Graphics from './Graphics'
 import Board from './Board'
 import AAC from './AAC'
 import './lesson.css'
@@ -85,6 +87,22 @@ function Journey({
       ? symbols[animal] + '. Где ' + (animal === 'bird' ? 'его' : 'её') + ' дом?'
       : scene.text
   const prompt = scene.prompt?.[current]
+  const [missing, fallback] = useState(false)
+  const quality = qualityLevel(prefs)
+  const rich = !missing && quality !== 'minimal' && prefs.theme === 'normal'
+  const quiet = reduce || prefs.quiet || prefs.gentle || paused || !rich
+  const art = scene.prompt?.[Math.min(current, scene.prompt.length - 1)]
+  const season =
+    art && 'season' in art ? (done && art.next ? scene.solution[current - 1] : art.season) : undefined
+  const background = season && season !== 'winter' ? season : id
+  // Only request the next assembly stage. Existing lessons keep their offline cache.
+  useEffect(() => {
+    if (!rich || paused || !space || quality === 'low' || parts.length >= 3) return
+    const nextPart = new Image()
+    nextPart.decoding = 'async'
+    nextPart.src = model('rocket' + (parts.length + 1))
+  }, [quality, paused, rich, space, parts.length])
+  const stage = useRef<HTMLDivElement>(null)
   const task =
     prompt && scene.prompt!.length > 1
       ? 'cue' in prompt
@@ -133,10 +151,41 @@ function Journey({
     paused,
     prefs,
   )
-  function select(item: Picture) {
+  function select(item: Picture, source: HTMLButtonElement) {
     const result = choose(scene, p, item)
     if (result === p) tell('Попробуем ещё раз. ' + scene.hint)
     else {
+      if (rich && space && scene.part && !quiet && quality !== 'low') {
+        const target = stage.current?.querySelector('.rocket-box svg')?.getBoundingClientRect()
+        const start = source.querySelector('svg')?.getBoundingClientRect()
+        if (target && start && stage.current) {
+          const origin = stage.current.getBoundingClientRect()
+          const chip = new Image()
+          chip.src = model(item)
+          chip.alt = ''
+          chip.className = 'flying-chip'
+          chip.width = chip.height = start.height
+          chip.style.left = start.left + (start.width - start.height) / 2 - origin.left + 'px'
+          chip.style.top = start.top - origin.top + 'px'
+          stage.current.appendChild(chip)
+          const x = target.left + target.width / 2 - start.left - start.width / 2
+          const y =
+            target.top +
+            target.height * (item === 'triangle' ? 0.23 : 0.59) -
+            start.top -
+            start.height / 2
+          const scale = (target.height * (item === 'circle' ? 0.36 : 0.62)) / start.height
+          const flight = chip.animate(
+            [
+              { transform: 'none' },
+              { transform: `translate(${x}px,${y}px) scale(${scale})`, offset: 0.85 },
+              { transform: `translate(${x}px,${y}px) scale(${scale})`, opacity: 0 },
+            ],
+            { duration: 380, easing: 'ease-out' },
+          )
+          flight.onfinish = flight.oncancel = () => chip.remove()
+        }
+      }
       move(result)
       tell('')
     }
@@ -164,11 +213,14 @@ function Journey({
     <section
       data-board={prefs.board}
       data-theme={prefs.theme}
+      data-workshop={rich}
+      data-effects={prefs.effects && quality !== 'low' && prefs.theme === 'normal'}
+      data-magnify={prefs.magnify}
       className={
         'mm-lesson adventure ' +
         (space ? 'space' : id === 'habitats' ? 'woods' : id) +
         (prefs.large ? ' mm-large' : '') +
-        (reduce || prefs.quiet || paused ? ' mm-quiet' : '')
+        (quiet ? ' mm-quiet' : '')
       }
       aria-label={library.find((l) => l.id === id)?.title}
     >
@@ -201,74 +253,79 @@ function Journey({
           </button>
         )}
       </div>
-      <div className="adventure-stage">
-        <div className="mm-paper">
-          <h1 ref={heading} tabIndex={-1}>
-            {scene.title}
-          </h1>
-          <div className={done ? 'mm-good' : ''} role="status">
-            {message}
-          </div>
-          {space ? (
-            <div className={'rocket-box' + (scene.pattern ? ' small' : '')}>
-              <Rocket parts={parts} launch={last && done} />
+      <div ref={stage} className="adventure-stage" onError={() => fallback(true)}>
+        {rich && <img alt="" className="workshop-backdrop" src={model(background)} />}
+        <Workshop.Provider value={rich}>
+          <div className="mm-paper">
+            <div key={p.index} className="workshop-note">
+              <h1 ref={heading} tabIndex={-1}>
+                {scene.title}
+              </h1>
+              <div className={done ? 'mm-good' : ''} role="status">
+                {message}
+              </div>
             </div>
-          ) : scene.prompt ? (
-            <PromptArt key={round} scene={scene} current={current} />
-          ) : (
-            <div className="animal-path">
-              {scene.animals?.map((a, i) => (
-                <div
-                  key={a}
-                  className={i < current ? 'home' : i === current ? 'now' : 'waiting'}
-                  role="img"
-                  aria-label={
-                    symbols[a] + (i < current ? ' дома' : i === current ? ' ищет дом' : ' ждёт')
-                  }
-                >
-                  {i < current && <TileArt item={scene.solution[i]} />}
-                  <TileArt item={a} />
-                </div>
-              ))}
-            </div>
-          )}
-          {scene.pattern && (
-            <div
-              className="shape-path"
-              role="img"
-              aria-label={[...scene.pattern, ...p.answers].map((k) => symbols[k]).join(', ')}
-            >
-              {scene.pattern.map((item, i) => (
-                <TileArt key={i} item={item} />
-              ))}
-              {scene.solution.map((_, i) =>
-                p.answers[i] ? (
-                  <TileArt key={'done' + i} item={p.answers[i]} />
-                ) : (
-                  <span key={'todo' + i}>{current === i ? '?' : '·'}</span>
-                ),
-              )}
-            </div>
-          )}
-          <div className="mm-line">
-            {scene.options.map((item) => (
-              <button
-                key={item}
-                className="mm-tile"
-                aria-label={symbols[item]}
-                disabled={done}
-                onClick={() => select(item)}
+            {space ? (
+              <div className={'rocket-box' + (scene.pattern ? ' small' : '')}>
+                <Rocket parts={parts} launch={last && done} />
+              </div>
+            ) : scene.prompt ? (
+              <PromptArt key={round} scene={scene} current={current} />
+            ) : (
+              <div className="animal-path">
+                {scene.animals?.map((a, i) => (
+                  <div
+                    key={a}
+                    className={i < current ? 'home' : i === current ? 'now' : 'waiting'}
+                    role="img"
+                    aria-label={
+                      symbols[a] + (i < current ? ' дома' : i === current ? ' ищет дом' : ' ждёт')
+                    }
+                  >
+                    {i < current && <TileArt item={scene.solution[i]} />}
+                    <TileArt item={a} />
+                  </div>
+                ))}
+              </div>
+            )}
+            {scene.pattern && (
+              <div
+                className="shape-path"
+                role="img"
+                aria-label={[...scene.pattern, ...p.answers].map((k) => symbols[k]).join(', ')}
               >
-                <div>
-                  <TileArt item={item} />
-                  {!space && !scene.prompt && <span>{symbols[item]}</span>}
-                </div>
-                {p.answers.includes(item) && <Check />}
-              </button>
-            ))}
+                {scene.pattern.map((item, i) => (
+                  <TileArt key={i} item={item} />
+                ))}
+                {scene.solution.map((_, i) =>
+                  p.answers[i] ? (
+                    <TileArt key={'done' + i} item={p.answers[i]} />
+                  ) : (
+                    <span key={'todo' + i}>{current === i ? '?' : '·'}</span>
+                  ),
+                )}
+              </div>
+            )}
+            <div className="mm-line">
+              {scene.options.map((item) => (
+                <button
+                  key={item}
+                  className="mm-tile"
+                  aria-label={symbols[item]}
+                  disabled={done}
+                  onClick={(event) => select(item, event.currentTarget)}
+                >
+                  <div>
+                    <TileArt item={item} />
+                    {!space && !scene.prompt && <span>{symbols[item]}</span>}
+                  </div>
+                  {p.answers.includes(item) && <Check />}
+                </button>
+              ))}
+            </div>
+            {prefs.simple && !done && !feedback && <small>{scene.hint}</small>}
           </div>
-          {prefs.simple && !done && !feedback && <small>{scene.hint}</small>}
-        </div>
+        </Workshop.Provider>
       </div>
       {error && <small role="alert">Браузер не сохранил изменения.</small>}
       {(audio.failed || (prefs.narrate && !audio.selected)) && (
@@ -306,6 +363,7 @@ function Journey({
             enabled={prefs.board}
             change={(board) => setPref({ board })}
           />
+          <Graphics prefs={prefs} change={setPref} />
           <AAC volume={prefs.volume} voice={prefs.voice} rate={prefs.rate} />
           <label>
             <input

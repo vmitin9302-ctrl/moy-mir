@@ -1,23 +1,47 @@
 {
   "id": "luchik",
   "name": "Лучик",
-  "version": "0.1.0",
+  "version": "0.14.0",
   "author": "Мой мир",
   "license": "NOASSERTION",
   "animations": [
     "blink",
+    "breathing",
+    "celebrate",
+    "clap",
+    "give_hint",
+    "goodbye",
+    "happy",
     "idle",
+    "look_at_object",
+    "look_left",
+    "look_right",
+    "point_down",
+    "point_left",
+    "point_right",
+    "run",
+    "sit",
+    "smile",
+    "stand_up",
+    "surprise",
+    "talk",
+    "think",
+    "walk",
     "wave"
   ],
-  "bytes": 781292,
+  "bytes": 953372,
   "dependencies": [],
   "quality": [
-    "standard"
+    "standard",
+    "quiet"
   ],
+  "triangles": 29964,
+  "bones": 25,
   "preview": [
     "front.png",
     "side.png",
     "back.png",
-    "pose.png"
+    "pose.png",
+    "quiet.webp"
   ]
 }

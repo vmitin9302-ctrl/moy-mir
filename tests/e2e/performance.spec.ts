@@ -5,7 +5,8 @@ test('отрисовка фермы и режим паузы', async ({ page }) 
     const api = WebGL2RenderingContext.prototype
     const clear = api.clear
     api.clear = function (mask) {
-      if (mask & this.COLOR_BUFFER_BIT) performance.mark('farm-clear')
+      if (mask & this.COLOR_BUFFER_BIT && !this.getParameter(this.DRAW_FRAMEBUFFER_BINDING))
+        performance.mark('farm-clear')
       return clear.call(this, mask)
     }
   })
@@ -24,7 +25,7 @@ test('отрисовка фермы и режим паузы', async ({ page }) 
     await new Promise((resolve) => setTimeout(resolve, 3000))
     return (performance.getEntriesByName('farm-clear').length * 1000) / (performance.now() - start)
   })
-  console.log('WebGL clears/s', frames.toFixed(1))
+  console.log('WebGL main framebuffer clears/s', frames.toFixed(1))
   expect(frames).toBeGreaterThan(0)
   await page.getByRole('button', { name: 'Пауза и настройки' }).click()
   await page.waitForTimeout(200)

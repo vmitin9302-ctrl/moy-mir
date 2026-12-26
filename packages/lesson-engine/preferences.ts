@@ -1,4 +1,15 @@
-export type Preferences = {
+import { qualityModes, visuals, type GraphicsSettings } from '../contracts/learning'
+export function qualityLevel(p: GraphicsSettings): Exclude<GraphicsSettings['quality'], 'auto'> {
+  if (p.flat || p.quality === 'minimal') return 'minimal'
+  if (p.quality !== 'auto') return p.quality
+  const hw = globalThis.navigator as Navigator & { deviceMemory?: number }
+  if (!globalThis.WebGL2RenderingContext || !hw) return 'minimal'
+  const memory = hw.deviceMemory ?? 6,
+    cores = hw.hardwareConcurrency || 4
+  if (memory <= 2 || cores < 4) return 'low'
+  return cores >= 8 && memory >= 8 && !matchMedia('(pointer:coarse)').matches ? 'high' : 'medium'
+}
+export type Preferences = GraphicsSettings & {
   boardLeft: boolean
   board: boolean
   theme: 'normal' | 'calm' | 'contrast'
@@ -14,6 +25,7 @@ export type Preferences = {
 
 function defaults(): Preferences {
   return {
+    ...visuals,
     boardLeft: false,
     board: false,
     theme: 'normal',
@@ -41,6 +53,12 @@ export function loadPreferences(key: string): Preferences {
     if (!raw) return defaults()
     const saved = JSON.parse(raw)
     return {
+      quality: qualityModes.includes(saved.quality) ? saved.quality : 'auto',
+      flat: saved.flat === true,
+      still: saved.still === true,
+      gentle: saved.gentle === true,
+      effects: saved.effects !== false,
+      magnify: saved.magnify === true,
       boardLeft: saved.boardLeft === true,
       board: saved.board === true,
       theme: ['calm', 'contrast'].includes(saved.theme) ? saved.theme : 'normal',

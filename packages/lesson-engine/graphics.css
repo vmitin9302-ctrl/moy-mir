@@ -1,0 +1,33 @@
+.mm-graphics {
+  border: 1px solid currentColor;
+  border-radius: 18px;
+  padding: 4px 14px;
+  max-width: 100%;
+  min-width: 0;
+}
+.mm-graphics summary {
+  padding: 12px 2px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.mm-graphics label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-height: 48px;
+}
+.mm-graphics select {
+  max-width: 100%;
+  min-width: 0;
+}
+.mm-graphics input {
+  width: 22px;
+  height: 22px;
+}
+.mm-graphics[open] {
+  padding-bottom: 16px;
+}
+.mm-lesson .mm-graphics[open] label {
+  justify-content: flex-start;
+}

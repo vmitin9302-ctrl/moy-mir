@@ -2,6 +2,24 @@ import { AttachmentPicker, DownloadFile, readAttachments } from './Attachments'
 import { useState } from 'react'
 import { categories, roles, type DiaryOptions, type Entry, type Kind } from '../../packages/contracts'
 import './diary.css'
+import { LessonMini } from './Studio'
+import { BookOpenCheck, House, NotebookPen, CheckCheck, Lightbulb, MessageCircle } from 'lucide-react'
+const stamps = {
+  school: BookOpenCheck,
+  task: House,
+  note: NotebookPen,
+  result: CheckCheck,
+  tip: Lightbulb,
+  reply: MessageCircle,
+}
+function EntryStamp({ kind }: { kind: Kind }) {
+  const Icon = stamps[kind]
+  return (
+    <span className={'entry-stamp stamp-' + kind} aria-hidden>
+      <Icon size={18} />
+    </span>
+  )
+}
 
 const labels = {
   school: 'Урок в классе',
@@ -72,7 +90,12 @@ export function Diary({ list, busy, school, context, schoolId, submit }: Props) 
           </select>
         </div>
       )}
-      {!list.length && <p>Здесь появятся записи и результаты занятий.</p>}
+      {!list.length && (
+        <div className="diary-empty">
+          <LessonMini id="custom" />
+          <p>Здесь появятся записи и результаты занятий.</p>
+        </div>
+      )}
       {!!list.length && !groups.length && <p role="status">Таких записей нет.</p>}
       {groups.map((group) => (
         <div className="diary-thread" key={group[0].id}>
@@ -87,7 +110,10 @@ export function Diary({ list, busy, school, context, schoolId, submit }: Props) 
                   {e.visibility === 'staff' && <b>Только сотрудники</b>}
                 </div>
               )}
-              <strong>{e.replyTo ? 'Ответ' : labels[e.kind]}</strong>
+              <strong>
+                <EntryStamp kind={e.kind} />
+                {e.replyTo ? 'Ответ' : labels[e.kind]}
+              </strong>
               {e.replyTo && <blockquote>{lookup.get(e.replyTo)?.body.slice(0, 100)}</blockquote>}
               <div>{e.body}</div>
               {context &&

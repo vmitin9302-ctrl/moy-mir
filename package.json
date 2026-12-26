@@ -4,6 +4,7 @@
   "type": "module",
   "packageManager": "pnpm@11.25.0",
   "scripts": {
+    "art:pack": "node tools/blender/pack.mjs",
     "push:setup": "node apps/api/setup-push.mjs",
     "db:setup": "node packages/database/cli.mjs setup",
     "account": "node packages/database/cli.mjs",
@@ -37,6 +38,7 @@
     "@types/react-dom": "19.3.0",
     "@types/three": "0.188.0",
     "@types/web-push": "3.6.4",
+    "meshoptimizer": "1.1.1",
     "typescript": "7.1.2",
     "vite": "8.4.6",
     "vitest": "5.1.2"

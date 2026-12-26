@@ -1,5 +1,6 @@
 import { it, expect, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { visuals } from '../contracts/learning'
 import Farm from './Farm'
 
 it('В спокойном режиме доступны две статичные иллюстрации и один индикатор речи', () => {
@@ -7,6 +8,8 @@ it('В спокойном режиме доступны две статичны�
   try {
     const html = renderToStaticMarkup(
       <Farm
+        picked={[]}
+        prefs={visuals}
         scene={2}
         paused={false}
         reduced

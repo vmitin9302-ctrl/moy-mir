@@ -549,7 +549,11 @@ function PupilWeek({ session, pupil, expire }: Props) {
                                 disabled={busy}
                                 onChange={(event) => {
                                   const mark = event.target.value as Mark | ''
-                                  void request({ kind: 'attendance', ...target(l), mark: mark || null })
+                                  void request({
+                                    kind: 'attendance',
+                                    ...target(l),
+                                    mark: mark || null,
+                                  })
                                 }}
                               >
                                 <option value="">{l.mark ? 'Снять отметку' : 'Нет отметки'}</option>
@@ -598,6 +602,20 @@ function PupilWeek({ session, pupil, expire }: Props) {
             <small>
               {pupil.name} · {pupil.className}
             </small>
+            {active.length > 0 && (
+              <div className="week-summary">
+                <b>Занятий · {active.length}</b>
+                <div aria-hidden className="week-chart">
+                  {[
+                    ...marks.map((mark) => active.filter((l) => l.mark === mark).length),
+                    pending,
+                    future,
+                  ].map((count, i) => (
+                    <i key={i} style={{ flex: count }} />
+                  ))}
+                </div>
+              </div>
+            )}
             <dl>
               {marks.map((mark) => (
                 <div key={mark}>

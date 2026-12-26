@@ -252,3 +252,228 @@
     min-height: 2.9em;
   }
 }
+
+.custom-stage .custom-glyph {
+  display: inline-block;
+  vertical-align: middle;
+  width: 1.25em;
+  height: 1.25em;
+  object-fit: contain;
+  pointer-events: none;
+}
+.custom-stage h1 .custom-glyph {
+  width: 1.75em;
+  height: 1.75em;
+}
+.custom-options .custom-glyph,
+.match-grid [data-card] .custom-glyph {
+  width: 2.5em;
+  height: 2.5em;
+}
+.custom-lesson[data-illustrated='true'] .custom-stage {
+  padding-block: clamp(10px, 2dvh, 24px);
+}
+.custom-lesson[data-illustrated='true'] .mm-paper {
+  background: #fffaf0;
+  border-color: white;
+  box-shadow:
+    inset 0 -0.18em #ffeaca,
+    0 0.24em #b07445,
+    0.1em 0.8em 1em #4c332435;
+  padding: 0.84em 1.2em;
+  gap: 0.45em;
+}
+.custom-lesson[data-illustrated='true'] .mm-paper > small:first-child {
+  color: #145f5c;
+  font-weight: 900;
+}
+.custom-hero img {
+  height: clamp(96px, 21dvh, 330px);
+  max-width: 100%;
+  display: block;
+  object-fit: contain;
+  filter: drop-shadow(0 0.29em 0.17em #633f2129);
+}
+.custom-lesson[data-illustrated='true'] .custom-glyph {
+  filter: drop-shadow(0 0.115em 0.07em #704c342b);
+}
+.custom-lesson[data-illustrated='true'] .mm-paper:has(.match-grid) .custom-hero img {
+  height: auto;
+  width: min(100%, 13em);
+}
+.custom-lesson[data-illustrated='true'] .custom-options button:not(.farm-hit),
+.custom-lesson[data-illustrated='true'] .match-grid button[data-card]:not(.farm-hit) {
+  padding: 0.28em 0.52em;
+  border-color: #e9ceaa;
+  box-shadow:
+    inset 0 -0.11em #fff0d9,
+    0 0.16em #d79b64;
+  transition: transform 0.17s ease;
+}
+.custom-lesson[data-illustrated='true'] .custom-options button[data-number='true']:not(.farm-hit) span {
+  font-size: 1.72em;
+  line-height: 1.12;
+  color: #125e60;
+  font-weight: 950;
+  text-shadow: 0 0.055em #a1d9c3;
+}
+.custom-lesson[data-illustrated='true']
+  .custom-options:has([data-number='true']):has(button:nth-child(3):last-child) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.custom-lesson[data-illustrated='true']
+  .custom-options:has([data-number='true']):has(button:nth-child(3):last-child)
+  button {
+  grid-column: auto;
+}
+.custom-lesson[data-illustrated='true']
+  .match-grid
+  button[data-card][aria-pressed='true']:not(.farm-hit) {
+  border-color: #af6415;
+}
+.custom-lesson[data-illustrated='true'] .match-grid button[data-card]:disabled:not(.farm-hit),
+.custom-lesson[data-illustrated='true'] .custom-options button[aria-pressed='true']:not(.farm-hit) {
+  border-color: #167669;
+  box-shadow: 0 0.14em #197e74;
+}
+.custom-lesson[data-magnify='true'] .custom-hero :is(img, svg) {
+  height: clamp(136px, 27dvh, 390px);
+}
+.custom-lesson[data-magnify='true'] .custom-photo {
+  max-height: 38dvh;
+}
+.custom-lesson[data-magnify='true'] :is(.custom-options, .match-grid [data-card], h1) .custom-glyph {
+  width: 3.3em;
+  height: 3.3em;
+  max-width: 100%;
+}
+.custom-lesson[data-effects='false'] .custom-scenery {
+  opacity: 0.48;
+}
+.custom-lesson[data-theme='normal'] .custom-stage[data-counting='true'] {
+  background: #244279;
+}
+.custom-lesson .custom-stage[data-counting='true'] .custom-scenery {
+  display: none;
+}
+.custom-lesson[data-theme='contrast'] .mm-paper .custom-options button:not(.farm-hit) {
+  border-color: #10213a;
+  box-shadow: none;
+}
+@media (max-width: 979px) {
+  .custom-lesson[data-illustrated='true'] .mm-paper:has(.match-grid) .custom-hero img {
+    height: 13dvh;
+  }
+  .custom-lesson[data-illustrated='true'] .mm-paper {
+    padding: 0.66em 0.5em;
+  }
+  .custom-stage img.custom-scenery {
+    object-fit: cover;
+    object-position: 11% center;
+  }
+  .custom-lesson .match-grid [data-card] .custom-glyph {
+    display: block;
+    margin: auto;
+  }
+  .custom-lesson .match-grid button:not(.farm-hit) {
+    padding: 0.22em;
+  }
+  .custom-lesson .match-grid [data-card] {
+    position: relative;
+  }
+  .custom-lesson .match-grid [data-card] > svg {
+    position: absolute;
+    top: 0.22em;
+    right: 0.23em;
+  }
+}
+@media (max-width: 600px) {
+  .custom-stage .custom-options .custom-glyph {
+    width: 2.1em;
+    height: 2.1em;
+  }
+}
+@media (max-height: 760px) and (min-width: 980px) {
+  .custom-lesson[data-illustrated='true'] .custom-stage:not(:has(.match-grid)) .custom-hero img {
+    height: 16dvh;
+  }
+  .custom-lesson[data-illustrated='true'] .mm-paper {
+    gap: 0.35em;
+  }
+}
+
+.custom-orbits {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+@media (min-width: 980px) and (min-aspect-ratio: 8/5) {
+  .custom-lesson[data-illustrated='true']:not([data-magnify='true'])
+    .preview-route
+    ~ .custom-stage:not(:has(.match-grid))
+    .custom-hero
+    img {
+    height: 15dvh;
+  }
+}
+@media (max-width: 600px) {
+  .custom-lesson[data-illustrated='true']:not(.mm-large) .custom-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5em;
+  }
+  .custom-lesson[data-illustrated='true']:not(.mm-large) .custom-options button:not(.farm-hit) {
+    font-size: 1em;
+    padding: 0.3em 0.18em;
+    min-height: 3.1em;
+  }
+  .custom-lesson[data-illustrated='true']:not([data-magnify='true'])
+    .preview-route
+    ~ .custom-stage
+    .custom-hero
+    img {
+    height: 12dvh;
+  }
+  .custom-lesson[data-illustrated='true']
+    .preview-route
+    ~ .custom-stage:has(.match-grid):has(.custom-hero):not(:has(.custom-voice))
+    .mm-paper {
+    grid-template-columns: 22% minmax(0, 1fr);
+    padding-block: 0.42em;
+    gap: 0.28em;
+  }
+  .custom-lesson[data-illustrated='true']
+    .preview-route
+    ~ .custom-stage:has(.match-grid):has(.custom-hero):not(:has(.custom-voice))
+    .custom-illustration {
+    grid-column: 1;
+    grid-row: 1/3;
+  }
+  .custom-lesson[data-illustrated='true']
+    .preview-route
+    ~ .custom-stage:has(.match-grid):has(.custom-hero):not(:has(.custom-voice))
+    .mm-paper
+    > :is(.match-grid, small:not(:first-child), [role='status']) {
+    grid-column: 1/-1;
+  }
+  .custom-lesson[data-illustrated='true']
+    .preview-route
+    ~ .custom-stage:has(.match-grid):has(.custom-hero):not(:has(.custom-voice))
+    .mm-paper
+    h1 {
+    font-size: 1.15em;
+  }
+  .custom-lesson .preview-route {
+    padding: 5px 0.45em;
+    gap: 4px;
+  }
+  .custom-lesson .preview-route label {
+    width: 100%;
+    gap: 4px;
+  }
+  .custom-lesson .preview-route select {
+    flex: 1;
+    min-width: 0;
+  }
+}

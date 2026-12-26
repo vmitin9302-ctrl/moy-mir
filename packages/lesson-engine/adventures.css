@@ -220,8 +220,7 @@
 }
 .counting .adventure-stage {
   background:
-    linear-gradient(#ffffff33, #fff2),
-    repeating-linear-gradient(90deg, #9bdccf 0 4vw, #b5e7d9 4vw 8vw);
+    linear-gradient(#ffffff33, #fff2), repeating-linear-gradient(90deg, #9bdccf 0 4vw, #b5e7d9 4vw 8vw);
 }
 .counting .adventure-stage:before,
 .counting .adventure-stage:after {
@@ -630,8 +629,7 @@
   background:
     radial-gradient(circle at 32px 24px, #ffffff24 0 9px, #ffffff80 10px 11px, transparent 12px) 0
       0/143px 156px,
-    radial-gradient(circle at 51px 77px, #ffffff36 0 5px, #ffffff80 6px, transparent 7px) 0 0/157px
-      208px,
+    radial-gradient(circle at 51px 77px, #ffffff36 0 5px, #ffffff80 6px, transparent 7px) 0 0/157px 208px,
     linear-gradient(#a6e7ee, #50b6c7 50%, #347d9e);
 }
 .adventure.reef .adventure-stage:before {
@@ -760,5 +758,321 @@
   }
   .mm-lesson .paint-line .pigment:not(.farm-hit) {
     padding-inline: 5px;
+  }
+}
+
+.workshop-note {
+  display: grid;
+  gap: 0.33em;
+}
+.adventure[data-workshop='true'] .adventure-stage {
+  background: #eaf0e2;
+  padding-block: clamp(14px, 2dvh, 30px);
+}
+.adventure[data-workshop='true'] .adventure-stage:before,
+.adventure[data-workshop='true'] .adventure-stage:after {
+  display: none;
+}
+.workshop-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+  z-index: -1;
+}
+.adventure[data-workshop='true']:is([data-effects='false'], [data-theme='calm']) .workshop-backdrop {
+  opacity: 0.5;
+  filter: saturate(0.67);
+}
+.adventure[data-workshop='true'] .mm-paper {
+  width: min(94vw, 34em);
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  gap: clamp(10px, 1.9dvh, 2em);
+}
+.adventure[data-workshop='true'] .workshop-note,
+.adventure[data-workshop='true'] .mm-paper > small,
+.adventure[data-workshop='true'] .mm-paper > .mm-line,
+.adventure[data-workshop='true'] .mm-paper > .shape-path,
+.adventure[data-workshop='true'] .mm-paper > .discovery-task,
+.adventure[data-workshop='true'].letters .word-pair {
+  background: #fffaf0;
+  border: 0.16em solid white;
+  border-radius: 1.45em;
+  box-shadow:
+    inset 0 -0.16em #ffeaca,
+    0 0.24em #ad6c49,
+    0.12em 0.54em 0.9em #54352030;
+  padding: 0.65em 1em 0.76em;
+}
+.adventure[data-workshop='true'] .workshop-note {
+  width: fit-content;
+  min-width: 65%;
+  position: relative;
+  padding-inline: 1.52em;
+}
+.adventure[data-workshop='true'] .workshop-note:before,
+.adventure[data-workshop='true'] .workshop-note:after {
+  content: '';
+  position: absolute;
+  top: 46%;
+  left: 0.55em;
+  width: 0.44em;
+  height: 0.44em;
+  border-radius: 50%;
+  background: #d6975b;
+  box-shadow:
+    inset -0.07em -0.11em #975e39,
+    0 0.06em white;
+}
+.adventure[data-workshop='true'] .workshop-note:after {
+  left: auto;
+  right: 0.55em;
+}
+.adventure[data-workshop='true'] .mm-paper > .mm-line {
+  width: min(100%, 29em);
+  margin: 0.3em 0 0.5em;
+  background: #f6bb76;
+  border-color: #ffe1a5;
+  padding: 0.56em 0.34em 0.82em;
+  box-shadow:
+    inset 0 -0.16em #e99656,
+    0 0.22em #a86540,
+    0 0.51em 0.58em #4120043b;
+}
+.adventure[data-workshop='true'] .mm-paper .mm-tile:not(.farm-hit) {
+  box-shadow:
+    inset 0 -0.16em #faefda,
+    0 0.2em #c9894d,
+    0 0.22em 0.32em #70390f5c;
+  background: #fffcf4;
+  border-color: white;
+  border-radius: 1em;
+  padding: 0.18em 0.18em 0.36em;
+  transition: transform 0.16s cubic-bezier(0.15, 0.8, 0.35, 1);
+}
+.adventure[data-workshop='true'] .mm-paper .mm-tile:not(.farm-hit):enabled:hover {
+  transform: translateY(-0.14em);
+  border-color: #268689;
+  filter: none;
+}
+.adventure[data-workshop='true'] .mm-paper .mm-tile:not(.farm-hit):enabled:active {
+  transform: translateY(0.09em);
+}
+.adventure[data-workshop='true'] .mm-paper .mm-tile:not(.farm-hit):has(> svg) {
+  background: #e6ffef;
+  border-color: #118376;
+  box-shadow: 0 0.18em #18594c;
+}
+.adventure[data-workshop='true'] .mm-paper .mm-tile > div > svg,
+.adventure[data-workshop='true']
+  :is(.word-pair, .story-task, .animal-path, .toy-rack, .shape-path, .purchase, .journey-window)
+  svg,
+.adventure[data-workshop='true'] .story-task > svg {
+  filter: drop-shadow(0.04em 0.16em 0.105em #4a301928);
+}
+.adventure[data-workshop='true'] .mm-paper > .discovery-task {
+  width: min(100%, 25em);
+  padding: 0.54em 0.5em;
+  gap: 0.34em;
+}
+.adventure[data-workshop='true'] .mm-paper > .shape-path {
+  width: fit-content;
+  padding: 0.36em 0.72em;
+  border-radius: 1.1em;
+}
+.adventure[data-workshop='true'] .shape-path :is(svg, span) {
+  width: min(12vw, 2.7em);
+}
+.adventure[data-workshop='true'] .rocket-box svg {
+  height: clamp(150px, 31dvh, 18em);
+  filter: drop-shadow(0.15em 0.52em 0.43em #15113d66);
+}
+.adventure[data-workshop='true'] .rocket-box.small svg {
+  height: clamp(78px, 15dvh, 9em);
+}
+.flying-chip {
+  position: absolute;
+  pointer-events: none;
+  z-index: 2;
+}
+.mm-quiet .flying-chip {
+  display: none;
+}
+.adventure[data-workshop='true'] .animal-path svg {
+  max-height: 27dvh;
+}
+.adventure[data-workshop='true'].woods .mm-paper .mm-tile:not(.farm-hit) {
+  aspect-ratio: auto;
+  align-self: stretch;
+}
+.adventure[data-workshop='true'] .animal-path .now:not(:only-child) {
+  background: #fff6d4;
+  border-radius: 1em;
+  border-color: #168273;
+}
+.adventure[data-workshop='true'] .story-task > svg {
+  height: clamp(154px, 29dvh, 16em);
+}
+.adventure[data-workshop='true'] :is(.story-sequence, .answer-trail) {
+  background: #fffaf0;
+  padding: 0.22em 0.48em;
+  border-radius: 0.8em;
+  width: fit-content;
+}
+.adventure[data-workshop='true'] .toy-rack {
+  width: min(96%, 28em);
+  padding: 1.5em 0 0.14em;
+  border-bottom: 0.68em solid #f6bd7b;
+  box-shadow:
+    0 0.21em #b26440,
+    0 0.55em 0.44em #74390b38;
+  border-radius: 0.5em;
+}
+.adventure[data-workshop='true'] .toy-rack button:not(.farm-hit) {
+  touch-action: pan-y;
+  max-width: 10em;
+  user-select: none;
+}
+.adventure[data-workshop='true'] .toy-rack button:not(.farm-hit):active {
+  z-index: 1;
+}
+.adventure[data-workshop='true'] .toy-rack button:not(.farm-hit):hover {
+  box-shadow: none;
+}
+.adventure[data-workshop='true'] .toy-rack svg,
+.adventure[data-workshop='true'] .toy-rack button div {
+  max-height: 25dvh;
+  transition: transform 0.29s ease-out;
+}
+.adventure[data-workshop='true'] .toy-rack [aria-pressed='true'] svg {
+  transform: translateY(-13%) rotate(7deg);
+}
+.adventure[data-workshop='true'] .toy-rack b {
+  box-shadow: 0 0 0 0.1em white;
+}
+.adventure[data-workshop='true'] .mm-paper .foot-control:not(.farm-hit) {
+  background: #e0f3ee;
+  box-shadow: 0 0.16em #9ebdb5;
+}
+.adventure[data-workshop='true'] .paint-line i {
+  box-shadow:
+    inset -0.31em -0.36em 0.32em #3d203637,
+    inset 0.26em 0.22em 0.18em #ffffff61,
+    0 0.14em 0.12em #40241022;
+}
+.adventure[data-workshop='true'] .purchase-purse {
+  box-shadow:
+    inset 0 0.2em #edac73,
+    0 0.2em #8e5333;
+}
+.adventure[data-workshop='true'].mm-quiet .mm-paper button:hover {
+  transform: none;
+}
+.adventure[data-workshop='true'][data-theme='contrast']
+  :is(.mm-paper > .discovery-task, .workshop-note, .mm-paper > .mm-line) {
+  background: white;
+  border-color: #172841;
+  color: #101722;
+  box-shadow: none;
+}
+.adventure[data-magnify='true'] .mm-paper .mm-tile:not(.farm-hit) {
+  width: min(31%, 9.5em);
+}
+.adventure[data-magnify='true'] .mm-paper .mm-tile > div > svg {
+  max-height: 21dvh;
+}
+.adventure[data-magnify='true'] .mm-paper > .mm-line {
+  width: 100%;
+}
+.adventure[data-magnify='true']
+  :is(.journey-window, .story-task > svg, .reef-view, .forest-scene > svg, .rocket-box svg) {
+  height: 32dvh;
+}
+.adventure[data-magnify='true'] .mm-paper > .discovery-task {
+  width: 100%;
+}
+@media (max-aspect-ratio: 5/4) {
+  .workshop-backdrop {
+    object-fit: cover;
+    object-position: 20% center;
+  }
+  .adventure[data-workshop='true'] .mm-paper {
+    gap: clamp(14px, 3.8dvh, 2em);
+  }
+  .adventure[data-workshop='true'] :is(.animal-path, .story-task, .toy-rack) {
+    background: #fffaf0e8;
+    border-radius: 1.1em;
+  }
+}
+@media (max-width: 560px) {
+  .adventure[data-workshop='true'] .mm-paper {
+    gap: 1em;
+  }
+  .adventure[data-workshop='true'] .workshop-note {
+    padding-inline: 1em;
+    min-width: 88%;
+  }
+  .adventure[data-workshop='true'] .workshop-note::before,
+  .adventure[data-workshop='true'] .workshop-note::after {
+    display: none;
+  }
+  .adventure[data-workshop='true'] .mm-paper > .mm-line {
+    gap: 6px;
+    padding-inline: 4px;
+  }
+  .adventure[data-workshop='true'] .mm-paper > .discovery-task {
+    padding-inline: 0.2em;
+  }
+  .adventure[data-workshop='true'] .mm-paper .mm-tile:not(.farm-hit) {
+    padding-inline: 1px;
+  }
+  .adventure[data-workshop='true'] .rocket-box svg {
+    height: 26dvh;
+  }
+}
+@media (max-height: 800px), (min-aspect-ratio: 17/10) {
+  .adventure[data-workshop='true'] .mm-paper {
+    gap: 0.56em;
+  }
+  .adventure[data-workshop='true'] .adventure-stage {
+    padding-block: 0.61em;
+  }
+  .adventure[data-workshop='true'] .mm-paper > .mm-line {
+    padding-block: 0.38em 0.55em;
+  }
+  .adventure[data-workshop='true'] .mm-paper > .discovery-task {
+    padding-block: 0.4em;
+  }
+  .adventure[data-workshop='true'] .workshop-note {
+    padding-block: 0.39em 0.56em;
+  }
+  .adventure[data-workshop='true'] .rocket-box:not(.small) svg {
+    height: 26dvh;
+  }
+}
+
+@media (min-aspect-ratio: 8/5) {
+  .adventure[data-workshop='true'] .mm-paper:has(.story-sequence, .answer-trail) > .mm-line {
+    margin-block: 0 0.16em;
+  }
+  .adventure[data-workshop='true']
+    .mm-paper:has(.story-sequence, .answer-trail)
+    .mm-tile:not(.farm-hit) {
+    aspect-ratio: auto;
+  }
+  .adventure[data-workshop='true'] .mm-paper:has(.story-sequence, .answer-trail) .mm-tile > div > svg {
+    max-height: 9.5dvh;
+  }
+  .adventure[data-workshop='true']
+    .mm-paper:has(.story-sequence, .answer-trail)
+    .mm-tile
+    > div
+    > .story-caption {
+    font-size: 0.8em;
   }
 }

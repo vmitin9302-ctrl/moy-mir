@@ -1,15 +1,91 @@
 import { useNarration, NarrationSettings } from './Narration'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import luchik from '../../art/characters/luchik/quiet.webp'
+import tosha from '../../art/characters/tosha/quiet.webp'
+import forest from './workshop/habitats.webp'
+import sea from './workshop/reef.webp'
+import space from './workshop/shapes.webp'
+import bird from './workshop/bird.webp'
+import rabbit from './workshop/rabbit0.webp'
+import fish from './workshop/fish.webp'
+import carrot from './workshop/carrot.webp'
 import { Fox, Tractor } from '../character-system/Meadow'
 import { ArrowRight, Check, Lightbulb, Maximize, Pause, Play, RotateCcw, Volume2, X } from 'lucide-react'
-import { loadPreferences, preferencesStorageKey, savePreferences, type Preferences } from './preferences'
+import {
+  loadPreferences,
+  preferencesStorageKey,
+  qualityLevel,
+  savePreferences,
+  type Preferences,
+} from './preferences'
 import { nextScene, type Created } from '../contracts/builder'
 import AAC from './AAC'
+import Graphics from './Graphics'
 import Board from './Board'
 import { photoUrl } from './personal'
 import SceneVoice from './SceneVoice'
 import './lesson.css'
 import './custom-lesson.css'
+
+const richArt = createContext(false)
+const backgrounds = { forest, sea, space }
+const art = import.meta.glob<string>('./custom-art/*.webp', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+})
+const icon = (name: string) => art['./custom-art/' + name + '.webp']
+const cards = new Map<string, string>([
+  ['🐦', bird],
+  ['🐈', icon('cat')],
+  ['🐌', icon('snail')],
+  ['🍓', icon('berry')],
+  ['🥕', carrot],
+  ['🫐', icon('blueberry')],
+  ['🥔', icon('potato')],
+  ['🍽', icon('plate')],
+  ['🧦', icon('socks')],
+  ['👒', icon('hat')],
+  ['🐇', rabbit],
+  ['🐟', fish],
+  ['🐞', icon('ladybird')],
+  ['🍋', icon('lemon')],
+  ['🌰', icon('nut')],
+  ['⭐', icon('star')],
+])
+const tokens = new RegExp('([' + [...cards.keys()].join('') + ']\uFE0F?)', 'u')
+function PictureText({ text }: { text: string }) {
+  const rich = useContext(richArt)
+  return (
+    <>
+      {text.split(tokens).map((part, i) => {
+        const symbol = part.replace('\uFE0F', '')
+        const src = cards.get(symbol)
+        if (!src) return part
+        if (symbol === '⭐' && !rich)
+          return (
+            <svg key={i} className="custom-glyph" viewBox="0 0 100 100" role="img" aria-label="Звезда">
+              <path
+                fill="#ffcc34"
+                stroke="#955415"
+                strokeWidth="5"
+                d="M50 6L64 34L95 38L73 60L78 91L50 76L22 91L27 60L5 38L36 34Z"
+              />
+            </svg>
+          )
+        return (
+          <img
+            key={i}
+            className="custom-glyph"
+            alt={symbol === '⭐' ? 'Звезда' : ''}
+            draggable={false}
+            src={src}
+          />
+        )
+      })}
+    </>
+  )
+}
 
 type Props = {
   lesson: Created
@@ -87,6 +163,8 @@ function Player({
   const [prefs, update] = useState(() => loadPreferences(profile))
   const [media] = useState(() => matchMedia('(prefers-reduced-motion: reduce)'))
   const [reduce, setReduce] = useState(media.matches)
+  const [fallback, setFallback] = useState(false)
+  const rich = !fallback && qualityLevel(prefs) !== 'minimal' && prefs.theme === 'normal'
   const heading = useRef<HTMLHeadingElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const next = useRef<HTMLButtonElement>(null)
@@ -188,10 +266,13 @@ function Player({
       data-board={prefs.board}
       data-theme={prefs.theme}
       data-world={lesson.world ?? 'forest'}
+      data-illustrated={rich}
+      data-magnify={prefs.magnify}
+      data-effects={prefs.effects}
       className={
         'mm-lesson custom-lesson' +
         (prefs.large ? ' mm-large' : '') +
-        (reduce || prefs.quiet || paused ? ' mm-quiet' : '')
+        (reduce || prefs.quiet || prefs.gentle || paused || !rich ? ' mm-quiet' : '')
       }
       aria-label={lesson.title}
     >
@@ -206,7 +287,7 @@ function Player({
             >
               {scenes.map((s, i) => (
                 <option key={i} value={i}>
-                  {i + 1}. {s.question}
+                  {i + 1}. {s.question.replaceAll('⭐', '★')}
                 </option>
               ))}
             </select>
@@ -248,77 +329,139 @@ function Player({
         )}
       </div>
 
-      <div className="custom-stage">
-        <Scenery world={lesson.world} />
-        <div className="mm-paper">
-          <small>{lesson.title}</small>
-          <h1 ref={heading} tabIndex={-1}>
-            {scene.question}
-          </h1>
-          {(scene.photo || scene.pcm || (lesson.hero && lesson.hero !== 'none')) && (
-            <div className="custom-illustration">
-              {!scene.photo && lesson.hero && lesson.hero !== 'none' && (
-                <div key={index} className="custom-hero" data-action={scene.action} aria-hidden>
-                  {lesson.hero === 'tractor' ? <Tractor /> : <Fox />}
-                </div>
-              )}
-              {scene.photo && (
-                <img className="custom-photo" src={photoUrl(scene.photo)} alt={scene.alt} />
-              )}
-              {scene.pcm && (
-                <div className="custom-voice">
-                  <SceneVoice
-                    key={attempt}
-                    pcm={scene.pcm}
-                    volume={prefs.volume}
-                    paused={paused}
-                    onPlay={audio.stop}
-                  />
-                </div>
-              )}
-            </div>
-          )}
-          {ordered && (
-            <small>{count ? scene.options.slice(0, count).join(' → ') : 'Выбирай по порядку'}</small>
-          )}
-          {multiple && (
+      <div className="custom-stage" data-counting={scene.question.includes('⭐')}>
+        {rich ? (
+          <img
+            alt=""
+            className="custom-scenery"
+            src={backgrounds[lesson.world ?? 'forest']}
+            onError={() => setFallback(true)}
+          />
+        ) : (
+          <Scenery world={lesson.world} />
+        )}
+        {lesson.world === 'space' && scene.question.includes('⭐') && prefs.theme === 'normal' && (
+          <svg
+            className="custom-orbits"
+            aria-hidden="true"
+            viewBox="0 0 1200 540"
+            preserveAspectRatio="xMidYMid slice"
+          >
+            <defs>
+              <radialGradient id="custom-mars" cx=".27" cy=".22" r=".79">
+                <stop stopColor="#ffc587" />
+                <stop offset=".66" stopColor="#f9854c" />
+                <stop offset="1" stopColor="#b05347" />
+              </radialGradient>
+              <radialGradient id="custom-ice" cx=".29" cy=".27" r=".77">
+                <stop stopColor="#cbf2ff" />
+                <stop offset=".65" stopColor="#5ab8e5" />
+                <stop offset="1" stopColor="#336cab" />
+              </radialGradient>
+            </defs>
+            <g transform="translate(97 150) rotate(-18)">
+              <ellipse rx="137" ry="23" stroke="#f6c670" fill="none" strokeWidth="13" />
+              <circle r="87" fill="url(#custom-mars)" />
+              <path d="M-137 0 A137 23 0 0 0 137 0" stroke="#ffe49e" fill="none" strokeWidth="13" />
+              <circle cx="108" cy="81" r="18" fill="url(#custom-ice)" />
+            </g>
+            <circle cx="1138" cy="377" r="117" fill="url(#custom-ice)" />
+            <circle cx="1046" cy="248" r="24" fill="url(#custom-mars)" />
+          </svg>
+        )}
+        <richArt.Provider value={rich}>
+          <div className="mm-paper">
             <small>
-              Выбери все подходящие карточки · {count} из {expected.length}
+              <PictureText text={lesson.title} />
             </small>
-          )}
-          {drag ? (
-            <Matching
-              key={attempt}
-              options={scene.options}
-              targets={scene.targets!}
-              order={options}
-              solved={chosen}
-              match={match}
-              tell={tell}
-              paused={paused}
-            />
-          ) : (
-            <div className="custom-options">
-              {options.map((i) => {
-                const picked = chosen.includes(i)
-                return (
-                  <button
-                    key={index + '-' + i}
-                    disabled={done || picked}
-                    aria-pressed={picked}
-                    onClick={() => select(i)}
-                  >
-                    {picked && <Check aria-hidden />}
-                    <span>{scene.options[i]}</span>
-                  </button>
-                )
-              })}
+            <h1 ref={heading} tabIndex={-1} aria-label={scene.question}>
+              <PictureText text={scene.question} />
+            </h1>
+            {(scene.photo || scene.pcm || (lesson.hero && lesson.hero !== 'none')) && (
+              <div className="custom-illustration">
+                {!scene.photo && lesson.hero && lesson.hero !== 'none' && (
+                  <div key={index} className="custom-hero" data-action={scene.action} aria-hidden>
+                    {rich ? (
+                      <img
+                        src={lesson.hero === 'tractor' ? tosha : luchik}
+                        onError={() => setFallback(true)}
+                        alt=""
+                        draggable={false}
+                      />
+                    ) : lesson.hero === 'tractor' ? (
+                      <Tractor />
+                    ) : (
+                      <Fox />
+                    )}
+                  </div>
+                )}
+                {scene.photo && (
+                  <img className="custom-photo" src={photoUrl(scene.photo)} alt={scene.alt} />
+                )}
+                {scene.pcm && (
+                  <div className="custom-voice">
+                    <SceneVoice
+                      key={attempt}
+                      pcm={scene.pcm}
+                      rate={prefs.rate}
+                      volume={prefs.volume}
+                      paused={paused}
+                      onPlay={audio.stop}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+            {ordered && (
+              <small>
+                <PictureText
+                  text={count ? scene.options.slice(0, count).join(' → ') : 'Выбирай по порядку'}
+                />
+              </small>
+            )}
+            {multiple && (
+              <small>
+                Выбери все подходящие карточки · {count} из {expected.length}
+              </small>
+            )}
+            {drag ? (
+              <Matching
+                key={attempt}
+                options={scene.options}
+                targets={scene.targets!}
+                order={options}
+                solved={chosen}
+                match={match}
+                tell={tell}
+                paused={paused}
+              />
+            ) : (
+              <div className="custom-options">
+                {options.map((i) => {
+                  const picked = chosen.includes(i)
+                  return (
+                    <button
+                      key={index + '-' + i}
+                      disabled={done || picked}
+                      aria-label={scene.options[i]}
+                      data-number={/^[0-9]$/.test(scene.options[i])}
+                      aria-pressed={picked}
+                      onClick={() => select(i)}
+                    >
+                      {picked && <Check aria-hidden />}
+                      <span>
+                        <PictureText text={scene.options[i]} />
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+            <div role="status" className={done ? 'mm-good' : ''}>
+              <PictureText text={done ? praise : feedback || (prefs.simple ? hint : '')} />
             </div>
-          )}
-          <div role="status" className={done ? 'mm-good' : ''}>
-            {done ? praise : feedback || (prefs.simple ? hint : '')}
           </div>
-        </div>
+        </richArt.Provider>
       </div>
       {error && <small role="alert">Браузер не сохранил изменения.</small>}
       {(audio.failed || (prefs.narrate && !audio.selected)) && (
@@ -351,6 +494,7 @@ function Player({
           <strong>Пауза</strong>
           <NarrationSettings audio={audio} prefs={prefs} change={setPref} />
           <AAC rate={prefs.rate} voice={prefs.voice} volume={prefs.volume} />
+          <Graphics prefs={prefs} change={setPref} />
           <Board
             enabled={prefs.board}
             change={(board) => setPref({ board })}
@@ -512,7 +656,9 @@ function Matching({ options, targets, order, solved, match, tell, paused }: Matc
               }}
             >
               {solved.includes(i) && <Check aria-hidden />}
-              {options[i]}
+              <span>
+                <PictureText text={options[i]} />
+              </span>
             </button>
           ))}
         </div>
@@ -522,20 +668,27 @@ function Matching({ options, targets, order, solved, match, tell, paused }: Matc
               type="button"
               key={i}
               data-place={i}
+              aria-label={solved.includes(i) ? '✓ ' + options[i] + ' ' + name : name}
               disabled={solved.includes(i)}
               className={drag?.over === i ? 'match-over' : ''}
               onClick={() =>
                 selected === undefined ? tell('Сначала выбери карточку слева.') : place(selected, i)
               }
             >
-              {solved.includes(i) && <small>✓ {options[i]}</small>}
-              {name}
+              {solved.includes(i) && (
+                <small>
+                  ✓ <PictureText text={options[i]} />
+                </small>
+              )}
+              <span>
+                <PictureText text={name} />
+              </span>
             </button>
           ))}
         </div>
         {drag && (
           <span aria-hidden="true" className="match-ghost" style={{ left: drag.x, top: drag.y }}>
-            {options[drag.card]}
+            <PictureText text={options[drag.card]} />
           </span>
         )}
       </div>

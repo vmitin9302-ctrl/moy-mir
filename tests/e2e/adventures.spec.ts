@@ -117,6 +117,10 @@ for (const [id, choice, title, actions, extra] of [
       await expect(page.getByRole('button', { name: 'Дальше' })).toBeDisabled()
       await click('Повторить задание')
     }
+    await page.locator('.workshop-backdrop').evaluate((el) => (el as HTMLImageElement).decode())
+    await page.locator('.workshop-note').evaluate(async (el) => {
+      await Promise.all(el.getAnimations().map((animation) => animation.finished))
+    })
     await page.screenshot({ path: 'test-results/' + id + '.png' })
     if (id === 'palette') {
       await click('Жёлтая краска', 'Красная краска')
