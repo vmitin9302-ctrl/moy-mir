@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { articulation, speechClock, speechTimeline } from './expression'
+import { articulation, narrationClock, speechClock, speechTimeline } from './expression'
 import { makeMotion, type Signals } from './performance'
 
 describe('Русская артикуляция', () => {
@@ -76,4 +76,48 @@ describe('Русская артикуляция', () => {
       now.mockRestore()
     }
   })
+})
+
+it('уточняет повтор по меткам своего голоса и забывает измерения при смене реплики, голоса или темпа', () => {
+  const create = narrationClock()
+  const line = 'Мама мыла раму.'
+  const train = () => {
+    const c = create(line, 0.9, 'Лучик')
+    c(0, 100, true)
+    c(0, 218)
+    c(5, 803)
+    c(10, 1303)
+  }
+  train()
+  const repeat = create(line, 0.9, 'Лучик')
+  const provisional = repeat(0, 1000, true)!
+  expect(provisional.started).toBe(1118)
+  expect(provisional.pace).toBeLessThan(0.9)
+  expect(repeat(0, 1090)?.started).toBe(1090)
+  expect(create(line, 0.9, 'Тоша')(0, 1000, true)?.started).toBe(1072)
+  train()
+  expect(create(line, 0.65, 'Лучик')(0, 0)?.pace).toBeCloseTo(0.65 / 0.9)
+  train()
+  expect(create('Привет!', 0.9, 'Лучик')(0, 0)?.pace).toBe(1)
+})
+
+it('не открывает рот на первой гласной, пока ожидает начало звучания', () => {
+  const now = vi.spyOn(performance, 'now')
+  try {
+    const state: Signals = {
+      scene: 2,
+      fox: 0,
+      tractor: 0,
+      paused: false,
+      speaking: 'fox',
+      speechWord: speechClock('А!', 0.9)(0, 100, true),
+    }
+    const motion = makeMotion(state)
+    now.mockReturnValue(120)
+    expect(motion.step(state, 0.02).foxMouth).toBe(0)
+    now.mockReturnValue(236)
+    expect(motion.step(state, 0.06).foxMouth).toBeGreaterThan(0.5)
+  } finally {
+    now.mockRestore()
+  }
 })

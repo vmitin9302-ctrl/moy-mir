@@ -8,11 +8,17 @@ out = Path(__file__).with_name("workshop")
 out.mkdir(exist_ok=True)
 args = sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
 models = "--glb" in args
+library = None
 if models:
     import runpy
-    exporter = runpy.run_path(str(Path(__file__).resolve().parents[2] / "tools/blender/workshop_models.py"))
+    tools = Path(__file__).resolve().parents[2] / "tools/blender"
+    exporter = runpy.run_path(str(tools / "workshop_models.py"))
     args = [name for name in args if name != '--glb'] or exporter["models"]
+    if set(args) - set(exporter['models']):
+        raise ValueError('Unknown workshop asset')
 bpy.ops.wm.read_factory_settings(use_empty=True)
+if models and set(args) == set(exporter["models"]):
+    library = runpy.run_path(str(tools / "workshop_library.py"))
 s = bpy.context.scene
 r = s.render
 r.engine = "CYCLES"
@@ -52,6 +58,7 @@ def mat(c):
         m.use_nodes = True
         bs = m.node_tree.nodes.get("Principled BSDF")
         color = [(v/255)**2.2 for v in bytes.fromhex(c)]
+        if library: m.diffuse_color = (*color,1)
         bs.inputs['Base Color'].default_value = (*color,1)
         bs.inputs['Roughness'].default_value = .42 if c != ink else .24
         if c in (oak,wood):
@@ -147,7 +154,7 @@ def light(loc,power,width,color):
 def bake(name,w=20,h=3.45,angle=.207):
     if models:
         exporter["write_model"](name,angle,globals())
-        clear_stage()
+        if not library: clear_stage()
         return
     world=w==20
     q=1 if world else .27
@@ -760,3 +767,5 @@ if models:
         if name in args:
             exporter["symbol"](name,globals())
             bake(name,4,0,.07)
+    if library:
+        library['save'](s, exporter['directory'], exporter['models'])

@@ -63,12 +63,31 @@ export function speechTimeline(line: string) {
   return { cues, words }
 }
 
+type Timings = { delay?: number; tempo: Map<number, number> }
+
+// A repeated instruction can use the exact same local voice's word intervals.
+// Keep only the current instruction in memory. No audio or profile storage.
+export function narrationClock() {
+  let last: { line: string; rate: number; voice: string; timings: Timings } | undefined
+  return (line: string, rate: number, voice: string) => {
+    if (!last || last.line !== line || last.rate !== rate || last.voice !== voice) {
+      last = { line, rate, voice, timings: { tempo: new Map() } }
+    }
+    return speechClock(line, rate, last.timings)
+  }
+}
+
 // Keep one immutable plan per utterance. Re-anchor estimates at real word boundaries.
-export function speechClock(line: string, rate: number) {
+export function speechClock(line: string, rate: number, timings?: Timings) {
   const timeline = speechTimeline(line)
   let index = -1,
     started = 0,
     pace = rate / 0.9
+  let announced: number | undefined
+  const forecast = (at: number) => {
+    const measured = timings?.tempo.get(at)
+    return measured === undefined ? pace : 0.8 * measured + 0.2 * pace
+  }
   // onstart can precede the first spoken word. Its estimate is replaceable
   // by the first real boundary, even if both point at character zero.
   return (charIndex: number, now: number, provisional = false): SpeechWord | null => {
@@ -76,22 +95,29 @@ export function speechClock(line: string, rate: number) {
     const next = timeline.words.findIndex((word) => word.index + word.text.length > charIndex)
     if (next <= index) return null
     const word = timeline.words[next]
-    if (provisional)
+    if (provisional) {
+      announced = now
       return {
         index: word.index,
         text: word.text,
         rate,
-        started: now + 72,
-        pace,
+        started: now + (timings?.delay ?? 72),
+        pace: forecast(next),
         timeline,
         offset: word.at,
       }
+    }
+    if (timings && next === 0 && announced !== undefined && now >= announced && now - announced < 300)
+      timings.delay = now - announced
     const prior = timeline.words[index]
     const followsStop = prior && /[.!?…]/.test(line.slice(prior.index + prior.text.length, word.index))
     if (index >= 0 && !followsStop && now > started + 80) {
       const measured = ((word.at - timeline.words[index].at) * 1000) / (now - started)
       const nominal = rate / 0.9
-      if (measured > nominal * 0.55 && measured < nominal * 1.65) pace += 0.35 * (measured - pace)
+      if (measured > nominal * 0.55 && measured < nominal * 1.65) {
+        if (next === index + 1) timings?.tempo.set(index, measured)
+        pace += 0.35 * (measured - pace)
+      }
     }
     started = now
     index = next
@@ -106,7 +132,7 @@ export function speechClock(line: string, rate: number) {
       text: word.text,
       rate,
       started,
-      pace,
+      pace: forecast(next),
       timeline,
       offset: word.at,
       pauseUntil,

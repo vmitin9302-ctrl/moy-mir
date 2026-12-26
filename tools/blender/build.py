@@ -73,7 +73,7 @@ def oval(p, size, c, b='body', tilt=0, taper=0, n=16):
     loft(rings,c,b)
 
 
-def box(p,size,c,r=.03,b='body',angles=(0,0,0),steps=3):
+def box(p,size,c,r=.03,b='body',angles=(0,0,0),steps=3,order='XYZ'):
     m=bmesh.new()
     bmesh.ops.create_cube(m,size=2)
     for v in m.verts:
@@ -81,7 +81,7 @@ def box(p,size,c,r=.03,b='body',angles=(0,0,0),steps=3):
     if r:
         bmesh.ops.bevel(m,geom=list(m.edges)+list(m.verts),offset=min(min(size)*.96,r),segments=steps,profile=.5,clamp_overlap=True,affect='EDGES')
     m.verts.index_update()
-    matrix=Euler(angles).to_matrix()
+    matrix=Euler(angles, order).to_matrix()
     add([Vector(p)+matrix@v.co for v in m.verts],
         [tuple(v.index for v in face.verts) for face in m.faces],c,b,flat=steps<2)
     m.free()
@@ -117,21 +117,35 @@ def blend(a,b,u):
 def face(fox):
     skull='head' if fox else 'body'
     spacing,y,z,r=(.339,-.598,2.29,.181) if fox else (.31,-.345,1.973,.158)
-    bones={'eyes':((0,y,z),skull),'gaze':((0,y-.1,z),'eyes')}
+    bones={'eyes':((0,y,z),skull),'gaze':((0,y-.1,z),skull),
+           'lid_upper':((0,y,z),skull),'lid_lower':((0,y,z),skull)}
     for s in [-1,1]:
         x=s*spacing
         brow=f'brow{s}'
         bones[brow]=((x,y,z+.272),skull)
         # Eyelid lip, ivory sclera, caramel iris, glass pupil and catchlights.
         oval((x,y,z),(r*1.08,.105,r*1.31),brown if fox else dark,'eyes',n=24)
-        oval((x,y-.019,z-.005),(r,.105,r*1.22),white,'eyes',n=24)
+        oval((x,y-.019,z-.005),(r,.105,r*1.22),white,skull,n=22)
         for dy,dx,dz,scale,color in [(.096,-.009,0,.79,cocoa),(.105,-.009,.012,.73,ink),
                                        (.112,-.009,-.062,.41,brown),(.122,-.012,.012,.59,ink)]:
             oval((x+s*dx,y-dy,z+dz),(r*scale,.036,r*scale*1.23),color,'gaze',n=20)
         for dx,dz,rad in [(-.048,.072,.045),(.046,-.035,.018)]:
             oval((x+dx,y-.154,z+dz),(rad,.016,rad),white,'gaze',n=12)
-        sweep([(x+r*cos(t),y-.069,z+r*1.18*sin(t),.012+.013*sin(t))
-               for t in [pi*j/12 for j in range(13)]],ink,'eyes',n=8)
+        # Two spherical caps pivot about the eyeball. The pupil, whites
+        # and glints retain their own size even at full closure.
+        for side, lid in [(1,'lid_upper'),(-1,'lid_lower')]:
+            def point(i,angle):
+                t=(i/16-.5)*pi*.988
+                return Vector((x+1.125*r*sin(t),y-1.38*r*cos(t)*cos(angle),z+1.38*r*cos(t)*sin(angle)))
+            start=side*1.325
+            rings=[[point(i,start+side*j*.282) for i in range(17)] for j in range(8)]
+            # Extend each cap behind the eyeball at full closure.
+            verts=[v for ring in rings for v in ring]
+            faces=[(a,a+1,a+18,a+17) for j in range(7) for a in range(17*j,17*j+16)]
+            if side<0: faces=[tuple(reversed(f)) for f in faces]
+            add(verts,faces,orange if fox else cream,lid)
+            if side>0:
+                sweep([(*point(i,start),.006+.014*sin(i*pi/16)) for i in range(17)],ink,lid,n=8)
         by,bz=(-.555,2.555) if fox else (-.384,2.225)
         sweep([(x+s*dx,by+.30*dx*fox,bz+dz,h) for dx,dz,h in
                [(-.117,-.006,.012),(-.08,.016,.034),(-.01,.028,.038),(.067,.015,.029),(.122,-.022,.007)]],cocoa,brow)
@@ -189,7 +203,7 @@ def fox():
         ear,arm,elbow,paw,leg,foot=[f'{k}{s}' for k in ['ear','arm','elbow','hand','leg','foot']]
         bones.update({ear:((s*.455,0,2.594),'head'),arm:((s*.457,-.005,1.248),'chest'),
                      elbow:((s*.638,-.032,.99),arm),paw:((s*.687,-.112,.798),elbow),
-                     leg:((s*.26,0,.537),'body'),foot:((s*.265,-.01,.208),leg)})
+                     leg:((s*.26,0,.537),'body'),foot:((s*.265,-.01,.208),'body')})
         for layer,c in enumerate([brown,orange,peach,cream]):
             h=.997-layer*.117
             a,b0=(.51,.045) if layer<3 else (.472,-.225)
@@ -233,7 +247,10 @@ def axle(joint, y, r, x, half):
         loft([[(a,y+size*sin(tau*k/32),r+size*cos(tau*k/32)) for k in range(32)]
               for a,size in profile],c,joint)
     lathe([(-x,.082),(x,.082)],steel)
+    shaft=joint
     for s in [-1,1]:
+        if shaft=='wheel_front':
+            joint='wheel_l' if s<0 else 'wheel_r'
         lathe([(s*(x+a*half),k*r) for a,k in [(-1,.5),(-1,.706),(-.95,.81),(-.76,.903),
              (-.53,.94),(0,.95),(.53,.94),(.76,.903),(.95,.81),(1,.706),(1,.5)]],rubber)
         for profile,c in [([(.97,.52),(1,.604),(1.07,.604),(1.12,.552),(1.088,.481)],gold),
@@ -246,9 +263,12 @@ def axle(joint, y, r, x, half):
         for i in range(16):
             for side in [-1,1]:
                 a=tau*i/16
-                distance=r*.946
+                # First cant the tread locally, then wrap it around X. Keep every
+                # outer corner on or inside the rolling radius.
+                tangent=half*.515*sin(.343)+.066*r*cos(.343)
+                distance=(r*r-tangent*tangent)**.5-.049*r
                 box((s*x+side*half*.414,y+distance*sin(a),r+distance*cos(a)),
-                    (half*.515,.066*r,.049*r),ink,0,joint,(-a,0,side*.343),1)
+                    (half*.515,.066*r,.049*r),ink,0,joint,(-a,0,side*.343),1,'ZYX')
 
 
 def tractor():
@@ -256,6 +276,10 @@ def tractor():
            'steer_front':((0,-.851,.456),'root'),'wheel_front':((0,-.851,.456),'steer_front'),
            'wheel_rear':((0,.619,.712),'root'),'trailer':((0,1.32,.46),'root'),
            'wheel_trailer':((0,2.66,.37),'trailer'),'pipe':((-.66,-.64,1.46),'body')}
+    for suffix,x in [('l',-.893),('r',.893)]:
+        center=(x,-.851,.456)
+        bones['steer_'+suffix]=(center,'steer_front')
+        bones['wheel_'+suffix]=(center,'steer_'+suffix)
     for p,size,c,r in [
         ((0,0,.7),(.71,1.21,.218),dark,.119),
         ((0,.376,1.564),(.727,.692,.887),teal,.19),
@@ -385,8 +409,12 @@ def library(fox):
         return {f'{stem}{s} {axis}':values for s in [-1,1]}
     happy=both('corner','py',pulse(.048))
     raised=both('brow','py',pulse(.038))
+    # Close in three frames, hold for one, open over four.
+    blink=[0]*21+[.06,.45,.87,1,1,.78,.38,.093]+[0]*20
     clips={
-        'blink':{'eyes sy':[1,1,1,1,1,.91,.055,.81,1,1,1,1,1]},
+        'blink':{'eyes sy':[1-.945*v for v in blink],
+                 'lid_upper rx':[1.491*v for v in blink],
+                 'lid_lower rx':[-1.194*v for v in blink]},
         'talk':{'jaw sy':[1,5,2,6,2,4,1,6,3,5,2,6,1],'jaw sx':[1,.73,1.16,.85,1.13,.78,1],
                 'brow1 py':pulse(.037)},
         'smile':{**happy,'eyes sy':[1,.88,.91,1]},
@@ -402,9 +430,11 @@ def library(fox):
             'happy':{**happy,'body sy':[1,.948,1.076,.974,1.053,1]},
             'wave':{'pipe rz':[0,.27,.073,.28,.06,.24,0],'brow1 py':pulse(.05)},
             'drive':{'wheel_front rx':[d/.456 for d in distances],
+                     'wheel_l rx':[d/.456 for d in distances],
+                     'wheel_r rx':[d/.456 for d in distances],
                      'wheel_rear rx':[d/.712 for d in distances],
                      'wheel_trailer rx':[d/.37 for d in distances],
-                     'body py':[0,.039,-.022,.03,0],'steer_front ry':pulse(.059),'trailer ry':pulse(-.034)}
+                     'body py':[0,.039,-.022,.03,0],'steer_l ry':pulse(.057),'steer_r ry':pulse(.061),'trailer ry':pulse(-.034)}
         })
         return clips
     clips.update({
@@ -412,7 +442,7 @@ def library(fox):
                 'head rx':[0,.048,0],'ear1 rz':[0,0,.112,-.023,0]},
         'breathing':{'chest sy':[1,1.024,1],'chest sx':[1,1.013,1],'scarf rz':[0,.064,0]},
         'look_at_object':{'head rx':pulse(.243),'head ry':pulse(.142),'gaze py':pulse(-.021)},
-        'happy':{**happy,'body sy':[1,.975,1.037,.989,1.028,1],'ear-1 rz':pulse(.136),
+        'happy':{**happy,'chest sy':[1,.975,1.037,.989,1.028,1],'ear-1 rz':pulse(.136),
                  'tail rz':[0,.16,-.093,.156,0]},
         'wave':{'arm1 rz':[0,1.13,1.372,1.19,1.395,1.144,0],'arm1 rx':pulse(-.321),'arm1 px':pulse(.079),
                 'elbow1 rz':[0,.23,.59,.214,.62,.21,0],'hand1 rz':[0,-.11,.19,-.12,.144,0],
@@ -421,7 +451,7 @@ def library(fox):
                  'gaze py':pulse(.015),'arm1 rx':pulse(-1.24),'arm1 ry':pulse(-.641),'elbow1 rx':pulse(-.613)},
         'point_down':{'head rx':pulse(.326),'arm1 rz':pulse(.514),'arm1 rx':pulse(-.369),
                       'hand1 rz':pulse(-.367),'gaze py':pulse(-.02)},
-        'celebrate':{**happy,'body sy':[1,.95,1.075,.978,1.047,1],
+        'celebrate':{**happy,'chest sy':[1,.95,1.075,.978,1.047,1],
                      'arm1 rz':pulse(1.715),'arm-1 rz':pulse(-1.715),
                      'tail rz':[0,.129,0,.176,0],'scarf rz':[0,-.16,0,.121,0]},
         'give_hint':{'head rz':pulse(.145),'brow1 py':pulse(.045),'arm1 rz':pulse(.937),
@@ -442,8 +472,12 @@ def library(fox):
             positions=[.329*sin(amplitude)*(1-2*abs((t/pi)%2-1)) for t in phase]
             angles=[atan(.01/.329)-asin((z+.01)/hypot(.329,.01)) for z in positions]
             gait[f'leg{s} rx']=angles
-            gait[f'foot{s} rx']=[-a for a in angles]
-            gait[f'leg{s} py']=[.329*(cos(a)-1)+.01*sin(a)+max(0,sin(t))*.135 for t,a in zip(phase,angles)]
+            # The planted foot has its own translation track. Interpolation
+            # follows a straight path even between the baked 24 fps poses.
+            lift=[max(0,sin(t))*.135 for t in phase]
+            gait[f'foot{s} pz']=positions
+            gait[f'foot{s} py']=lift
+            gait[f'leg{s} py']=[.329*(cos(a)-1)+.01*sin(a)+h for h,a in zip(lift,angles)]
             gait[f'arm{s} rx']=[-amplitude*.72*cos(t) for t in phase]
         gait['tail rz']=[amplitude*.16*sin(t) for t in phase]
         clips[name]=gait
@@ -451,7 +485,9 @@ def library(fox):
     crouch={'body py':[.329*(cos(a)-1)+.01*sin(a) for a in angles],
             'body pz':[.329*sin(a)+.01*(1-cos(a)) for a in angles],
             'head rx':[0,.093,.155,.034],
-            **both('leg','rx',angles),**both('foot','rx',[-a for a in angles])}
+            **both('leg','rx',angles)}
+    for coord in ['py','pz']:
+        crouch.update(both('foot',coord,[-v for v in crouch['body '+coord]]))
     clips['sit']=crouch
     clips['stand_up']={k:v[::-1] for k,v in crouch.items()}
     return clips

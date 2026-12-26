@@ -100,3 +100,40 @@ export function finishActor(group: T.Group, fox: boolean) {
     }
   })
 }
+
+// Use object coordinates on the lathed fruit to avoid a seam on its back.
+// A softly mottled base remains visible when fine details are subpixel.
+export function wax(material: T.MeshStandardMaterial) {
+  material.customProgramCacheKey = () => 'fruit-skin-v1'
+  material.roughness = 0.295
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      'varying vec3 vCloth;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCloth=position;')
+    shader.fragmentShader =
+      fibers +
+      '\n' +
+      shader.fragmentShader
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `
+     #include <roughnessmap_fragment>
+     float detail=1.-smoothstep(.022,.082,length(fwidth(vCloth)));
+     float flecks=fleck(vCloth*vec3(33.,32.,30.));
+     float blush=fleck(vCloth*vec3(8.,3.,8.));
+     float speck=detail*smoothstep(.307,.41,flecks);
+     diffuseColor.rgb*=1.+.194*blush+.11*flecks*detail;
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95,.66,.28),speck*.34);
+     roughnessFactor=clamp(.29+.101*blush+.12*detail*flecks,.19,.39);
+   `,
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `
+     float rim=pow(1.-clamp(dot(normal,geometryViewDir),0.,1.),2.5);
+     outgoingLight+=rim*vec3(.18,.115,.076)*(.68+.32*normal.y);
+     #include <opaque_fragment>
+   `,
+        )
+  }
+}

@@ -1,5 +1,5 @@
 import { PersonalCards, photoUrl, wave } from './personal'
-import { useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import {
   BookOpen,
   Pencil,
@@ -126,10 +126,33 @@ const starts: Card[] = [
   ['Помоги мне', HandHelping],
   ['Я не хочу', ThumbsDown],
 ]
-type Props = { rate?: number; volume?: number; voice?: string }
+type Props = { rate?: number; volume?: number; voice?: string; onOpen?: () => void }
 type Mode = 'personal' | 'quick' | 'build' | 'saved'
 
-export default function AAC({ rate = 0.9, volume = 0.7, voice = '' }: Props) {
+// Share only display and sound flags between screens for the current pupil.
+// Phrases, favorites and recordings stay in the active panel.
+export const AACProfile = createContext('')
+type Flags = { audio: boolean; large: boolean }
+const temporary = new Map<string, Flags>()
+
+function readFlags(key: string): Flags {
+  if (key) {
+    const pending = temporary.get(key)
+    if (pending) return pending
+    try {
+      const raw = JSON.parse(localStorage.getItem(key) ?? '{}')
+      return { audio: raw.audio !== false, large: raw.large === true }
+    } catch {}
+  }
+  return { audio: true, large: false }
+}
+
+export default function AAC(props: Props) {
+  const profile = useContext(AACProfile)
+  return <Cards key={profile} {...props} storage={profile ? profile + ':aac' : ''} />
+}
+
+function Cards({ rate = 0.9, volume = 0.7, voice = '', onOpen, storage }: Props & { storage: string }) {
   const personal = useContext(PersonalCards)
   const player = useRef<HTMLAudioElement | null>(null)
   const current = useRef<number | null>(null)
@@ -139,10 +162,20 @@ export default function AAC({ rate = 0.9, volume = 0.7, voice = '' }: Props) {
   const [start, setStart] = useState('')
   const [topic, setTopic] = useState(topics[0])
   const [favorites, save] = useState<string[]>([])
-  const [audio, enable] = useState(true)
+  const [{ audio, large }, setFlags] = useState(() => readFlags(storage))
   const [silent, fallback] = useState(false)
-  const [large, enlarge] = useState(false)
   const utterance = useRef<SpeechSynthesisUtterance | null>(null)
+
+  function configure(flags: Flags) {
+    setFlags(flags)
+    if (!storage) return
+    try {
+      localStorage.setItem(storage, JSON.stringify(flags))
+      temporary.delete(storage)
+    } catch {
+      temporary.set(storage, flags)
+    }
+  }
 
   function stop() {
     if (player.current) {
@@ -246,6 +279,8 @@ export default function AAC({ rate = 0.9, volume = 0.7, voice = '' }: Props) {
     <>
       <button
         onClick={() => {
+          onOpen?.()
+          if (storage) setFlags(readFlags(storage))
           panel.current?.showModal()
           if (panel.current) panel.current.scrollTop = 0
           window.speechSynthesis?.getVoices()
@@ -271,13 +306,13 @@ export default function AAC({ rate = 0.9, volume = 0.7, voice = '' }: Props) {
               aria-pressed={audio}
               onClick={() => {
                 stop()
-                enable(!audio)
+                configure({ audio: !audio, large })
                 fallback(false)
               }}
             >
               {audio ? <Volume2 /> : <VolumeX />}Звук
             </button>
-            <button aria-pressed={large} onClick={() => enlarge(!large)}>
+            <button aria-pressed={large} onClick={() => configure({ audio, large: !large })}>
               Крупнее
             </button>
             <button aria-label="Закрыть карточки" onClick={() => panel.current?.close()}>

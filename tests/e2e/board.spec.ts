@@ -37,7 +37,7 @@ for (const [choice, answer, id] of [
     }
     if (!choice) {
       await expect(page.locator('.farm-world')).toHaveAttribute('data-live', 'true', { timeout: 15000 })
-      await page.waitForTimeout(650)
+      await page.waitForTimeout(2200)
     }
     await page.screenshot({ path: 'test-results/board-' + id + '.png' })
     await button(page, answer).tap()
@@ -46,6 +46,15 @@ for (const [choice, answer, id] of [
     await expect(button(page, 'Дальше')).toBeDisabled()
     await page.setViewportSize({ width: 375, height: 812 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    if (!choice) {
+      for (const width of [1920, 360, 1366, 390]) {
+        await page.setViewportSize({ width, height: width > 960 ? 864 : 812 })
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+        await expect(button(page, answer)).toBeInViewport({ ratio: 0.99 })
+      }
+      await button(page, answer).tap()
+      await expect(button(page, 'Дальше')).toBeEnabled()
+    }
   })
 }
 

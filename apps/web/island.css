@@ -122,6 +122,7 @@
   background: #fff1a3;
 }
 .arch-list {
+  box-sizing: border-box;
   gap: 1em;
   max-width: 95em;
   width: 100%;
@@ -274,5 +275,49 @@
 @media (max-width: 650px) {
   .mm .island-entry {
     width: 100%;
+  }
+}
+
+.archipelago[data-theme='contrast'] select {
+  color: #102c44;
+  background: #fff;
+  border: 2px solid #102c44;
+}
+.archipelago[data-theme='contrast'] .arch-place:is(:hover, :focus-visible) {
+  color: #102c44;
+  background: #ffe489;
+}
+.archipelago[data-theme='contrast'] .arch-place span {
+  background: transparent;
+}
+.archipelago[data-theme='contrast'] :is(button, summary, select, input):focus-visible {
+  outline: 4px solid #244cbb;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px white;
+}
+.archipelago[data-magnify='true'] .arch-list .arch-place svg {
+  width: 100%;
+  max-width: 14em;
+  height: 10em;
+}
+.archipelago[data-magnify='true'] .arch-start > svg:first-child {
+  width: 5em;
+  height: 5em;
+}
+.arch-start strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .archipelago[data-magnify='true'] .arch-list {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto;
+  }
+  .archipelago[data-magnify='true'] .arch-start {
+    flex-direction: column;
+    text-align: center;
+  }
+  .archipelago[data-magnify='true'] .arch-start > svg:last-child {
+    display: none;
   }
 }

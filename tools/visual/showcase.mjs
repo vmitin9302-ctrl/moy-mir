@@ -91,7 +91,11 @@ await withDemo(async (browser, url) => {
     })
     if (speech) {
       await tap('Повторить инструкцию', 830)
-      await page.getByRole('button', { name: 'Повторить инструкцию', exact: true }).waitFor()
+      const replay = page.getByRole('button', { name: 'Повторить инструкцию', exact: true })
+      await replay.waitFor()
+      await tap('Трактор Тоша', 440)
+      await tap('Повторить инструкцию', 830)
+      await replay.waitFor()
     } else await wait(1140)
     for (const part of ['Круг', 'Квадрат', 'Треугольник']) {
       await tap(part, 1160)

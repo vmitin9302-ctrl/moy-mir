@@ -40,6 +40,8 @@ test('от классного урока до рекомендации', async (
   await expect(page.getByRole('status')).toContainText('Лучик')
   await click('Дальше')
   await expect(page.locator('.farm-world')).toHaveAttribute('data-live', 'true', { timeout: 15000 })
+  // Let the two-second entrance finish before comparing all six layouts.
+  await page.waitForTimeout(2200)
   await shots('lesson')
   await click(
     'Красное яблоко',

@@ -10,6 +10,7 @@ import {
 } from '../../packages/lesson-engine/preferences'
 import Graphics from '../../packages/lesson-engine/Graphics'
 import AAC from '../../packages/lesson-engine/AAC'
+import '../../packages/lesson-engine/lesson.css'
 import fox from '../../art/characters/luchik/quiet.webp'
 import './island.css'
 
@@ -50,7 +51,9 @@ export default function Island({
   const modal = useRef<HTMLDialogElement>(null)
   const area = useRef<HTMLDivElement>(null)
   const q = qualityLevel(prefs)
-  const flat = cards || failed || q === 'minimal' || prefs.theme !== 'normal' || system || prefs.quiet
+  const mapAvailable =
+    !failed && q !== 'minimal' && prefs.theme === 'normal' && !system && !prefs.quiet && !prefs.magnify
+  const flat = cards || !mapAvailable
   function change(p: Partial<Preferences>) {
     const next = { ...prefs, ...p }
     update(next)
@@ -96,6 +99,7 @@ export default function Island({
       .catch(fail)
     return () => {
       active = false
+      canvas.removeEventListener('webglcontextlost', fail)
       clear?.()
       canvas.remove()
       loaded(false)
@@ -107,6 +111,7 @@ export default function Island({
     return (
       <Suspense fallback={<p>Открываем театр…</p>}>
         <Theatre
+          prefs={prefs}
           illustrated={q === 'minimal'}
           still={prefs.quiet || prefs.still || prefs.gentle || system || flat}
           exit={() => {
@@ -117,7 +122,11 @@ export default function Island({
       </Suspense>
     )
   return (
-    <main className={'archipelago' + (prefs.large ? ' arch-large' : '')} data-theme={prefs.theme}>
+    <main
+      className={'archipelago' + (prefs.large ? ' arch-large' : '')}
+      data-theme={prefs.theme}
+      data-magnify={prefs.magnify}
+    >
       <header>
         <button onClick={exit}>
           <ChevronLeft />
@@ -127,7 +136,7 @@ export default function Island({
         <button onClick={() => pick(-1)} aria-label="Пауза и настройки">
           <Settings2 />
         </button>
-        {!failed && q !== 'minimal' && !system && !prefs.quiet && prefs.theme === 'normal' && (
+        {mapAvailable && (
           <button
             onClick={() => {
               grid(!cards)
@@ -198,6 +207,9 @@ export default function Island({
           {section === -1 && (
             <>
               <Graphics prefs={prefs} change={change} />
+              {prefs.magnify && (
+                <p role="status">На острове включены карточки с увеличенными картинками.</p>
+              )}
               <label>
                 <input
                   type="checkbox"
@@ -222,7 +234,7 @@ export default function Island({
             </>
           )}
           {(section === -1 || section === 7) && (
-            <div className="mm-lesson arch-aac">
+            <div className="mm-lesson arch-aac" data-theme={prefs.theme}>
               <AAC voice={prefs.voice} volume={prefs.volume} rate={prefs.rate} />
             </div>
           )}

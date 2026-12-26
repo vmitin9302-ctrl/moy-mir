@@ -1,3 +1,5 @@
+import { lawn } from './meadowSurface'
+import { wax } from './surfaces'
 import * as T from 'three'
 import { stream, studio, cottage, sapling, bloom, type Kit } from './garden'
 import type { Item } from '../lesson-engine/engine'
@@ -8,41 +10,6 @@ const peach = 0xffaf41,
   walnut = 0x955130,
   cream = 0xffefc9
 type Factory = ReturnType<typeof studio>
-function lawn(scene: T.Scene, width: number) {
-  const plane = new T.PlaneGeometry(Math.max(48, width * 1.7), 39, 8, 20).rotateX(-Math.PI / 2)
-  const colors = []
-  for (let i = 0; i < plane.attributes.position.count; i++) {
-    const p = plane.attributes.position
-    const x = p.getX(i),
-      z = p.getZ(i) + 10
-    const c = new T.Color(0xc8de5c).lerp(new T.Color(0x5abb4a), Math.min(1, (z + 10) / 34))
-    c.multiplyScalar(0.88 + 0.1 * Math.sin(z * 1.4 + x * 0.4))
-    colors.push(c.r, c.g, c.b)
-  }
-  plane.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-  const grass = new T.Mesh(plane, new T.MeshStandardMaterial({ vertexColors: true }))
-  grass.position.z = 10
-  grass.receiveShadow = true
-  scene.add(grass)
-  const sand = new T.PlaneGeometry(1, 1, 1, 92).rotateX(-Math.PI / 2)
-  const p = sand.attributes.position
-  for (let i = 0; i < p.count; i++) {
-    const z = p.getZ(i) * 37 + 10
-    const u = (z + 8) / 37
-    const center = Math.max(0, 1 - u * 1.7) * Math.sin(z * 0.33) * Math.min(width * 0.22, 4)
-    p.setXYZ(i, center + Math.sign(p.getX(i)) * (0.83 + u * 4.35 + 0.15 * Math.sin(z * 1.875)), 0.014, z)
-  }
-  const path = new T.Mesh(sand, new T.MeshStandardMaterial({ color: 0xeeb46c, roughness: 1 }))
-  path.receiveShadow = true
-  scene.add(path)
-  return () => {
-    for (const o of [path, grass]) {
-      scene.remove(o)
-      o.geometry.dispose()
-      o.material.dispose()
-    }
-  }
-}
 function fence(b: Kit, x: number, z: number, n: number) {
   for (let i = 0; i <= n; i++) {
     const X = x + i * 1.35
@@ -83,11 +50,56 @@ function crate(b: Kit, x: number, z: number, s: number) {
       0.26 * s,
     )
 }
+// Animate instances about their own lower endpoints. Compose from their
+// rest pose every frame so the root doesn't wander during a long lesson.
+export function foliage(group: T.Group, grass = false) {
+  const twist = new T.Matrix4(),
+    around = new T.Matrix4(),
+    restore = new T.Matrix4()
+  const batches = group.children
+    .filter((m): m is T.InstancedMesh => m instanceof T.InstancedMesh)
+    .map((mesh) => {
+      const sprigs = []
+      for (let i = 0; i < mesh.count; i++) {
+        const rest = new T.Matrix4()
+        mesh.getMatrixAt(i, rest)
+        const a = rest.elements
+        // Leave the trunk, roots and flat contact shadows stationary.
+        if (!grass && a[13] < 1.5) continue
+        const x = a[12] - a[4],
+          y = a[13] - a[5]
+        const radius = Math.hypot(a[4], a[5], a[6])
+        const gain = grass ? 0.127 : radius < 0.32 ? 0.138 : radius < 0.62 ? 0.042 : 0.013
+        sprigs.push({ rest, x, y, gain, i, phase: a[12] * 0.57 + a[14] * 0.29 + i * 0.04 })
+      }
+      if (sprigs.length) mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      return { mesh, sprigs }
+    })
+    .filter((batch) => batch.sprigs.length)
+  let calm = true
+  return (t: number, strength: number) => {
+    if (strength === 0 && calm) return
+    calm = strength === 0
+    for (const { mesh, sprigs } of batches) {
+      for (const { rest, x, y, gain, i, phase } of sprigs) {
+        const angle = gain * strength * (Math.sin(t * 1.52 + phase) + 0.19 * Math.sin(t * 2.95 - phase))
+        twist.makeRotationZ(angle)
+        around
+          .makeTranslation(x, y, 0)
+          .multiply(twist)
+          .multiply(restore.makeTranslation(-x, -y, 0))
+          .multiply(rest)
+        mesh.setMatrixAt(i, around)
+      }
+      mesh.instanceMatrix.needsUpdate = true
+    }
+  }
+}
 export function pasture(scene: T.Scene, factory: Factory, width: number, lite: boolean) {
   const rng = stream(4192),
     b = factory.batch(scene),
     { put } = b
-  const clean = [lawn(scene, width)]
+  const clean = [lawn(scene, width, lite)]
   const size = Math.min(1, width / 14)
   for (let j = 0; j < 2; j++) {
     for (let i = -7; i <= 7; i++) {
@@ -146,7 +158,7 @@ export function pasture(scene: T.Scene, factory: Factory, width: number, lite: b
     put(
       'bead',
       i % 3 ? 0xe09e5b : 0xffcc86,
-      (i % 2 ? 1 : -1) * (0.6 + (z + 8) * 0.115 - rng() * 0.83),
+      (i % 2 ? 1 : -1) * (0.6 + (z + 8) * 0.115 - rng() * 0.83) * Math.min(1, width / 13),
       0.027,
       z,
       0.053 + rng() * 0.2,
@@ -184,10 +196,11 @@ export function pasture(scene: T.Scene, factory: Factory, width: number, lite: b
     leaves.put('puff', i % 3 ? 0x97d14a : 0x629b37, x, 0.36, z, 0.112, 0.51, 0.159, (rng() - 0.5) * 1.45)
   }
   clean.push(leaves.finish())
+  const sway = foliage(breeze, true)
   return {
-    wind(t: number) {
+    wind(t: number, strength: number) {
       cloud.position.x = Math.sin(t * 0.17) * 0.5
-      breeze.rotation.z = 0.005 * Math.sin(t * 1.35)
+      sway(t, strength)
     },
     dispose() {
       clean.forEach((f) => f())
@@ -195,7 +208,7 @@ export function pasture(scene: T.Scene, factory: Factory, width: number, lite: b
     },
   }
 }
-export function appleTree(b: Kit, span: number) {
+export function appleTree(b: Kit, span: number, scale: number) {
   const { put, shadow } = b,
     rng = stream(3682)
   const z = 5.2
@@ -231,22 +244,41 @@ export function appleTree(b: Kit, span: number) {
       r * 0.88,
     )
   }
-  for (let i = 0; i < 38; i++) {
+  for (let i = 0; i < 54; i++) {
     const x = (rng() - 0.5) * 2.45 * span
     put(
       'puff',
       i % 3 ? 0x86ce39 : 0xbcd843,
       x,
-      3.46 - 0.045 * x * x + rng() * 0.58,
-      6.07,
-      0.117,
-      0.25,
+      3.32 - 0.051 * x * x + rng() * 0.83,
+      6.07 + 0.067 * Math.sin(x * 3),
+      0.081 + rng() * 0.049,
+      0.174 + rng() * 0.097,
       0.075,
       rng() * 3.14,
     )
   }
   for (let i = -1; i <= 1; i++) {
-    put('post', 0x844329, i * span, 2.73, 6.37, 0.052, 0.49, 0.054, i * 0.16)
+    // Join each fruit stem to the canopy in 3D, including the smaller
+    // apples on a narrow screen. Rotation order in the studio is YXZ.
+    const angle = i * 0.08
+    const x = (0.092 * Math.cos(angle) - 0.85 * Math.sin(angle)) * scale
+    const y = 1.67 + (0.092 * Math.sin(angle) + 0.85 * Math.cos(angle)) * scale
+    const dy = 3.28 - y
+    const dz = -0.71
+    put(
+      'post',
+      0x844329,
+      i * span + x / 2,
+      y + dy / 2,
+      7 + dz / 2,
+      0.043,
+      Math.hypot(x, dy, dz) * 0.5,
+      0.045,
+      Math.atan2(x, dy),
+      0,
+      Math.atan2(dz, Math.hypot(x, dy)),
+    )
     for (let j = 0; j < 6; j++)
       put(
         'puff',
@@ -300,7 +332,7 @@ export function basket(b: Kit) {
   put('ring', 0xffbc5a, 0, 0.86, 0, 1.162, 0.906, 1.3, 0, 0, Math.PI / 2)
   b.shadow(0, 0, 1.76, 1.47)
 }
-export function fruit(factory: Factory, item: Item) {
+export function fruit(factory: Factory, item: Item, lite = false) {
   const g = new T.Group(),
     b = factory.batch(g),
     { put } = b
@@ -391,6 +423,7 @@ export function fruit(factory: Factory, item: Item) {
     for (const k of [i, j]) normals.setXYZ(k, v.x, v.y, v.z)
   }
   const mat = new T.MeshStandardMaterial({ roughness: 0.27, vertexColors: true })
+  if (!lite) wax(mat)
   const body = new T.Mesh(shape, mat)
   body.castShadow = true
   body.receiveShadow = true
@@ -417,7 +450,8 @@ export function fruit(factory: Factory, item: Item) {
     put('puff', 0x388c23, 0.305, 0.802, 0.059, 0.29, 0.113, 0.104, 0.47)
     put('puff', 0x9cce3e, 0.274, 0.814, 0.141, 0.218, 0.018, 0.012, 0.48)
   }
-  put('puff', 0xfff9ee, -0.344, 0.328, carrot ? 0.2 : 0.535, 0.076, 0.132, 0.021, -0.54, -0.54, -0.33)
+  if (lite)
+    put('puff', 0xfff9ee, -0.344, 0.328, carrot ? 0.2 : 0.535, 0.076, 0.132, 0.021, -0.54, -0.54, -0.33)
   const release = b.finish()
   return {
     g,

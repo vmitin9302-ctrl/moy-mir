@@ -22,7 +22,17 @@ async function check(id, name, clips) {
   const json = JSON.parse(data.toString('utf8', 20, 20 + data.readUInt32LE(12)))
   assert.equal(json.skins.length, 1)
   const bones = json.skins[0].joints.map((i) => json.nodes[i].name)
-  for (const b of ['eyes', 'gaze', 'jaw', 'corner1', 'corner-1', 'brow1', 'brow-1'])
+  for (const b of [
+    'eyes',
+    'lid_upper',
+    'lid_lower',
+    'gaze',
+    'jaw',
+    'corner1',
+    'corner-1',
+    'brow1',
+    'brow-1',
+  ])
     assert.ok(bones.includes(b))
   assert.ok(info.totalTriangleCount <= (id === 'luchik' ? 32000 : 43000), 'triangle budget')
   assert.ok(data.length < 2 * 1024 * 1024, 'GLB budget')
@@ -34,7 +44,7 @@ async function check(id, name, clips) {
   const meta = {
     id,
     name,
-    version: '0.14.0',
+    version: '0.15.1',
     author: 'Мой мир',
     license: 'NOASSERTION',
     animations: clips,

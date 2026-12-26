@@ -149,3 +149,46 @@ it('Смена говорящего гасит прежнюю гласную и 
   expect(motion.sample().tractorMouth).toBeGreaterThan(0.5)
   expect(motion.sample().foxMouth).toBe(0)
 })
+
+it('Пропуск приветствия не меняет путь и время въезда', () => {
+  const start = { ...neutral, scene: 1 }
+  const early = makeMotion(start)
+  const direct = makeMotion(neutral)
+  for (let i = 1; i <= 128; i++) {
+    const p = early.step(i < 8 ? start : neutral, 1 / 60)
+    const t = Math.min(1, i / 120)
+    expect(p.entry).toBeCloseTo(1 - t * t * (3 - 2 * t), 9)
+    expect(direct.step(start, 1 / 60).entry).toBe(0)
+  }
+})
+
+it.each(['luchik', 'tosha'])('Веки %s смыкаются без растяжения зрачка и дрейфа', async (name) => {
+  const bytes = await readFile(
+    new URL('../../art/characters/' + name + '/' + name + '.glb', import.meta.url),
+  )
+  const { scene, animations } = await new GLTFLoader().parseAsync(
+    bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+    '',
+  )
+  const actor = bindPerformance(scene, animations, name === 'luchik')
+  const upper = scene.getObjectByName('lid_upper')!
+  const lower = scene.getObjectByName('lid_lower')!
+  const gaze = scene.getObjectByName('gaze')!
+  const base = makeMotion(neutral).sample()
+  const closed = { ...base, foxBlink: 1, tractorBlink: 1 }
+  actor.apply(closed)
+  expect(upper.rotation.x).toBeGreaterThan(1.46)
+  expect(lower.rotation.x).toBeLessThan(-1.18)
+  expect(gaze.parent!.name).not.toEqual('eyes')
+  expect(gaze.scale.y).toBeCloseTo(1)
+  const smiling = { ...base, foxBlink: 2, tractorBlink: 2, eyeHeight: 0.77 }
+  actor.apply(smiling)
+  const angle = lower.rotation.x
+  expect(angle).toBeLessThan(-0.28)
+  for (let i = 0; i < 120; i++) actor.apply(smiling)
+  expect(lower.rotation.x).toBeCloseTo(angle, 6)
+  actor.apply({ ...base, foxBlink: 0, tractorBlink: 0 })
+  expect(lower.rotation.x).toBeCloseTo(0, 6)
+  expect(upper.rotation.x).toBeCloseTo(0, 6)
+  actor.stop()
+})

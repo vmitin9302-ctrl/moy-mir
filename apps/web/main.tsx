@@ -1,4 +1,5 @@
 import { PersonalCards, type PersonalCard } from '../../packages/lesson-engine/personal'
+import { AACProfile } from '../../packages/lesson-engine/AAC'
 import { personalCards } from './cardMedia'
 import { Store, SunSnow, Palette, Fish } from 'lucide-react'
 import foxPicture from '../../art/characters/luchik/quiet.webp'
@@ -354,24 +355,27 @@ function App({
     } else show('lesson')
   }
   const islandProfile = session ? preferenceId : 'demo-island'
+  const cardProfile = island ? preferencesStorageKey(home, islandProfile) : storage
   if (island && screen !== 'lesson')
     return (
       <Suspense fallback={<p>Открываем остров…</p>}>
-        <PersonalCards.Provider value={activeCards}>
-          <Island
-            storage={preferencesStorageKey(home, islandProfile)}
-            exit={() => {
-              provide([])
-              explore(false)
-              choose('harvest')
-              if (session) show('gate')
-            }}
-            open={(id) => {
-              choose(id)
-              show('lesson')
-            }}
-          />
-        </PersonalCards.Provider>
+        <AACProfile.Provider value={cardProfile}>
+          <PersonalCards.Provider value={activeCards}>
+            <Island
+              storage={cardProfile}
+              exit={() => {
+                provide([])
+                explore(false)
+                choose('harvest')
+                if (session) show('gate')
+              }}
+              open={(id) => {
+                choose(id)
+                show('lesson')
+              }}
+            />
+          </PersonalCards.Provider>
+        </AACProfile.Provider>
       </Suspense>
     )
   if (screen === 'lesson') {
@@ -392,13 +396,15 @@ function App({
     }
     return (
       <Suspense fallback={<p>Открываем урок…</p>}>
-        <PersonalCards.Provider value={activeCards}>
-          {material ? (
-            <CustomLesson key={id} lesson={material} {...shared} />
-          ) : (
-            <Player id={lesson.id} key={id} {...shared} />
-          )}
-        </PersonalCards.Provider>
+        <AACProfile.Provider value={cardProfile}>
+          <PersonalCards.Provider value={activeCards}>
+            {material ? (
+              <CustomLesson key={id} lesson={material} {...shared} />
+            ) : (
+              <Player id={lesson.id} key={id} {...shared} />
+            )}
+          </PersonalCards.Provider>
+        </AACProfile.Provider>
       </Suspense>
     )
   }
@@ -693,6 +699,7 @@ function App({
                 <button
                   key={i}
                   aria-label={name}
+                  aria-description={className ? 'Класс ' + className : undefined}
                   disabled={busy}
                   aria-pressed={i === child}
                   onClick={() => {

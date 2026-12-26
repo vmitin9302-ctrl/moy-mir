@@ -21,7 +21,7 @@ const ease = (value: number, target: number, dt: number, speed = 9) =>
   value + (target - value) * (1 - Math.exp(-speed * dt))
 const greeting = (scene: number) => scene === 1 || scene === 8
 const blink = (time: number, period: number) =>
-  Math.min(2, ((time + 0.077 * Math.sin(time * 1.58)) % period) * 3.25)
+  Math.min(2, ((time + 0.077 * Math.sin(time * 1.58)) % period) * 1.49)
 const pulse = (t: number, length: number) => Math.sin(Math.PI * smooth(t / length))
 
 // The lesson owns the clock. Neither speech synthesis nor browser timeouts advance a paused pose.
@@ -88,7 +88,7 @@ export function makeMotion(initial: Signals) {
       gazeHeight: stretch * 0.03 + joy * 0.013 - hint * 0.012 - 0.012 * aim + 0.006 * glance,
       eyeHeight: 1 + hint * 0.1 - joy * 0.23,
       foxBlink: blink(time + 1.4, 4.85),
-      tractorBlink: blink(time + 0.65, 5.62),
+      tractorBlink: blink(time + 1.85, 5.62),
       headPitch:
         0.033 * Math.sin(time * 1.8) +
         0.041 * foxSpeech * Math.sin(time * 5.1) -
@@ -138,10 +138,7 @@ export function makeMotion(initial: Signals) {
       nod = Math.min(2, nod + dt * 1.28)
       const goal = greeting(input.scene) ? 1 : 0
       framing = Math.abs(framing - goal) < 0.0001 ? goal : ease(framing, goal, dt)
-      entry =
-        input.scene === 1 && !changed && entry > 0
-          ? Math.min(entry, 1 - smooth(age / 2))
-          : ease(entry, 0, dt)
+      if (entry > 0) entry = 1 - smooth(time / 2)
       hint = ease(hint, input.mood === 'hint' ? 1 : 0, dt, 6)
       const reaching = input.scene === 6 ? smooth(age / 1.1) * (1 - smooth((age - 2.2) / 1.2)) : 0
       stretch = ease(stretch, reaching, dt)
@@ -175,9 +172,7 @@ export function makeMotion(initial: Signals) {
       // Speech follows its own monotonic clock even on dropped frames and in gentle mode.
       const tempo = word?.pace ?? (word?.rate ?? 0.9) / 0.9
       const elapsed =
-        word?.started === undefined
-          ? time - wordStart
-          : Math.max(0, (performance.now() - word.started) / 1000)
+        word?.started === undefined ? time - wordStart : (performance.now() - word.started) / 1000
       const planned = elapsed * tempo + (word?.offset ?? 0)
       // Hold the mouth at rest for a late sentence boundary. A missing
       // callback cannot stall the rest of a phrase indefinitely.
@@ -228,7 +223,7 @@ export function bindPerformance(model: T.Object3D, clips: T.AnimationClip[], fox
   const hands = /^(arm|elbow|hand|paw)/
   const idle = layer('idle', /^(tail|ear|pipe)/)
   const breath = layer('breathing', /^(chest|scarf)/)
-  const blink = layer('blink', /^eyes[.]scale/)
+  const blink = layer('blink', /^(eyes[.]scale|lid_(upper|lower)[.]quaternion)/)
   const wave = layer(fox ? 'wave' : 'happy', fox ? hands : /^body[.]scale/)
   const point = layer('point_right', hands)
   const hint = layer('give_hint', hands)
@@ -239,6 +234,8 @@ export function bindPerformance(model: T.Object3D, clips: T.AnimationClip[], fox
     gaze = bone('gaze')!,
     jaw = bone('jaw')!,
     head = bone('head')
+  const upper = bone('lid_upper')
+  const lower = bone('lid_lower')
   const start = gaze.position.clone()
   const ear = bone('ear-1')
   const pipeWave = layer('wave', /^pipe/)
@@ -249,6 +246,8 @@ export function bindPerformance(model: T.Object3D, clips: T.AnimationClip[], fox
     .filter(Boolean)
     .map((obj) => ({ obj, x: obj.position.x, y: obj.position.y, brow: obj.name.startsWith('brow') }))
   let eyelid = 1
+  let upperAngle = 0
+  let lowerAngle = 0
   return {
     apply(p: Pose) {
       const stretch = p.stretch
@@ -266,9 +265,17 @@ export function bindPerformance(model: T.Object3D, clips: T.AnimationClip[], fox
       celebrate?.(Math.min(1, p.age), stretch)
       clap?.(p.clapTime, weight)
       eyes.scale.y = eyelid
+      if (upper) upper.rotation.x = upperAngle
+      if (lower) lower.rotation.x = lowerAngle
       mixer.update(0)
+      upperAngle = upper?.rotation.x ?? 0
+      lowerAngle = lower?.rotation.x ?? 0
       eyelid = eyes.scale.y
       eyes.scale.y = eyelid * p.eyeHeight
+      // Narrow the visible aperture for a smile while the pupil stays round.
+      const aperture = (1 - p.eyeHeight) * Math.max(0, eyelid - 0.055)
+      if (upper) upper.rotation.x += 0.67 * aperture
+      if (lower) lower.rotation.x -= 1.53 * aperture
       gaze.position.set(
         start.x + (fox ? p.foxGaze : -Math.abs(p.tractorGaze)) * 0.58,
         start.y + p.gazeHeight * 0.54,

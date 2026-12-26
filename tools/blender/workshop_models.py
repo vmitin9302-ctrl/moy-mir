@@ -1,7 +1,8 @@
 """blender -b --python-exit-code 1 -P packages/lesson-engine/workshop.py -- --glb [rocket3 ...]"""
 import bpy, json, struct
-from math import atan, pi, sin, cos, sqrt
-from mathutils import Matrix
+from math import atan, pi, sin, cos, sqrt, ceil
+from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 from pathlib import Path
 
 directory = Path(__file__).resolve().parents[2] / "art/workshop"
@@ -16,6 +17,36 @@ rabbit0 rabbit1 rabbit2 rabbit3 rabbit4
 train bus plane ship apple pear carrot honey bun hollow pond nest
 poppy catfish house juice smoke bridge cheese dino
 """.split() + clothing + symbols
+
+
+def bake_contacts(vertices, indices, bounds):
+    """Integrate short-range ambient visibility directly on the final indexed mesh."""
+    points = [Vector(vertex[:3]) for vertex in vertices]
+    triangles = list(zip(indices[::3], indices[1::3], indices[2::3]))
+    tree = BVHTree.FromPolygons(points, triangles, all_triangles=True)
+    extent = max(max(axis)-min(axis) for axis in bounds)
+    radius, bias = .085*extent, .0007*extent
+    # A reproducible cosine-weighted hemisphere. Each sample represents equal flux.
+    rays = []
+    for i in range(32):
+        a = i*pi*(3-sqrt(5))
+        t = (i+.5)/32
+        rays.append(Vector((sqrt(t)*cos(a), sqrt(t)*sin(a), sqrt(1-t))))
+    top = Vector((0,0,1))
+    for point, vertex in zip(points, vertices):
+        normal = Vector(vertex[3:6]).normalized()
+        orient = top.rotation_difference(normal)
+        origin = point+normal*bias
+        occlusion = 0.
+        for v in rays:
+            distance = tree.ray_cast(origin, orient @ v, radius)[3]
+            if distance is not None:
+                u = min(1., distance/radius)
+                occlusion += (1-u)**2*(1+2*u)
+        factor = 1-.21*occlusion/len(rays)
+        # Preserve the limit even after quantization of very dark pigments.
+        rgb = [max(ceil(c*.79), round(c*factor)) for c in vertex[6:]]
+        yield struct.pack('<6f4B', *vertex[:6], *rgb, 255)
 
 
 def write_model(name, angle, studio):
@@ -57,7 +88,7 @@ def write_model(name, angle, studio):
     assert count < 65536
     stride = 28
     bounds = list(zip(*vertices))[:3]
-    payload = b''.join(struct.pack('<6f4B', *vertex, 255) for vertex in vertices)
+    payload = b''.join(bake_contacts(vertices, indices, bounds))
     data = payload + struct.pack('<%dH' % len(indices), *indices)
     primitive = dict(attributes=dict(POSITION=0,NORMAL=1,COLOR_0=2),indices=3,material=0)
     meta = dict(
@@ -84,6 +115,9 @@ def write_model(name, angle, studio):
     glb = header + text + struct.pack('<I4s',len(data),b'BIN\x00') + data
     (directory / (name+'.glb')).write_bytes(glb)
     print(name, len(indices)//3,'triangles',len(glb),'bytes')
+    if studio.get("library"):
+        center = Vector([(max(axis)+min(axis))*.5 for axis in bounds])
+        studio["library"]["collect"](studio["s"], name, atan(slope), center)
 
 
 def detail(name, studio):

@@ -1,7 +1,7 @@
 {
   "id": "tosha",
   "name": "Тоша",
-  "version": "0.14.0",
+  "version": "0.15.1",
   "author": "Мой мир",
   "license": "NOASSERTION",
   "animations": [
@@ -16,14 +16,14 @@
     "talk",
     "wave"
   ],
-  "bytes": 1393604,
+  "bytes": 1426904,
   "dependencies": [],
   "quality": [
     "standard",
     "quiet"
   ],
-  "triangles": 41932,
-  "bones": 15,
+  "triangles": 42764,
+  "bones": 21,
   "preview": [
     "front.png",
     "side.png",

@@ -6,6 +6,8 @@ import { lightRig, studio } from './garden'
 import foxPhoto from '../../art/characters/luchik/quiet.webp'
 import tractorPhoto from '../../art/characters/tosha/quiet.webp'
 import './theatre.css'
+import AAC from '../lesson-engine/AAC'
+import type { Preferences } from '../lesson-engine/preferences'
 
 type Actor = 'luchik' | 'tosha'
 const actors = {
@@ -75,7 +77,11 @@ type Player = { sample: (clip: Clip | null, t: number) => void; rotate: (dir: nu
 
 function stage(host: HTMLElement, actor: Actor, ready: (p: Player) => void, fail: () => void) {
   const canvas = document.createElement('canvas')
-  const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'low-power' })
+  const gl = canvas.getContext('webgl2', {
+    alpha: true,
+    antialias: true,
+    powerPreference: 'low-power',
+  })
   if (!gl) {
     fail()
     return
@@ -256,10 +262,12 @@ function stage(host: HTMLElement, actor: Actor, ready: (p: Player) => void, fail
 
 export default function Theatre({
   exit,
+  prefs,
   still = false,
   illustrated = false,
 }: {
   exit: () => void
+  prefs: Preferences
   still?: boolean
   illustrated?: boolean
 }) {
@@ -360,6 +368,9 @@ export default function Theatre({
           Назад
         </button>
         <h1>Театр героев</h1>
+        <div className="mm-lesson theatre-aac" data-theme={prefs.theme}>
+          <AAC rate={prefs.rate} volume={prefs.volume} voice={prefs.voice} onOpen={() => play(false)} />
+        </div>
         <div className="theatre-cast" role="group" aria-label="Выбери героя">
           {(['luchik', 'tosha'] as const).map((key) => (
             <button
@@ -459,13 +470,16 @@ export default function Theatre({
             <>
               <h2>Посмотри со всех сторон</h2>
               <p>3D недоступно. Выбери картинку.</p>
-              {Object.entries({ front: 'Спереди', side: 'Сбоку', back: 'Сзади', pose: 'С жестом' }).map(
-                ([key, value]) => (
-                  <button key={key} aria-pressed={view === key} onClick={() => setView(key)}>
-                    {value}
-                  </button>
-                ),
-              )}
+              {Object.entries({
+                front: 'Спереди',
+                side: 'Сбоку',
+                back: 'Сзади',
+                pose: 'С жестом',
+              }).map(([key, value]) => (
+                <button key={key} aria-pressed={view === key} onClick={() => setView(key)}>
+                  {value}
+                </button>
+              ))}
             </>
           ) : (
             groups[actor].map(([title, items]) => (

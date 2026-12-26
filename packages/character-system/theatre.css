@@ -360,3 +360,25 @@
     left: 72%;
   }
 }
+
+.theatre header {
+  flex-wrap: wrap;
+}
+.theatre .theatre-aac {
+  min-height: auto;
+  background: transparent;
+  font-size: inherit;
+}
+.theatre .theatre-aac > button:not(.farm-hit) {
+  background: var(--teal);
+  color: white;
+}
+@media (max-width: 650px) {
+  .theatre .theatre-aac {
+    flex: 1 1 100%;
+    order: 1;
+  }
+  .theatre .theatre-aac > button:not(.farm-hit) {
+    padding: 0.38em;
+  }
+}

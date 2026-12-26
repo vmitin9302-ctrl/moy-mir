@@ -78,5 +78,7 @@
 - [meshoptimizer](https://github.com/zeux/meshoptimizer) 1.1.1 для упаковки и декодер 1.3 из поставки Three.js 0.188.0. [Лицензия MIT](docs/licenses/meshoptimizer.md).
 - [Nanolize](https://github.com/NVlabs/nanolize) — изученные ревизии, локальные навыки и условия [описаны отдельно](docs/NANOLIZE_INTEGRATION.md). Код и материалы Rally не распространяются с приложением.
 - Python 3.13.17 и встроенный в Blender Python 3.13.13 используются локально. [Условия PSF](https://docs.python.org/3/license.html).
+- WebKit 27.2 из Playwright, сборка 2413, использован для проверки сенсорного управления. Части WebKit распространяются по LGPL и BSD. [Лицензии WebKit](https://webkit.org/licensing-webkit/).
+- Google Chrome 160.0.8195.44 использован для запуска проверок и захвата экрана. [Условия браузера](https://www.google.com/chrome/terms/). Исполняемые файлы обоих браузеров в проект не включены.
 - [FFmpeg](https://ffmpeg.org/legal.html) 9.0.2 essentials с libx264 используется отдельно при сборке ролика. В этой локальной сборке включена GPL версии 3 или новее. Исполняемые файлы инструментов и дистрибутив Chrome 160.0.8195.44 в проект не входят. Playwright 1.66.1 управляет браузером. Данные условий сборки проверяются командами ffmpeg -version и ffmpeg -L.
 - WebP, видеозапись интерфейса и иллюстрации подготовлены для «Моего мира». Музыка, звуки Rally, сторонние HDRI и библиотеки защищённых моделей в ролике не используются.

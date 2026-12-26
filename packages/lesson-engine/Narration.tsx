@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Preferences } from './preferences'
 import { spokenLine } from './spoken'
-import { speechClock, type SpeechWord } from '../character-system/expression'
+import { narrationClock, type SpeechWord } from '../character-system/expression'
 
 export function russianVoices() {
   return (
@@ -17,6 +17,7 @@ export function useNarration(
   hero?: 'fox' | 'tractor',
 ) {
   const [voices, list] = useState(russianVoices)
+  const [clockFor] = useState(narrationClock)
   const [speaking, mark] = useState(false)
   const [failed, fail] = useState(false)
   const active = useRef<SpeechSynthesisUtterance | null>(null)
@@ -51,7 +52,7 @@ export function useNarration(
     phrase.lang = voice.lang
     phrase.rate = prefs.rate
     phrase.volume = prefs.volume
-    const clock = speechClock(phrase.text, phrase.rate)
+    const clock = clockFor(phrase.text, phrase.rate, voice.voiceURI)
     function anchor(index: number, provisional = false) {
       if (active.current !== phrase) return
       const word = clock(index, performance.now(), provisional)

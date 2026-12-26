@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { lightRig } from './garden'
+import { cadence } from './cadence'
 import { focus } from './focus'
 import { disposeModel, workshopProps } from './dioramas'
 import { loadActor, luchik, tosha } from './models'
@@ -382,10 +383,11 @@ export function mount(
       ready()
     }
   }
+  const due = cadence(lite || options.gentle ? 30 : 60)
   function frame(now: number) {
     if (closed) return
     const elapsed = now - last
-    if (first || (!state.paused && !document.hidden && elapsed >= (lite || options.gentle ? 32 : 15))) {
+    if ((first || (!state.paused && !document.hidden)) && due(now)) {
       if (!first && options.adaptive && !lite && samples < 100) {
         samples++
         if (elapsed > 40) slow++

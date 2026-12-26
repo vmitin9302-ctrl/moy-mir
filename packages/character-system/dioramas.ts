@@ -1,9 +1,10 @@
 import * as T from 'three'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { studio, type Kit } from './garden'
 import { grove, road } from './nature'
 
-const urls = import.meta.glob<string>('../../art/workshop/*.glb', {
+const urls = import.meta.glob<string>('../../art/workshop/web/*.web.glb', {
   eager: true,
   query: '?url',
   import: 'default',
@@ -139,7 +140,7 @@ function easel({ put }: Kit, blend: string, filled: boolean) {
 // Each two-unit-high group corresponds to one accessible target in the lesson.
 export function workshopProps(id: string, level: string) {
   const kit = studio(level !== 'low', level === 'low')
-  const loader = new GLTFLoader(),
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),
     models = new Map<string, T.Group>()
   let closed = false
   const pending = Promise.all(
@@ -147,7 +148,7 @@ export function workshopProps(id: string, level: string) {
       .split(' ')
       .filter(Boolean)
       .map(async (key) => {
-        const url = urls['../../art/workshop/' + key + '.glb']
+        const url = urls['../../art/workshop/web/' + key + '.web.glb']
         if (!url) throw new Error('Нет модели ' + key)
         const { scene } = await loader.loadAsync(url)
         if (closed) {

@@ -4,7 +4,7 @@
   "type": "module",
   "packageManager": "pnpm@11.25.0",
   "scripts": {
-    "art:pack": "node tools/blender/pack.mjs",
+    "art:pack": "node tools/blender/pack.mjs && node tools/blender/workshop_pack.mjs",
     "push:setup": "node apps/api/setup-push.mjs",
     "db:setup": "node packages/database/cli.mjs setup",
     "account": "node packages/database/cli.mjs",
