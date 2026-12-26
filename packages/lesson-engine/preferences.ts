@@ -1,4 +1,6 @@
 export type Preferences = {
+  narrate: boolean
+  voice: string
   quiet: boolean
   large: boolean
   simple: boolean
@@ -6,7 +8,7 @@ export type Preferences = {
 }
 
 function defaults(): Preferences {
-  return { quiet: false, large: false, simple: false, rate: 0.9 }
+  return { narrate: false, voice: '', quiet: false, large: false, simple: false, rate: 0.9 }
 }
 
 // Profiles live independently of the lesson version and assignment identifier.
@@ -20,6 +22,8 @@ export function loadPreferences(key: string): Preferences {
     if (!raw) return defaults()
     const saved = JSON.parse(raw)
     return {
+      narrate: saved.narrate === true,
+      voice: typeof saved.voice === 'string' ? saved.voice : '',
       quiet: saved.quiet === true,
       large: saved.large === true,
       simple: saved.simple === true,

@@ -1,3 +1,4 @@
+import { useNarration, NarrationSettings } from './Narration'
 import { useState, useRef, useEffect } from 'react'
 import {
   ArrowRight,
@@ -78,7 +79,6 @@ function Session({ home, progressKey, profile, onExit, onFinish }: Props & { pro
     document.addEventListener('fullscreenchange', update)
     return () => {
       document.removeEventListener('fullscreenchange', update)
-      window.speechSynthesis?.cancel()
     }
   }, [])
   useEffect(() => {
@@ -90,7 +90,6 @@ function Session({ home, progressKey, profile, onExit, onFinish }: Props & { pro
   }, [key, p])
   useEffect(() => {
     heading.current?.focus({ preventScroll: true })
-    window.speechSynthesis?.cancel()
   }, [p.index])
   useEffect(() => {
     if (done && p.picked.length) nextButton.current?.focus({ preventScroll: true })
@@ -98,27 +97,14 @@ function Session({ home, progressKey, profile, onExit, onFinish }: Props & { pro
   useEffect(() => {
     if (paused) {
       dialog.current?.showModal()
-      window.speechSynthesis?.cancel()
     } else dialog.current?.close()
   }, [paused])
 
-  function speak(text: string) {
-    const synth = window.speechSynthesis
-    const local = synth?.getVoices().find((v) => v.localService && v.lang.startsWith('ru'))
-    if (!local) {
-      tell('Нет местного русского голоса. ' + instruction)
-      return
-    }
-    synth.cancel()
-    const phrase = new SpeechSynthesisUtterance(text)
-    phrase.lang = harvest.speech
-    phrase.voice = local
-    phrase.rate = rate
-    phrase.onerror = (e) => {
-      if (!['canceled', 'interrupted'].includes(e.error)) tell(instruction)
-    }
-    synth.speak(phrase)
-  }
+  const audio = useNarration(
+    note || (done && 'items' in s ? s.praise : s.title + '. ' + instruction),
+    paused,
+    preferences,
+  )
   function choose(n: number) {
     const next = answer(s, p, n)
     if (p === next) {
@@ -190,6 +176,8 @@ function Session({ home, progressKey, profile, onExit, onFinish }: Props & { pro
       <div className={'mm-stage ' + (done && !('items' in s) ? 'mm-story' : '')}>
         <Farm
           scene={s.id}
+          speaking={audio.speaking ? (note.startsWith('Тоша') ? 'tractor' : 'fox') : null}
+          mood={done && 'items' in s ? 'success' : note ? 'hint' : 'neutral'}
           paused={paused}
           reduced={quiet}
           onHero={(hero) =>
@@ -265,16 +253,16 @@ function Session({ home, progressKey, profile, onExit, onFinish }: Props & { pro
         </div>
       </div>
       {storageError && <div role="alert">Браузер не сохраняет ход занятия.</div>}
+      {(audio.failed || (preferences.narrate && !audio.selected)) && (
+        <small role="alert">Озвучка недоступна. Проверьте русский голос на устройстве.</small>
+      )}
       <div className="mm-bar mm-bottom">
         <button
-          aria-label="Повторить инструкцию"
-          onClick={() => {
-            tell(instruction)
-            speak(s.title + '. ' + instruction)
-          }}
+          aria-label={audio.speaking ? 'Остановить озвучку' : 'Повторить инструкцию'}
+          onClick={audio.speaking ? audio.stop : audio.play}
         >
-          <Volume2 />
-          <span>Слушать</span>
+          {audio.speaking ? <Pause /> : <Volume2 />}
+          <span>{audio.speaking ? 'Стоп' : 'Слушать'}</span>
         </button>
         <button aria-label="Помоги мне" onClick={() => tell(s.hint)}>
           <Lightbulb />
@@ -299,6 +287,7 @@ function Session({ home, progressKey, profile, onExit, onFinish }: Props & { pro
       <dialog ref={dialog} aria-label="Пауза" onCancel={() => pause(false)}>
         <div className="mm-menu">
           <strong>Пауза</strong>
+          <NarrationSettings audio={audio} prefs={preferences} change={changePreferences} />
           <AAC rate={rate} />
           <label>
             <input
@@ -311,11 +300,19 @@ function Session({ home, progressKey, profile, onExit, onFinish }: Props & { pro
           </label>
           {reducedBySystem && <small>Уменьшение движения включено на устройстве.</small>}
           <label>
-            <input type="checkbox" checked={large} onChange={() => changePreferences({ large: !large })} />
+            <input
+              type="checkbox"
+              checked={large}
+              onChange={() => changePreferences({ large: !large })}
+            />
             Крупный текст
           </label>
           <label>
-            <input type="checkbox" checked={simple} onChange={() => changePreferences({ simple: !simple })} />
+            <input
+              type="checkbox"
+              checked={simple}
+              onChange={() => changePreferences({ simple: !simple })}
+            />
             Всегда показывать подсказки
           </label>
           <label>
@@ -326,7 +323,11 @@ function Session({ home, progressKey, profile, onExit, onFinish }: Props & { pro
               <option value="1.1">Быстрее</option>
             </select>
           </label>
-          {unsaved && <small role="alert">Настройки действуют только в этом занятии. Браузер не сохранил их.</small>}
+          {unsaved && (
+            <small role="alert">
+              Настройки действуют только в этом занятии. Браузер не сохранил их.
+            </small>
+          )}
           {!home && (
             <label>
               Сцена

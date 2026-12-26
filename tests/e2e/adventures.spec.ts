@@ -14,6 +14,20 @@ for (const [id, choice, title, actions, extra] of [
     ['Пруд', 'Дальше', 'Гнездо', 'Дальше', 'Дупло'],
     ['Пруд', 'Дупло', 'Гнездо'],
   ],
+  [
+    'letters',
+    'Буквы',
+    'Звуки и буквы',
+    ['Буква М', 'Дальше', 'Буква С', 'Дальше', 'Буква Д', 'Дальше', 'Буква С'],
+    ['Буква Д', 'Буква М', 'Буква С'],
+  ],
+  [
+    'counting',
+    'Счёт',
+    'Сосчитаем игрушки',
+    ['Цифра 2', 'Дальше', 'Цифра 3', 'Дальше', 'Цифра 4', 'Дальше', 'Цифра 5'],
+    ['Цифра 1', 'Цифра 2', 'Цифра 3'],
+  ],
 ] as const) {
   test('интерактивный урок в классе и дома · ' + title, async ({ page }) => {
     const click = async (...labels: string[]) => {
@@ -28,9 +42,25 @@ for (const [id, choice, title, actions, extra] of [
     await page.getByText('Открыть урок').click()
     await click('Начать урок')
     await expect(page.getByRole('button', { name: actions[0], exact: true })).toBeVisible()
+    if (id === 'counting') {
+      await click('Мяч 1', 'Мяч 2')
+      await expect(page.locator('.toy-rack b')).toHaveText(['1', '2'])
+    }
+    if (id === 'letters') {
+      await click('Буква Д')
+      await expect(page.getByRole('button', { name: 'Дальше' })).toBeDisabled()
+      await click('Повторить задание')
+    }
     await page.screenshot({ path: 'test-results/' + id + '.png' })
     await play()
-    await click('Дальше', ...extra, 'Завершить', 'Открыть кабинет', 'Назначить на дом', 'Сменить роль')
+    await click(
+      'Дальше',
+      ...extra,
+      'Завершить',
+      'Открыть кабинет',
+      'Назначить на дом',
+      'Сменить роль',
+    )
     await page.reload()
     await page.getByRole('button', { name: /^Родитель/ }).click()
     await expect(page.locator('.tile')).toContainText(title)

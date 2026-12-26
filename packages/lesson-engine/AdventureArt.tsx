@@ -1,5 +1,11 @@
-import { useId } from 'react'
-import type { Picture } from '../../content/lessons/adventures'
+import { useId, useState } from 'react'
+import {
+  symbols,
+  type Picture,
+  type Word,
+  type Challenge,
+  type Toy,
+} from '../../content/lessons/adventures'
 
 const palette = {
   circle: ['#93efff', '#3abade', '#2374b2'],
@@ -10,6 +16,17 @@ const palette = {
 export function TileArt({ item }: { item: Picture }) {
   const id = useId()
   const paint = 'url(#' + id + ')'
+  if (['em', 'es', 'de', 'one', 'two', 'three', 'four', 'five'].includes(item)) {
+    const glyph = symbols[item].slice(-1)
+    const ink = /\d/.test(glyph) ? '#17686b' : '#644498'
+    return (
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <text x="60" y="93" fontWeight="950" fontSize="95" textAnchor="middle" fill={ink}>
+          {glyph}
+        </text>
+      </svg>
+    )
+  }
   if (item === 'circle' || item === 'square' || item === 'triangle') {
     const [light, base, edge] = palette[item]
     return (
@@ -238,5 +255,259 @@ export function Rocket({ parts, launch }: { parts: Picture[]; launch: boolean })
         </>
       )}
     </svg>
+  )
+}
+
+function IllustratedWord({ word }: { word: Word }) {
+  return (
+    <svg viewBox="0 0 180 140" aria-hidden="true">
+      <ellipse cx="90" cy="126" rx="67" ry="7" fill="#9878b7" opacity=".14" />
+      {word === 'МАК' && (
+        <>
+          <path d="M84 127Q100 96 89 54" stroke="#408947" strokeWidth="6" fill="none" />
+          <path
+            d="M91 121Q90 90 149 82Q140 117 91 121M89 112Q49 111 35 83Q76 78 89 112"
+            fill="#7db843"
+          />
+          {[0, 72, 144, 216, 288].map((deg, i) => (
+            <ellipse
+              key={deg}
+              transform={'rotate(' + deg + ' 90 53)'}
+              cx="90"
+              cy="32"
+              rx="29"
+              ry="25"
+              fill={['#ff7463', '#ec423d', '#ef5141', '#de3132', '#f95848'][i]}
+            />
+          ))}
+          <circle cx="90" cy="53" r="18" fill="#54263e" />
+          <circle cx="90" cy="53" r="9" fill="#ffcf55" />
+        </>
+      )}
+      {word === 'СОМ' && (
+        <>
+          <path d="M98 80Q140 75 171 34Q178 63 162 73L175 98Q130 104 98 95" fill="#539cad" />
+          <path d="M68 66Q82 1 126 51L113 69" fill="#398796" />
+          <ellipse cx="77" cy="74" rx="59" ry="37" fill="#6baab2" />
+          <path d="M19 80Q70 60 117 99Q57 131 19 80" fill="#d1e9da" />
+          <path d="M84 79Q136 70 105 91Q83 100 84 79" fill="#427f98" />
+          <circle cx="45" cy="61" r="11" fill="white" />
+          <circle cx="42" cy="62" r="6" fill="#143747" />
+          <path
+            d="M29 82Q39 90 54 79M25 81Q4 78 7 109M55 81Q91 83 71 119"
+            stroke="#2a5063"
+            strokeLinecap="round"
+            strokeWidth="4"
+            fill="none"
+          />
+        </>
+      )}
+      {(word === 'ДОМ' || word === 'ДЫМ') && (
+        <g transform={word === 'ДЫМ' ? 'translate(15 60) scale(.53)' : 'translate(0 0)'}>
+          <rect x="112" y="28" width="20" height="46" rx="3" fill="#b55239" />
+          <path d="M36 58L90 21L145 58V126H36" fill="#ffcc62" />
+          <path
+            d="M24 64L90 12L156 64"
+            fill="none"
+            stroke="#e85a46"
+            strokeWidth="17"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+          <rect x="51" y="75" width="35" height="51" rx="3" fill="#9e5b32" />
+          <circle cx="77" cy="104" r="3" fill="white" />
+          <rect
+            x="99"
+            y="76"
+            width="31"
+            height="31"
+            rx="2"
+            fill="#80d8fa"
+            stroke="white"
+            strokeWidth="5"
+          />
+        </g>
+      )}
+      {word === 'ДЫМ' && (
+        <path
+          d="M79 74Q59 54 92 44Q60 15 119 17Q143 -4 163 21Q178 55 129 45Q136 66 99 64Q96 80 79 74"
+          fill="#78879a"
+        />
+      )}
+      {word === 'СОК' && (
+        <>
+          <path
+            d="M36 24H123L111 124H49Z"
+            fill="#c1ebf5"
+            stroke="#67b7c4"
+            strokeWidth="4"
+            strokeLinejoin="round"
+          />
+          <path d="M44 49H115L106 119H53" fill="#ffa32b" />
+          <path
+            d="M77 82L97 13L135 8"
+            stroke="#39ad91"
+            strokeWidth="7"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            fill="none"
+          />
+          <path
+            d="M53 35L61 98"
+            stroke="white"
+            strokeWidth="6"
+            strokeLinecap="round"
+            opacity=".65"
+          />
+          <circle cx="128" cy="96" r="32" fill="#ff932e" />
+          <circle cx="128" cy="96" r="27" fill="#ffc145" stroke="#fff4d6" strokeWidth="4" />
+          <path
+            d="M128 68V124M101 96H155M108 76L148 116M108 116L148 76"
+            stroke="#fff4d6"
+            strokeWidth="3"
+          />
+        </>
+      )}
+      {word === 'МОСТ' && (
+        <>
+          <path d="M6 103Q77 88 174 103L158 124H17" fill="#74cadd" />
+          <path d="M14 110V69Q90 39 166 69V110H138Q90 40 42 110" fill="#ca7647" />
+          {[23, 56, 90, 124, 157].map((x) => (
+            <rect
+              key={x}
+              x={x - 4}
+              y={19 + Math.abs(x - 90) * 0.18}
+              width="8"
+              height="46"
+              rx="4"
+              fill="#8e532f"
+            />
+          ))}
+          <path
+            d="M12 37Q90 8 168 37M9 70Q90 41 171 70"
+            fill="none"
+            stroke="#e79b54"
+            strokeWidth="11"
+            strokeLinecap="round"
+          />
+        </>
+      )}
+      {word === 'СЫР' && (
+        <>
+          <path d="M21 69L112 17L159 50V105L21 126" fill="#ffbc28" />
+          <path d="M21 69L112 17Q154 20 159 50" fill="#ffdf73" />
+          {[
+            [52, 90, 11],
+            [88, 104, 6],
+            [124, 75, 13],
+            [116, 40, 7],
+            [151, 96, 7],
+          ].map(([cx, cy, r]) => (
+            <circle key={cx} cx={cx} cy={cy} r={r} fill="#dd861b" />
+          ))}
+        </>
+      )}
+    </svg>
+  )
+}
+
+const names = { ball: 'Мяч', duck: 'Уточка', car: 'Машинка' }
+function Toys({ toy, amount, done }: { toy: Toy; amount: number; done: boolean }) {
+  const [touched, mark] = useState<number[]>([])
+  return (
+    <div className="toy-rack">
+      {Array.from({ length: amount }, (_, i) => {
+        const order = touched.indexOf(i)
+        return (
+          <button
+            key={i}
+            aria-label={names[toy] + ' ' + (i + 1)}
+            aria-pressed={order >= 0}
+            onClick={() => mark(order < 0 ? [...touched, i] : touched.filter((n) => n !== i))}
+            disabled={done}
+          >
+            <div>
+              <svg viewBox="0 0 120 120" aria-hidden="true">
+                <ellipse cx="60" cy="108" rx="48" ry="6" fill="#8c786e" opacity=".23" />
+                {toy === 'car' ? (
+                  <>
+                    <path
+                      d="M8 92V65Q10 54 25 52L40 28Q65 19 86 32L98 54Q113 57 113 67V93Z"
+                      fill="#ed6046"
+                    />
+                    <path d="M35 52L45 34H60V52M67 34H81L90 52H67" fill="#b2eaff" />
+                    {[31, 90].map((x) => (
+                      <g key={x}>
+                        <circle cx={x} cy="92" r="16" fill="#254159" />
+                        <circle cx={x} cy="92" r="8" fill="#d5effd" />
+                      </g>
+                    ))}
+                    <circle cx="103" cy="72" r="6" fill="#ffed84" />
+                  </>
+                ) : toy === 'duck' ? (
+                  <>
+                    <path
+                      fill="#ffc442"
+                      d="M28 61Q56 41 89 65L111 54Q116 106 63 106Q11 106 28 61"
+                    />
+                    <circle cx="41" cy="43" r="30" fill="#ffda56" />
+                    <circle cx="34" cy="37" r="6" fill="#312845" />
+                    <path fill="#f67534" d="M23 47H3Q1 65 25 59" />
+                    <path fill="#ffec8b" d="M48 79Q52 61 91 79Q52 105 48 79" />
+                  </>
+                ) : (
+                  <>
+                    <circle cx="60" cy="60" r="49" fill="#60c6db" />
+                    <path
+                      fill="#f15e54"
+                      d="M19 33Q52 10 84 104Q107 90 109 56Q89 70 49 12Q30 18 19 33"
+                    />
+                    <path
+                      d="M30 39Q44 20 66 23"
+                      fill="none"
+                      stroke="white"
+                      strokeOpacity=".65"
+                      strokeLinecap="round"
+                      strokeWidth="9"
+                    />
+                  </>
+                )}
+              </svg>
+            </div>
+            {(order >= 0 || done) && <b>{done ? i + 1 : order + 1}</b>}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+export function PromptArt({ scene, current }: { scene: Challenge; current: number }) {
+  const cards = scene.prompt!
+  const done = current === cards.length
+  const prompt = cards[Math.min(current, cards.length - 1)]
+  return (
+    <div className="illustrated-task">
+      {'word' in prompt ? (
+        <div className="word-pair" role="img" aria-label={prompt.word}>
+          <IllustratedWord word={prompt.word} />
+          <span aria-hidden="true">
+            <b>{done ? prompt.word[0] : '?'}</b>
+            {prompt.word.slice(1)}
+          </span>
+        </div>
+      ) : (
+        <Toys key={scene.title + current} toy={prompt.toy} amount={prompt.amount} done={done} />
+      )}
+      {cards.length > 1 && (
+        <div className="answer-trail" aria-label="Ответы по порядку">
+          {scene.solution.map((token, i) => (
+            <span key={i} className={i === current ? 'active' : ''}>
+              {i < current ? symbols[token].slice(-1) : '·'}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }

@@ -1,8 +1,8 @@
 import { adventures, type Challenge, type Picture } from '../../content/lessons/adventures'
 
 export function adventure(id: string, home: boolean) {
-  if (id !== 'shapes' && id !== 'habitats') return null
-  const course = adventures[id]
+  if (!Object.hasOwn(adventures, id)) return null
+  const course = adventures[id as keyof typeof adventures]
   return {
     version: course.version,
     scenes: home ? course.scenes.slice(0, course.homeCount) : course.scenes,

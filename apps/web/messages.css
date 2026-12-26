@@ -8,6 +8,45 @@
 .mailbox svg {
   flex-shrink: 0;
 }
+.mailbox .mail-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  background: #e7f2ef;
+  border-radius: 20px;
+  padding: 12px 16px;
+}
+.mm .mail-filter input[type='search'] {
+  flex: 1 1 18rem;
+  min-width: 0;
+  margin: 0;
+  font-size: 16px;
+  min-height: 48px;
+}
+.mm .mail-filter label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 16px;
+  cursor: pointer;
+}
+.mm .mail-filter input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  accent-color: #09766e;
+}
+.mailbox .mail-pages {
+  margin-top: 16px;
+  padding-inline: 12px;
+  border-radius: 14px;
+  background: #f1f6f5;
+}
+.mail-pages + .mail-thread {
+  border: 0;
+  margin-top: 0;
+}
 .mail-tools,
 .mail-title {
   display: flex;

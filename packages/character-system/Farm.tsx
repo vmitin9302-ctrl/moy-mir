@@ -1,22 +1,24 @@
+import { Volume2 } from 'lucide-react'
+import type { Signals } from './performance'
 import { useEffect, useRef, useState } from 'react'
 import { Fox, Tractor, Meadow } from './Meadow'
 import './farm.css'
 
 export type Hero = 'fox' | 'tractor'
-type Props = {
+type Props = Pick<Signals, 'mood' | 'speaking'> & {
   scene: number
   reduced: boolean
   paused: boolean
   onHero: (hero: Hero) => void
 }
 
-export default function Farm({ scene, reduced, paused, onHero }: Props) {
+export default function Farm({ scene, reduced, paused, onHero, mood, speaking }: Props) {
   const layer = useRef<HTMLDivElement>(null)
   const [ready, setReady] = useState(false)
-  const controls = useRef({ scene, paused, fox: 0, tractor: 0 })
+  const controls = useRef<Signals>({ scene, paused, mood, speaking, fox: 0, tractor: 0 })
   useEffect(() => {
-    Object.assign(controls.current, { scene, paused })
-  }, [scene, paused])
+    Object.assign(controls.current, { scene, paused, mood, speaking })
+  }, [scene, paused, mood, speaking])
 
   useEffect(() => {
     const container = layer.current
@@ -63,24 +65,36 @@ export default function Farm({ scene, reduced, paused, onHero }: Props) {
   return (
     <div className={scene === 1 || scene === 8 ? 'farm-world farm-greeting' : 'farm-world'}>
       <Meadow />
-      <div ref={layer} aria-hidden="true" className="farm-layer" />
+      <div ref={layer} hidden={reduced} aria-hidden="true" className="farm-layer" />
       <button
         className="farm-hit fox"
         type="button"
+        data-speaking={speaking === 'fox' && !paused}
         disabled={paused}
         aria-label="Лисёнок Лучик"
         onClick={() => tap('fox')}
       >
-        {!ready && <Fox />}
+        {(!ready || reduced) && <Fox />}
+        {speaking === 'fox' && !paused && (
+          <span className="farm-voice" aria-hidden>
+            <Volume2 />
+          </span>
+        )}
       </button>
       <button
         className="farm-hit tractor"
         type="button"
+        data-speaking={speaking === 'tractor' && !paused}
         disabled={paused}
         aria-label="Трактор Тоша"
         onClick={() => tap('tractor')}
       >
-        {!ready && <Tractor />}
+        {(!ready || reduced) && <Tractor />}
+        {speaking === 'tractor' && !paused && (
+          <span className="farm-voice" aria-hidden>
+            <Volume2 />
+          </span>
+        )}
       </button>
     </div>
   )

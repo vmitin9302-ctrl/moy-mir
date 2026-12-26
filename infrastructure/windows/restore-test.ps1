@@ -39,7 +39,7 @@ try {
     $updates = foreach ($file in @(
         '002_admin','003_diary','004_mfa','005_family',
         '006_routes','007_attachments','008_specialist','009_schedule','010_classbook',
-        '011_calendar','012_history','013_messages','014_lessons'
+        '011_calendar','012_history','013_messages','014_lessons','015_library'
     )) {
         if ($file -eq '010_classbook') {
             "INSERT INTO scheduled_lessons(school,child,author,title,room,starts,minutes,mark) VALUES(1,0,1,'Summer','Hall','2026-01-01 11:00',30,'present');"
@@ -136,7 +136,7 @@ UPDATE accounts SET active=false WHERE id=3;
 SELECT count(*) FROM family_links;
 "@
     $expected = @(
-        '1,2,3,4,5,6,7,8,9,10,11,12,13,14','1','4','0','t','4','20','11',
+        '1,2,3,4,5,6,7,8,9,10,11,12,13,14,15','1','4','0','t','4','20','11',
         't','4','1',
         '4','Hello','2','Edited note','Staff attachment','0','Home practice',
         '0','Summer|present|Reading|4|Good|1|1','Synthetic note','0','0','0','Sort fruit|Apple|Try pear',
@@ -158,4 +158,4 @@ SELECT count(*) FROM family_links;
         $env:PGCLIENTENCODING = $oldEncoding
     }
 }
-Write-Host 'Restored synthetic data, migrations 1-14, 20 tables, grants and RLS. Temporary databases, role and archive removed.'
+Write-Host 'Restored synthetic data, migrations 1-15, 20 tables, grants and RLS. Temporary databases, role and archive removed.'

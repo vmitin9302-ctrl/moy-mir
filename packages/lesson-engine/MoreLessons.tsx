@@ -1,25 +1,11 @@
+import { useNarration, NarrationSettings } from './Narration'
 import { useEffect, useRef, useState } from 'react'
-import {
-  ArrowRight,
-  Check,
-  Lightbulb,
-  Maximize,
-  Pause,
-  Play,
-  RotateCcw,
-  Volume2,
-  X,
-} from 'lucide-react'
+import { ArrowRight, Check, Lightbulb, Maximize, Pause, Play, RotateCcw, Volume2, X } from 'lucide-react'
 import { library } from '../../content/lessons/library'
 import { symbols, type Picture } from '../../content/lessons/adventures'
 import { adventure, choose, initial, resume, solved } from './adventure'
-import {
-  loadPreferences,
-  preferencesStorageKey,
-  savePreferences,
-  type Preferences,
-} from './preferences'
-import { Rocket, TileArt } from './AdventureArt'
+import { loadPreferences, preferencesStorageKey, savePreferences, type Preferences } from './preferences'
+import { PromptArt, Rocket, TileArt } from './AdventureArt'
 import AAC from './AAC'
 import './lesson.css'
 import './adventures.css'
@@ -75,6 +61,7 @@ function Journey({
       return initial()
     }
   })
+  const [round, restart] = useState(0)
   const [feedback, tell] = useState('')
   const [error, warn] = useState(false)
   const [paused, pause] = useState(false)
@@ -96,24 +83,30 @@ function Journey({
     animal && scene.animals?.length !== 1
       ? symbols[animal] + '. Где ' + (animal === 'bird' ? 'его' : 'её') + ' дом?'
       : scene.text
-  const message = feedback || (done ? scene.praise : instruction)
+  const prompt = scene.prompt?.[current]
+  const task =
+    prompt && scene.prompt!.length > 1
+      ? 'word' in prompt
+        ? 'Слово «' + prompt.word.toLowerCase() + '». Выбери первую букву.'
+        : 'Полка ' + (current + 1) + '. Сколько игрушек?'
+      : instruction
+  const message = feedback || (done ? scene.praise : task)
   function setPref(changes: Partial<Preferences>) {
     const value = { ...prefs, ...changes }
     update(value)
     if (!savePreferences(profile, value)) warn(true)
   }
   function go(index: number) {
+    restart((n) => n + 1)
     move(initial(index))
     tell('')
     pause(false)
-    window.speechSynthesis?.cancel()
   }
   useEffect(() => {
     const changed = () => setReduce(media.matches)
     media.addEventListener('change', changed)
     return () => {
       media.removeEventListener('change', changed)
-      window.speechSynthesis?.cancel()
     }
   }, [media])
   useEffect(() => {
@@ -130,27 +123,14 @@ function Journey({
   useEffect(() => {
     if (paused) {
       dialog.current?.showModal()
-      window.speechSynthesis?.cancel()
     } else dialog.current?.close()
   }, [paused])
-  function speak() {
-    const synth = window.speechSynthesis
-    const voice = synth?.getVoices().find((v) => v.localService && v.lang.startsWith('ru'))
-    if (!voice) {
-      tell('Нет русского голоса. ' + (done ? scene.praise : instruction))
-      return
-    }
-    synth.cancel()
-    const speech = new SpeechSynthesisUtterance(
-      done ? scene.praise : scene.title + '. ' + instruction,
-    )
-    speech.voice = voice
-    speech.lang = voice.lang
-    speech.rate = prefs.rate
-    synth.speak(speech)
-  }
+  const audio = useNarration(
+    feedback || (done ? scene.praise : scene.title + '. ' + task),
+    paused,
+    prefs,
+  )
   function select(item: Picture) {
-    window.speechSynthesis?.cancel()
     const result = choose(scene, p, item)
     if (result === p) tell('Попробуем ещё раз. ' + scene.hint)
     else {
@@ -181,7 +161,7 @@ function Journey({
     <section
       className={
         'mm-lesson adventure ' +
-        (space ? 'space' : 'woods') +
+        (space ? 'space' : id === 'habitats' ? 'woods' : id) +
         (prefs.large ? ' mm-large' : '') +
         (reduce || prefs.quiet || paused ? ' mm-quiet' : '')
       }
@@ -228,6 +208,8 @@ function Journey({
             <div className={'rocket-box' + (scene.pattern ? ' small' : '')}>
               <Rocket parts={parts} launch={last && done} />
             </div>
+          ) : scene.prompt ? (
+            <PromptArt key={round} scene={scene} current={current} />
           ) : (
             <div className="animal-path">
               {scene.animals?.map((a, i) => (
@@ -274,7 +256,7 @@ function Journey({
               >
                 <div>
                   <TileArt item={item} />
-                  {!space && <span>{symbols[item]}</span>}
+                  {!space && !scene.prompt && <span>{symbols[item]}</span>}
                 </div>
                 {p.answers.includes(item) && <Check />}
               </button>
@@ -284,10 +266,16 @@ function Journey({
         </div>
       </div>
       {error && <small role="alert">Браузер не сохранил изменения.</small>}
+      {(audio.failed || (prefs.narrate && !audio.selected)) && (
+        <small role="alert">Озвучка недоступна. Проверьте русский голос на устройстве.</small>
+      )}
       <div className="mm-bar mm-bottom">
-        <button aria-label="Повторить инструкцию" onClick={speak}>
-          <Volume2 />
-          <span>Слушать</span>
+        <button
+          aria-label={audio.speaking ? 'Остановить озвучку' : 'Повторить инструкцию'}
+          onClick={audio.speaking ? audio.stop : audio.play}
+        >
+          {audio.speaking ? <Pause /> : <Volume2 />}
+          <span>{audio.speaking ? 'Стоп' : 'Слушать'}</span>
         </button>
         <button aria-label="Помоги мне" onClick={() => tell(done ? scene.praise : scene.hint)}>
           <Lightbulb />
@@ -306,6 +294,7 @@ function Journey({
       <dialog aria-label="Пауза" ref={dialog} onCancel={() => pause(false)}>
         <div className="mm-menu">
           <strong>Пауза</strong>
+          <NarrationSettings audio={audio} prefs={prefs} change={setPref} />
           <AAC rate={prefs.rate} />
           <label>
             <input

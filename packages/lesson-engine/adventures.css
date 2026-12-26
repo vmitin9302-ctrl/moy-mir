@@ -196,3 +196,129 @@
     font-size: min(0.88em, 4.3vw);
   }
 }
+
+.letters .adventure-stage {
+  background:
+    radial-gradient(ellipse 75% 32% at 95% 102%, #83bf9c 99%, transparent),
+    radial-gradient(ellipse 88% 32% at 0% 102%, #b4dc8c 99%, transparent),
+    linear-gradient(#d6d3ff, #fff0dc);
+}
+.letters .adventure-stage:before,
+.letters .adventure-stage:after {
+  width: 13vw;
+  height: 45%;
+  bottom: 17%;
+  border-radius: 1em 1em 0 0;
+  left: 5vw;
+  background: repeating-linear-gradient(0deg, #a688d0 0 2.4em, #b9a4e1 2.4em 2.6em);
+  box-shadow: 0 0 0 0.4em #7652a744;
+}
+.letters .adventure-stage:after {
+  left: auto;
+  right: 5vw;
+  height: 53%;
+}
+.counting .adventure-stage {
+  background:
+    linear-gradient(#ffffff33, #fff2),
+    repeating-linear-gradient(90deg, #9bdccf 0 4vw, #b5e7d9 4vw 8vw);
+}
+.counting .adventure-stage:before,
+.counting .adventure-stage:after {
+  width: 22vw;
+  height: 22vw;
+  background: #ffc665;
+  border-radius: 26%;
+  transform: rotate(19deg);
+  left: -4vw;
+  bottom: 7%;
+  box-shadow: inset 0 -2vw #fa9a40;
+}
+.counting .adventure-stage:after {
+  left: auto;
+  right: -5vw;
+  top: 10%;
+  background: #f89274;
+  box-shadow: inset 0 -2vw #e76659;
+  transform: rotate(-17deg);
+}
+.illustrated-task {
+  width: 100%;
+  display: grid;
+  gap: 0.5em;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+}
+.word-pair,
+.toy-rack,
+.answer-trail {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  width: 100%;
+}
+.word-pair svg {
+  width: min(42%, 10em);
+  max-height: 20dvh;
+}
+.word-pair span {
+  font-size: min(9vw, 3em);
+  font-weight: 900;
+  letter-spacing: 0.06em;
+}
+.word-pair b {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 0.22em;
+  background: #ede5ff;
+  color: #633f9b;
+  width: 1em;
+  margin-right: 0.1em;
+}
+.answer-trail span {
+  width: 2em;
+  border-radius: 0.4em;
+  padding: 0.2em;
+  background: #e2f3ee;
+}
+.answer-trail .active {
+  outline: 2px solid #2d7a85;
+}
+.toy-rack {
+  gap: 3px;
+  border-bottom: 0.5em solid #cd9057;
+  padding-bottom: 0.35em;
+  border-radius: 4px;
+  box-shadow: 0 0.2em #975d33;
+}
+.mm-lesson .toy-rack button:not(.farm-hit) {
+  position: relative;
+  pointer-events: auto;
+  min-width: 0;
+  max-width: 8em;
+  flex: 1;
+  padding: 0;
+  background: transparent;
+}
+.toy-rack svg,
+.toy-rack button div {
+  display: block;
+  width: 100%;
+  max-height: 19dvh;
+}
+.toy-rack b {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  color: white;
+  background: #176660;
+  width: 1.5em;
+  height: 1.5em;
+  border-radius: 50%;
+}
+.illustrated-task {
+  animation: homecoming 0.35s ease-out;
+}

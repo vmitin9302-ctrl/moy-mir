@@ -8,7 +8,7 @@ if (process.env.MM_TEST_DIR) {
 }
 const pool = runtime()
 const version = await pool.query(
-  "SELECT to_regclass('scheduled_lessons') IS NOT NULL AND to_regclass('family_links') IS NOT NULL AND to_regclass('diary_versions') IS NOT NULL AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='accounts'::regclass AND attname='totp_secret') AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='scheduled_lessons'::regclass AND attname='grade') AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid='entries'::regclass AND attname='lesson') AS ready",
+  "SELECT to_regclass('scheduled_lessons') IS NOT NULL AND to_regclass('family_links') IS NOT NULL AND to_regclass('diary_versions') IS NOT NULL AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='accounts'::regclass AND attname='totp_secret') AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='scheduled_lessons'::regclass AND attname='grade') AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid='entries'::regclass AND attname='lesson') AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid='school_closures'::regclass AND attname='announced') AS ready",
 )
 if (!version.rows[0].ready) throw Error('Выполните pnpm db:setup')
 const check = await pool.query(

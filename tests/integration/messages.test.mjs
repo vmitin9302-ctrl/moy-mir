@@ -54,7 +54,7 @@ test('Переписка и уведомления отдельного учен
     assert.equal(sent.messages[0].read, false)
     const fresh = await inbox(home)
     assert.equal(fresh.unread, 1)
-    assert.deepEqual(await api('unread',home),{unread:1})
+    assert.deepEqual(await api('unread', home), { unread: 1 })
     assert.equal(fresh.byChild[0], 1)
     assert.equal(JSON.stringify(fresh).includes(users[0].login), false)
     for (const third of [other, expert, remote]) assert.deepEqual((await inbox(third)).messages, [])
@@ -95,7 +95,7 @@ test('Переписка и уведомления отдельного учен
       minutes: 30,
     })
     assert.equal((await inbox(home)).unread, 2)
-    assert.deepEqual(await api('unread',home),{unread:2})
+    assert.deepEqual(await api('unread', home), { unread: 2 })
     await api('schedule', teacher, {
       kind: 'grade',
       id: lesson.id,
@@ -106,6 +106,35 @@ test('Переписка и уведомления отдельного учен
     })
     assert.ok((await inbox(home)).notifications.some((n) => n.title === 'Результат занятия'))
     assert.equal((await inbox(other)).unread, 0)
+  })
+  await t.test('Семья видит календарь своей школы и назначенные уроки', async () => {
+    await transaction(pool, async (c) => {
+      const director = (await c.query("SELECT id FROM accounts WHERE login='sosna.director'")).rows[0]
+      await c.query("SELECT set_config('mm.account',$1,true)", [String(director.id)])
+      await c.query(
+        "INSERT INTO school_closures(school,category,name,first_day,last_day) VALUES(1,'holiday','Праздник школы','2030-10-10','2030-10-10')",
+      )
+    })
+    const holiday = (await inbox(home)).notifications.find((n) => n.title === 'Праздник')
+    assert.equal(holiday.detail, 'Праздник школы · 10.10.2030')
+    assert.equal(
+      (await inbox(home, { kind: 'read', child: 0, ids: [holiday.id] })).notifications.find(
+        (n) => n.id === holiday.id,
+      ).read,
+      true,
+    )
+    assert.ok(!(await inbox(remote)).notifications.length)
+    for (const lesson of ['letters', 'counting']) {
+      const [entry] = await api('journal', teacher, { kind: 'task', child: 0, body: 'Урок', lesson })
+      assert.equal(entry.lesson, lesson)
+      await api('journal', home, {
+        kind: 'result',
+        child: 0,
+        body: 'Готово',
+        assignment: entry.id,
+        lesson,
+      })
+    }
   })
   await t.test(
     'Связь между школами не объединяет переписку, отзыв назначений действует сразу',
@@ -124,4 +153,47 @@ test('Переписка и уведомления отдельного учен
       await inbox(teacher, message, 403)
     },
   )
+  await t.test('Длинная переписка, устойчивые страницы и поиск по старым сообщениям', async () => {
+    // The preceding calendar scenario may leave a school-wide notification.
+    assert.equal((await inbox(other, { kind: 'readAll', child: 1 })).unread, 0)
+    const secondId = (await inbox(teacher)).contacts.find((c) => c.child === 1).id
+    await transaction(pool, async (c) => {
+      await c.query("SELECT set_config('mm.account',$1,true)", [String(teacherId)])
+      await c.query(
+        `INSERT INTO private_messages(school,child,sender,recipient,body)
+        SELECT 1,1,$1,$2,CASE WHEN n=1 THEN 'Ёлка 100%' ELSE 'Письмо '||n END
+        FROM generate_series(1,45) n`,
+        [teacherId, secondId],
+      )
+    })
+    const request = { kind: 'page', child: 1, peer: teacherId }
+    await inbox(other, { ...request, before: -1 }, 400)
+    await inbox(other, { ...request, peer: parentId }, 403)
+    const first = await inbox(other, request)
+    assert.equal(first.messages.length, 20)
+    assert.equal(first.more, true)
+    assert.equal(first.unread, 45)
+    await inbox(teacher, { kind: 'send', child: 1, to: secondId, body: 'Новое письмо' })
+    const second = await inbox(other, { ...request, before: first.messages.at(-1).id })
+    const last = await inbox(other, { ...request, before: second.messages.at(-1).id })
+    assert.equal(last.more, false)
+    assert.equal(last.messages.length, 5)
+    assert.equal(
+      new Set([...first.messages, ...second.messages, ...last.messages].map((m) => m.id)).size,
+      45,
+    )
+    const old = await inbox(other, { ...request, query: 'елКА 100%' })
+    assert.equal(old.messages.length, 1)
+    const id = old.messages[0].id
+    await inbox(other, { kind: 'read', child: 1, ids: ['m:' + id] })
+    const filtered = await inbox(other, { ...request, query: '%', unreadOnly: true })
+    assert.equal(filtered.messages.length, 0)
+    assert.equal(filtered.unread, 45)
+    assert.equal(
+      (await inbox(teacher, { ...request, peer: secondId, query: 'ёлка' })).messages[0].read,
+      true,
+    )
+    assert.equal((await inbox(other, { kind: 'readAll', child: 1 })).unread, 0)
+    assert.equal((await inbox(other, { ...request, unreadOnly: true })).messages.length, 0)
+  })
 })

@@ -50,3 +50,17 @@ it('соблюдает закономерности и соответствие 
     ).toEqual(scene.solution)
   }
 })
+
+import { symbols } from '../../content/lessons/adventures'
+it('правильные буквы и цифры совпадают с первым звуком и количеством игрушек', () => {
+  for (const id of ['letters', 'counting']) {
+    for (const s of adventure(id, false)!.scenes) {
+      expect(s.prompt!.map((p) => ('word' in p ? p.word[0] : String(p.amount)))).toEqual(
+        s.solution.map((v) => symbols[v].slice(-1)),
+      )
+    }
+  }
+})
+it('не принимает имена унаследованных свойств как идентификаторы уроков', () => {
+  expect(adventure('constructor', true)).toBeNull()
+})

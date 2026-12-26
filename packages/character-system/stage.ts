@@ -5,7 +5,7 @@ import tosha from '../../art/characters/tosha/tosha.glb?url'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { approach, bindWheels, pitch, yaw } from './drive'
 
-type Signals = { scene: number; fox: number; tractor: number; paused: boolean }
+import { makeMotion, bindPerformance, setMouth, type Signals } from './performance'
 
 export function mount(canvas: HTMLCanvasElement, context: WebGL2RenderingContext, signals: Signals) {
   const renderer = new T.WebGLRenderer({ canvas, context, alpha: true, antialias: true })
@@ -189,28 +189,25 @@ export function mount(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
   let w = 0,
     h = 0,
     size = 1,
-    inset = 0,
-    clock = 0,
-    startFox = 0,
-    startTractor = -2
+    inset = 0
+  const motion = makeMotion(signals)
+  let pose = motion.sample()
   let last = performance.now(),
-    lastFox = signals.fox,
-    lastTractor = signals.tractor
-  let id = 0,
-    previousScene = signals.scene
+    id = 0
+  const foxVoice = form(head, ink, 0, -0.25, 0.689, 0.12, 0.02, 0.013)
+  const cabVoice = form(cab, ink, 0, 0.805, 1.167, 0.12, 0.025, 0.013)
   let disposed = false
   let ground = 0
   let spin: ReturnType<typeof bindWheels>
   const cleanup: (() => void)[] = []
-  const updates: ((dt: number) => void)[] = []
+  const updates: (() => void)[] = []
   function load(url: string, parent: T.Group, original: T.Group, isFox: boolean) {
     new GLTFLoader().load(
       url,
       ({ scene: model, animations }) => {
-        const mixer = new T.AnimationMixer(model)
+        const performance = bindPerformance(model, animations, isFox)
         function release() {
-          mixer.stopAllAction()
-          mixer.uncacheRoot(model)
+          performance.stop()
           model.traverse((mesh) => {
             if (mesh instanceof T.SkinnedMesh) mesh.skeleton.dispose()
             if (mesh instanceof T.Mesh) {
@@ -224,27 +221,14 @@ export function mount(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
           return
         }
         cleanup.push(release)
-        const clips = new Map(animations.map((a) => [a.name, mixer.clipAction(a)]))
-        const gesture = clips.get(isFox ? 'wave' : 'happy')
-        if (!gesture) return
         model.scale.setScalar(isFox ? 0.76 : 0.78)
         model.rotation.set(pitch, isFox ? 0.15 : yaw, 0)
         if (!isFox) spin = bindWheels(model)
         original.visible = false
         parent.add(model)
-        let trigger = isFox ? -1 : startTractor,
-          active: T.AnimationAction | undefined
-        updates.push((dt) => {
-          const event = isFox ? startFox : startTractor
-          const resting = clips.get(clock % 5 > 3.6 ? 'blink' : 'idle')
-          const current = event !== trigger ? gesture : active?.isRunning() ? active : resting
-          if (event !== trigger || current !== active) {
-            active?.stop()
-            current?.reset().setLoop(T.LoopOnce, 1).play()
-            trigger = event
-            active = current
-          }
-          mixer.update(dt)
+        updates.push(() => {
+          performance.apply(pose)
+          if (!isFox) model.rotation.x = pitch + pose.cabPitch
         })
       },
       undefined,
@@ -256,20 +240,28 @@ export function mount(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
   load(luchik, fox, body, true)
   load(tosha, tractor, chassis, false)
   function draw() {
-    const t = signals.scene === 1 ? Math.min(1, clock / 2) : 1
-    const entry = 1 - t * t * (3 - 2 * t)
-    const wave = Math.max(0, 1 - (clock - startFox) / 2)
-    const nod = Math.max(0, 1 - (clock - startTractor) / 1.25)
-    head.rotation.z = 0.045 * Math.sin(clock * 1.6) + wave * 0.12
+    const { time: clock, entry } = pose
+    const wave = Math.sin((pose.wave * Math.PI) / 2)
+    const nod = Math.sin((pose.nod * Math.PI) / 2)
+    head.rotation.set(pose.headPitch, pose.headYaw, pose.headTilt)
     tail.rotation.z = 0.12 * Math.sin(clock * 2.4)
     ears.forEach((e, i) => (e.rotation.z = (i ? -1 : 1) * (0.385 + 0.046 * Math.sin(clock * 2.4 + i))))
-    arms[0]!.rotation.z = -0.42
-    arms[1]!.rotation.z = 0.42 + Math.min(1, wave * 5) * (1.77 + 0.28 * Math.sin(clock * 10))
-    for (const e of eyes) e.scale.y = Math.min(1, 0.06 + Math.abs((clock % 4.6) - 3.28) * 10)
+    arms[0]!.rotation.z = -0.42 - pose.stretch * 1.47
+    arms[1]!.rotation.z =
+      0.42 + Math.max(pose.stretch * 1.47, pose.hint * 0.83, wave * (1.48 + 0.2 * Math.sin(clock * 10)))
+    eyes.forEach(
+      (eye, index) =>
+        (eye.scale.y = Math.min(
+          1,
+          0.06 + Math.abs((index < 2 ? pose.foxBlink : pose.tractorBlink) - 1) * 4,
+        )),
+    )
+    setMouth(foxVoice, pose.foxMouth)
+    setMouth(cabVoice, pose.tractorMouth)
     const offset = entry * (inset + 1.4 * size)
     const { distance, rise } = approach(offset)
     tractor.position.set(w - inset + offset, ground + rise, 0)
-    cab.rotation.x = 0.12 * nod * Math.sin(clock * 11)
+    cab.rotation.x = 0.08 * nod * Math.sin(pose.nod * 6) + pose.cabPitch
     spin?.(distance / size)
     wheels.forEach((o) => (o.rotation.x = -distance / (size * o.scale.x)))
     renderer.render(scene, camera)
@@ -281,16 +273,11 @@ export function mount(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
       return
     }
     if (now - last < 15) return
-    clock += Math.min(0.08, (now - last) / 1000)
+    const framing = pose.framing
+    pose = motion.step(signals, (now - last) / 1000)
     last = now
-    if (signals.fox !== lastFox || signals.scene !== previousScene) startFox = clock
-    if (signals.tractor !== lastTractor || signals.scene !== previousScene) startTractor = clock
-    lastFox = signals.fox
-    lastTractor = signals.tractor
-    if (previousScene !== signals.scene) layout()
-    previousScene = signals.scene
-    for (const update of updates) update(Math.min(0.08, (now - previousFrame) / 1000))
-    previousFrame = now
+    if (framing !== pose.framing) layout()
+    for (const update of updates) update()
     draw()
   }
   function resize() {
@@ -306,9 +293,9 @@ export function mount(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
   }
   function layout() {
     const mobile = window.matchMedia('(max-width:680px)').matches
-    const greeting = signals.scene === 1 || signals.scene === 8
-    inset = w * (mobile ? 0.195 : greeting ? 0.25 : 0.11)
-    size = Math.min(inset * (greeting && !mobile ? 0.53 : 0.78), (mobile ? 145 : h * 0.5) / 2.82)
+    const greeting = pose.framing
+    inset = w * (mobile ? 0.195 : 0.11 + greeting * 0.14)
+    size = Math.min(inset * (mobile ? 0.78 : 0.78 - greeting * 0.25), (mobile ? 145 : h * 0.5) / 2.82)
     const bottom = (mobile ? 0 : h * 0.05) + size * 0.13
     fox.position.set(inset, bottom, 0)
     fox.scale.setScalar(size)
@@ -317,7 +304,6 @@ export function mount(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
     tree.position.set(w * 0.065, h * 0.485, -900)
     tree.scale.setScalar(Math.min(w * 0.114, h * 0.169))
   }
-  let previousFrame = last
   resize()
   const observer = new ResizeObserver(resize)
   observer.observe(canvas)

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Bell, CheckCheck, LockKeyhole, Mail, RefreshCw, Send } from 'lucide-react'
 import { roles, type SchoolSession, type Pupil } from '../../packages/contracts'
-import type { Contact, Inbox, MessageAction } from '../../packages/contracts/messages'
+import type { Contact, DialogPage, Inbox, MessageAction } from '../../packages/contracts/messages'
 import './messages.css'
 
 type Props = {
@@ -28,7 +28,11 @@ export default function Messages(props: Props) {
 function Mailbox({ session, pupil, expire, onUnread }: Props) {
   const { child } = pupil
   const [box, show] = useState<Inbox>()
-  const [peer, select] = useState<number>()
+  const page = useRef<DialogPage>({ kind: 'page', child })
+  const history = useRef<number[]>([])
+  const [search, typeSearch] = useState('')
+  const [pendingFilter, setPendingFilter] = useState<boolean>()
+  const { peer, query = '', unreadOnly = false } = page.current
   const [drafts, write] = useState<Record<number, string>>({})
   const [error, warn] = useState('')
   const [info, notify] = useState('')
@@ -39,17 +43,26 @@ function Mailbox({ session, pupil, expire, onUnread }: Props) {
   callbacks.current = { expire, onUnread }
   const contacts = box?.contacts.filter((c) => c.child === child) ?? []
   const all = box?.messages.filter((m) => m.child === child) ?? []
-  const notifications = box?.notifications.filter((n) => n.child === child) ?? []
+  const folded = (s: string) => s.toLowerCase().replaceAll('ё', 'е')
+  const notifications =
+    box?.notifications.filter(
+      (n) =>
+        n.child === child &&
+        (!unreadOnly || !n.read) &&
+        folded(n.title + ' ' + n.detail).includes(folded(query)),
+    ) ?? []
   const selected = contacts.find((c) => c.id === peer)
   const thread = all.filter((m) => m.peer === peer)
   const text = peer ? (drafts[peer] ?? '') : ''
-  const unread = [
-    ...all.filter((m) => !m.mine && !m.read).map((m) => 'm:' + m.id),
-    ...notifications.filter((n) => !n.read).map((n) => n.id),
-  ]
+  const unread = box?.byChild[child] ?? 0
   const other = session.profile.pupils.filter((p) => p.child !== child && box?.byChild[p.child])
 
-  async function refresh(actions: MessageAction[] = [], background = false) {
+  async function refresh(
+    requested = page.current,
+    cursors = history.current,
+    action?: MessageAction,
+    background = false,
+  ) {
     if (pending.current) {
       if (background || !polling.current) return
       // A manual action takes priority over an in-flight background refresh.
@@ -60,27 +73,36 @@ function Mailbox({ session, pupil, expire, onUnread }: Props) {
     pending.current = controller
     const signal = controller.signal
     if (!background) {
+      setPendingFilter(requested.unreadOnly)
       lock(true)
       notify('')
       warn('')
     }
     try {
-      for (const action of actions.length ? actions : [undefined]) {
+      for (const command of action ? [action, requested] : [requested]) {
         const response = await fetch('/api/messages', {
-          method: action ? 'POST' : 'GET',
+          method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             'X-Context': session.context,
             'X-School': String(session.profile.schoolId),
           },
-          body: action && JSON.stringify(action),
+          body: JSON.stringify(command),
           cache: 'no-store',
           signal,
         })
         if (signal.aborted) return
-        if (response.status === 401 || (response.status === 403 && !action))
+        if (
+          response.status === 401 ||
+          (response.status === 403 && command.kind === 'page' && !command.peer)
+        )
           return callbacks.current.expire()
         if (response.status === 403 || response.status === 409) {
+          if (command.kind === 'page') {
+            page.current = { kind: 'page', child }
+            history.current = []
+            show(undefined)
+          }
           warn('Состав участников или уведомления изменились. Обновите сообщения.')
           return
         }
@@ -91,32 +113,36 @@ function Mailbox({ session, pupil, expire, onUnread }: Props) {
         if (!response.ok) throw Error()
         const result: Inbox = await response.json()
         if (signal.aborted) return
-        show(result)
         callbacks.current.onUnread(result.unread)
-        const current = result.contacts.filter((c) => c.child === child)
-        const latest = result.messages.find((m) => m.child === child && !m.mine && !m.read)
-        select((id) => (current.some((c) => c.id === id) ? id : (latest?.peer ?? current[0]?.id)))
-        if (action?.kind === 'send') {
-          write((prev) => ({ ...prev, [action.to]: '' }))
+        if (command.kind === 'page') {
+          history.current = cursors
+          page.current = { ...requested, peer: result.peer }
+          show(result)
+        } else if (command.kind === 'send') {
+          write((prev) => ({ ...prev, [command.to]: '' }))
+          typeSearch('')
           notify('Сообщение отправлено.')
         }
       }
-      if (actions[0]?.kind === 'read') notify('Отмечено как прочитанное.')
-      if (!actions.length) warn('')
+      if (action?.kind === 'read' || action?.kind === 'readAll') notify('Отмечено как прочитанное.')
+      if (!action) warn('')
     } catch {
       if (!signal.aborted)
         warn('Не удалось обновить сообщения. Проверьте соединение и обновите список.')
     } finally {
       if (!signal.aborted) {
         pending.current = undefined
-        if (!background) lock(false)
+        if (!background) {
+          setPendingFilter(undefined)
+          lock(false)
+        }
       }
     }
   }
   useEffect(() => {
     void refresh()
     const timer = window.setInterval(() => {
-      if (!document.hidden) void refresh([], true)
+      if (!document.hidden) void refresh(page.current, history.current, undefined, true)
     }, 20000)
     return () => {
       window.clearInterval(timer)
@@ -125,19 +151,32 @@ function Mailbox({ session, pupil, expire, onUnread }: Props) {
     }
   }, [])
 
-  function read(ids: string[]) {
-    const batch: MessageAction[] = []
-    for (let i = 0; i < ids.length; i += 100)
-      batch.push({ kind: 'read', child, ids: ids.slice(i, i + 100) })
-    void refresh(batch)
+  function read(id?: string) {
+    const action: MessageAction = id
+      ? { kind: 'read', child, ids: [id] }
+      : { kind: 'readAll', child }
+    if (!id || unreadOnly) void refresh({ ...page.current, before: undefined }, [], action)
+    else void refresh(page.current, history.current, action)
+  }
+  function filter(unreadOnly: boolean, query: string, target = peer) {
+    void refresh({ kind: 'page', child, peer: target, query: query.trim(), unreadOnly }, [])
+  }
+  function move(older: boolean) {
+    const positions = older ? [...history.current, thread.at(-1)!.id] : history.current.slice(0, -1)
+    void refresh({ ...page.current, before: positions.at(-1) }, positions)
   }
   function send(e: FormEvent) {
     e.preventDefault()
     if (selected && text.trim() && !busy)
-      void refresh([{ kind: 'send', child, to: selected.id, body: text.trim() }])
+      void refresh({ kind: 'page', child, peer: selected.id }, [], {
+        kind: 'send',
+        child,
+        to: selected.id,
+        body: text.trim(),
+      })
   }
   const readButton = (id: string) => (
-    <button className="back" disabled={busy} onClick={() => read([id])}>
+    <button className="back" disabled={busy} onClick={() => read(id)}>
       <CheckCheck size={17} />
       Отметить как прочитанное
     </button>
@@ -147,11 +186,11 @@ function Mailbox({ session, pupil, expire, onUnread }: Props) {
       <div className="row">
         <h2>
           <Mail size={24} />
-          {pupil.name} · Непрочитано {unread.length}
+          {pupil.name} · Непрочитано {unread}
         </h2>
         <div className="mail-tools">
-          {unread.length > 0 && (
-            <button className="back" disabled={busy} onClick={() => read(unread)}>
+          {unread > 0 && (
+            <button className="back" disabled={busy} onClick={() => read()}>
               <CheckCheck size={18} />
               Прочитать всё
             </button>
@@ -177,6 +216,50 @@ function Mailbox({ session, pupil, expire, onUnread }: Props) {
       )}
       {!box && busy && <p role="status">Загружаем переписку…</p>}
       {box && (
+        <form
+          className="mail-filter"
+          onSubmit={(e) => {
+            e.preventDefault()
+            filter(unreadOnly, search)
+          }}
+        >
+          <input
+            type="search"
+            disabled={busy}
+            aria-label="Поиск в переписке"
+            maxLength={120}
+            placeholder="Поиск в диалоге и уведомлениях"
+            value={search}
+            onChange={(e) => typeSearch(e.target.value)}
+          />
+          <button className="primary" disabled={busy}>
+            Найти
+          </button>
+          <label>
+            <input
+              type="checkbox"
+              disabled={busy}
+              checked={pendingFilter ?? unreadOnly}
+              onChange={(e) => filter(e.target.checked, search)}
+            />
+            Только непрочитанные
+          </label>
+          {(query || unreadOnly || search) && (
+            <button
+              type="button"
+              className="back"
+              disabled={busy}
+              onClick={() => {
+                typeSearch('')
+                filter(false, '')
+              }}
+            >
+              Сбросить
+            </button>
+          )}
+        </form>
+      )}
+      {box && (
         <div className={'mail-columns' + (session.profile.role === 'parent' ? ' mail-family' : '')}>
           <div className="panel">
             <strong className="mail-title">
@@ -195,14 +278,12 @@ function Mailbox({ session, pupil, expire, onUnread }: Props) {
                       value={peer ?? ''}
                       disabled={busy}
                       onChange={(e) => {
-                        select(Number(e.target.value))
+                        filter(unreadOnly, search, Number(e.target.value))
                         notify('')
                       }}
                     >
                       {contacts.map((c) => {
-                        const count = all.filter(
-                          (m) => m.peer === c.id && !m.mine && !m.read,
-                        ).length
+                        const count = c.unread
                         return (
                           <option value={c.id} key={c.id}>
                             {label(c)}
@@ -234,7 +315,32 @@ function Mailbox({ session, pupil, expire, onUnread }: Props) {
                     </button>
                   </div>
                 </form>
-                {!thread.length && <p>Здесь появятся ваши сообщения.</p>}
+                {!thread.length && (
+                  <p>
+                    {query || unreadOnly
+                      ? 'Нет подходящих сообщений.'
+                      : 'Здесь появятся ваши сообщения.'}
+                  </p>
+                )}
+                {(box.more || history.current.length > 0) && (
+                  <nav className="row mail-pages" aria-label="Страницы переписки">
+                    <button
+                      className="back"
+                      disabled={busy || !history.current.length}
+                      onClick={() => move(false)}
+                    >
+                      Новее
+                    </button>
+                    <small>Страница {history.current.length + 1}</small>
+                    <button
+                      className="back"
+                      disabled={busy || !box.more}
+                      onClick={() => move(true)}
+                    >
+                      Старее
+                    </button>
+                  </nav>
+                )}
                 <div className="mail-thread">
                   {selected &&
                     thread.map((m) => (
@@ -265,7 +371,11 @@ function Mailbox({ session, pupil, expire, onUnread }: Props) {
                 Уведомления
               </strong>
               {!notifications.length && (
-                <p>Здесь появятся обновления дневника, расписания и маршрута.</p>
+                <p>
+                  {query || unreadOnly
+                    ? 'Нет подходящих уведомлений.'
+                    : 'Здесь появятся обновления дневника, расписания и маршрута.'}
+                </p>
               )}
               {notifications.map((n) => (
                 <article className={n.read ? '' : 'mail-new'} key={n.id}>

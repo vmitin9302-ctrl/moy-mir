@@ -53,4 +53,30 @@ test('личная переписка, уведомления и выполне�
   await inbox()
   await expect(page.locator('.mail-thread')).toContainText('Возьмём на прогулку')
   await expect(page.getByText('Прочитано', { exact: true })).toBeVisible()
+  const { context, profile } = await (await page.request.get('/api/session')).json()
+  const to = Number(await label('Собеседник').inputValue())
+  for (let i = 1; i <= 21; i++) {
+    const response = await page.request.post('/api/messages', {
+      headers: {
+        Origin: new URL(page.url()).origin,
+        'X-Context': context,
+        'X-School': String(profile.schoolId),
+      },
+      data: { kind: 'send', child: profile.children[0], to, body: 'Заметка для прогулки №' + i },
+    })
+    expect(response.ok()).toBe(true)
+  }
+  await click('Обновить сообщения')
+  await expect(page.locator('.mail-thread article')).toHaveCount(20)
+  await click('Старее')
+  await expect(page.locator('.mail-thread')).toContainText('где живёт белка')
+  await expect(page.getByText('Прочитано', { exact: true })).toBeVisible()
+  await label('Только непрочитанные').check()
+  await expect(page.locator('.mail-thread article')).toHaveCount(1)
+  await expect(page.locator('.mail-thread')).toContainText('Возьмём на прогулку')
+  await click('Сбросить')
+  await label('Поиск в переписке').fill('ЖИВЕТ БЕЛКА')
+  await click('Найти')
+  await expect(page.locator('.mail-thread article')).toHaveCount(1)
+  await expect(page.locator('.mail-thread')).toContainText('где живёт белка')
 })

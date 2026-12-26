@@ -1,10 +1,11 @@
 .mm .lesson-options {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px;
   margin: 0 0 14px;
 }
 .mm .lesson-options button {
+  grid-column: span 2;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -14,6 +15,37 @@
 }
 .mm .lesson-options button:not([aria-pressed='true']):hover {
   background: #e4f5ef;
+}
+.mm .lesson-options button:nth-child(n + 4) {
+  grid-column: span 3;
+}
+.mm .lesson-letters,
+.mm .lesson-counting {
+  position: relative;
+  isolation: isolate;
+}
+.mm .lesson-letters {
+  background: radial-gradient(circle at 78% 50%, #ffe4b2 0 24%, transparent 25%), #fff2de;
+  color: #9d4c20;
+}
+.mm .lesson-counting {
+  background: radial-gradient(circle at 80% 60%, #c4e5ff 0 28%, transparent 29%), #e5f6ff;
+  color: #1f5899;
+}
+.mm .notice-banner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 14px;
+  background: #fff3ce;
+  border-radius: 16px;
+  margin: 12px 0;
+}
+.mm .notice-banner span {
+  flex: 1;
+  min-width: 160px;
+  font-weight: 800;
 }
 .mm .lesson-shapes,
 .mm .lesson-habitats {

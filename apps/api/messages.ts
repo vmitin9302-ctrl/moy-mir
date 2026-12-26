@@ -6,6 +6,7 @@ import type {
   Message,
   MessageAction,
   Notice,
+  DialogPage,
 } from '../../packages/contracts/messages.ts'
 
 const alerts = `
@@ -29,6 +30,10 @@ WITH feed AS (
       ELSE 'Новое занятие' END,
     to_char(starts,'DD.MM.YYYY HH24:MI')||' · '||title,changed_at
   FROM scheduled_lessons WHERE school=$2
+  UNION ALL
+  SELECT 'c:'||c.id,c.school,p.child,CASE WHEN category='holiday' THEN 'Праздник' ELSE 'Каникулы' END,
+    c.name||' · '||to_char(first_day,'DD.MM.YYYY')||CASE WHEN last_day=first_day THEN '' ELSE ' — '||to_char(last_day,'DD.MM.YYYY') END,c.announced
+  FROM school_closures c CROSS JOIN unnest($3::int[]) AS p(child) WHERE c.school=$2
   UNION ALL
   SELECT 'g:'||id,school,child,'Новая цель в маршруте',title,created FROM route_goals WHERE school=$2
   UNION ALL
@@ -68,7 +73,7 @@ export async function messages(
   const contacts = (
     await c.query<Contact>(
       `
-    SELECT other.account AS id, other.role, other.child
+    SELECT other.account AS id, other.role, other.child,0 AS unread
     FROM message_members self JOIN message_members other USING (school,child)
     WHERE self.account=$1 AND self.school=$2 AND self.child=ANY($3::int[])
       AND (self.role='parent')<>(other.role='parent')
@@ -77,12 +82,30 @@ export async function messages(
     )
   ).rows
   const notifications = user.role === 'parent' ? (await c.query<Notice>(alerts, scope)).rows : []
+  let page: DialogPage | undefined
   if (data !== undefined) {
     if (!data || typeof data !== 'object' || Array.isArray(data)) return { status: 400 }
     const action = data as MessageAction
     const { child, kind } = action
     if (!user.children.includes(child)) return { status: 403 }
-    if (kind === 'send') {
+    if (kind === 'page') {
+      if (
+        Object.keys(action).some(
+          (key) => !['kind', 'child', 'peer', 'before', 'query', 'unreadOnly'].includes(key),
+        ) ||
+        (action.before !== undefined &&
+          (!Number.isInteger(action.before) || action.before < 1 || action.before > 2147483647)) ||
+        (action.query !== undefined &&
+          (typeof action.query !== 'string' ||
+            action.query.length > 120 ||
+            action.query.includes('\0'))) ||
+        (action.unreadOnly !== undefined && typeof action.unreadOnly !== 'boolean')
+      )
+        return { status: 400 }
+      if (action.peer !== undefined && !contacts.some((c) => c.child === child && c.id === action.peer))
+        return { status: 403 }
+      page = action
+    } else if (kind === 'send') {
       if (Object.keys(action).some((key) => !['kind', 'to', 'child', 'body'].includes(key)))
         return { status: 400 }
       if (!contacts.some((p) => p.id === action.to && p.child === child)) return { status: 403 }
@@ -97,6 +120,20 @@ export async function messages(
         'INSERT INTO private_messages(school,child,sender,recipient,body) VALUES($1,$2,$3,$4,$5)',
         [user.school, child, user.id, action.to, action.body.trim()],
       )
+    } else if (kind === 'readAll') {
+      if (Object.keys(action).some((key) => !['kind', 'child'].includes(key))) return { status: 400 }
+      await c.query(
+        'UPDATE private_messages SET seen=true WHERE school=$1 AND child=$2 AND recipient=$3 AND NOT seen',
+        [user.school, child, user.id],
+      )
+      const notes = notifications.filter((n) => n.child === child && !n.read)
+      if (notes.length) {
+        await c.query(
+          'INSERT INTO notification_reads(account,school,child,token) SELECT $1,$2,$3,unnest($4::text[]) ON CONFLICT DO NOTHING',
+          [user.id, user.school, child, notes.map((n) => n.id)],
+        )
+        for (const n of notes) n.read = true
+      }
     } else if (kind === 'read') {
       if (Object.keys(action).some((key) => !['kind', 'ids', 'child'].includes(key)))
         return { status: 400 }
@@ -105,7 +142,7 @@ export async function messages(
         !Array.isArray(ids) ||
         !ids.length ||
         ids.length > 100 ||
-        ids.some((id) => typeof id !== 'string' || id.length > 50)
+        ids.some((id) => typeof id !== 'string' || id.length > 50 || id.includes('\0'))
       )
         return { status: 400 }
       const notes = notifications.filter((n) => n.child === child && ids.includes(n.id))
@@ -129,24 +166,60 @@ export async function messages(
         for (const n of notes) n.read = true
       }
     } else return { status: 400 }
-    await c.query('INSERT INTO audit(account,event) VALUES($1,$2)', [user.id, 'messages.' + kind])
+    if (!page)
+      await c.query('INSERT INTO audit(account,event) VALUES($1,$2)', [user.id, 'messages.' + kind])
   }
+  const counts = await c.query<{ child: number; sender: number; n: number }>(
+    `SELECT child,sender,count(*)::int AS n FROM private_messages
+     WHERE recipient=$1 AND school=$2 AND child=ANY($3::int[]) AND NOT seen
+     GROUP BY child,sender ORDER BY max(id) DESC`,
+    scope,
+  )
+  const byChild: Record<number, number> = {}
+  let unread = 0
+  for (const { child, sender, n } of counts.rows) {
+    const contact = contacts.find((c) => c.child === child && c.id === sender)
+    if (contact) contact.unread = n
+    byChild[child] = (byChild[child] ?? 0) + n
+    unread += n
+  }
+  const peer = page
+    ? (page.peer ??
+      counts.rows.find((c) => c.child === page.child)?.sender ??
+      contacts.find((c) => c.child === page.child)?.id)
+    : undefined
+  // Explicit Cyrillic folding also works on databases created with the C locale.
+  const search = page?.query?.trim().toLowerCase().replaceAll('ё', 'е') ?? ''
+  const size = 20
   const messages = (
     await c.query<Message>(
       `
     SELECT id,child,sender=$1 AS mine,CASE WHEN sender=$1 THEN recipient ELSE sender END AS peer,
       body,seen AS read,floor(extract(epoch FROM created)*1000)::double precision AS created
     FROM private_messages WHERE school=$2 AND child=ANY($3::int[]) AND $1 IN (sender,recipient)
-    ORDER BY id DESC`,
-      scope,
+      AND ($4::int IS NULL OR child=$4)
+      AND ($5::int IS NULL OR id<$5)
+      AND ($6::int IS NULL OR sender=$6 OR recipient=$6)
+      AND (NOT $7::boolean OR (recipient=$1 AND NOT seen))
+      AND ($8::text='' OR strpos(translate(lower(body),'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯё','абвгдеежзийклмнопрстуфхцчшщъыьэюяе'),$8)>0)
+    ORDER BY id DESC LIMIT $9`,
+      [
+        ...scope,
+        page?.child ?? null,
+        page?.before ?? null,
+        peer ?? null,
+        page?.unreadOnly ?? false,
+        search,
+        size + 1,
+      ],
     )
   ).rows
-  const byChild: Record<number, number> = {}
-  let unread = 0
-  for (const item of [...messages, ...notifications]) {
-    if (item.read || ('mine' in item && item.mine)) continue
+  const more = messages.length > size
+  if (more) messages.pop()
+  for (const item of notifications) {
+    if (item.read) continue
     byChild[item.child] = (byChild[item.child] ?? 0) + 1
     unread++
   }
-  return { status: 200, value: { contacts, messages, notifications, byChild, unread } }
+  return { status: 200, value: { contacts, messages, notifications, byChild, unread, more, peer } }
 }

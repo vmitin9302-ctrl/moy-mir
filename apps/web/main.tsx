@@ -38,11 +38,20 @@ const Specialist = lazy(() => import('./Specialist'))
 const Admin = lazy(() => import('./Admin'))
 const Lesson = lazy(() => import('../../packages/lesson-engine/Lesson'))
 import { library } from '../../content/lessons/library'
-import { Rocket, Trees, Apple } from 'lucide-react'
+import { Rocket, Trees, Apple, CaseUpper, Dices, Bell, X } from 'lucide-react'
 import './library.css'
 const MoreLessons = lazy(() => import('../../packages/lesson-engine/MoreLessons'))
 const Messages = lazy(() => import('./Messages'))
-const symbol = (id: string) => (id === 'shapes' ? Rocket : id === 'habitats' ? Trees : Apple)
+const symbol = (id: string) =>
+  id === 'letters'
+    ? CaseUpper
+    : id === 'counting'
+      ? Dices
+      : id === 'shapes'
+        ? Rocket
+        : id === 'habitats'
+          ? Trees
+          : Apple
 const profiles = [
   { id: 'teacher', Icon: Presentation, copy: 'Провести урок и назначить задание' },
   { id: 'parent', Icon: Heart, copy: 'Посмотреть дневник и заниматься дома' },
@@ -88,6 +97,7 @@ function App({
     : children.map((name, child) => ({ name, child, className: '' }))
   const [role, setRole] = useState<Role | undefined>(profile?.role)
   const [choice, choose] = useState('harvest')
+  const [announce, showAlert] = useState(false)
   const [unread, countUnread] = useState(0)
   const [attempt, setAttempt] = useState<number>()
   const [child, pick] = useState(pupils[0]?.child ?? 0)
@@ -105,10 +115,14 @@ function App({
   const [wrong, miss] = useState(false)
   useEffect(() => {
     if (!session?.context || !profile || screen !== 'desk' || tab === 'Сообщения') return
+    let previous: number | undefined
+    let pending = false
+    showAlert(false)
     const controller = new AbortController()
     const headers = { 'X-Context': session.context, 'X-School': String(profile.schoolId) }
     async function refreshUnread() {
-      if (document.hidden) return
+      if (document.hidden || pending) return
+      pending = true
       try {
         const response = await fetch('/api/unread', {
           headers,
@@ -117,15 +131,26 @@ function App({
         })
         if (response.ok) {
           const inbox = await response.json()
-          if (!controller.signal.aborted) countUnread(inbox.unread)
+          if (!controller.signal.aborted) {
+            if (previous !== undefined && inbox.unread > previous) showAlert(true)
+            if (!inbox.unread) showAlert(false)
+            previous = inbox.unread
+            countUnread(inbox.unread)
+          }
         }
       } catch {
         /* Keep last count during a temporary interruption. */
+      } finally {
+        pending = false
       }
     }
     void refreshUnread()
+    document.addEventListener('visibilitychange', refreshUnread)
+    window.addEventListener('focus', refreshUnread)
     const timer = window.setInterval(refreshUnread, 20000)
     return () => {
+      document.removeEventListener('visibilitychange', refreshUnread)
+      window.removeEventListener('focus', refreshUnread)
       controller.abort()
       window.clearInterval(timer)
     }
@@ -192,7 +217,11 @@ function App({
       ? templates.teacher
       : lesson.id === 'shapes'
         ? 'Сегодня узнавали фигуры и продолжали узор на панели ракеты.'
-        : 'Сегодня искали дома для рыбки, птенца и белочки.'
+        : lesson.id === 'letters'
+          ? 'Сегодня находили первый звук в словах и подбирали букву.'
+          : lesson.id === 'counting'
+            ? 'Сегодня считали игрушки до пяти и выбирали цифру.'
+            : 'Сегодня искали дома для рыбки, птенца и белочки.'
   const msg = error && (
     <div role="alert">
       Дневник недоступен. Проверьте подключение к серверу.{' '}
@@ -584,6 +613,24 @@ function App({
               ))}
             </nav>
           )}
+          {selected && session && announce && unread > 0 && tab !== 'Сообщения' && (
+            <div className="notice-banner" role="status">
+              <Bell aria-hidden /> <span>Есть обновления · Непрочитано {unread}</span>
+              <button
+                disabled={busy}
+                onClick={() => {
+                  if (text && !confirm('Открыть сообщения и удалить черновик записи?')) return
+                  write('')
+                  setTab('Сообщения')
+                }}
+              >
+                Открыть сообщения
+              </button>
+              <button aria-label="Скрыть уведомление" onClick={() => showAlert(false)}>
+                <X />
+              </button>
+            </div>
+          )}
           {selected && session && profile && expire && tab !== 'Дневник' && (
             <Suspense fallback={<p>Открываем раздел…</p>}>
               {tab === 'Сообщения' ? (
@@ -666,7 +713,11 @@ function App({
                                 ? 'Урожай'
                                 : item.id === 'shapes'
                                   ? 'Фигуры'
-                                  : 'Животные'}
+                                  : item.id === 'letters'
+                                    ? 'Буквы'
+                                    : item.id === 'counting'
+                                      ? 'Счёт'
+                                      : 'Животные'}
                             </button>
                           )
                         })}
