@@ -15,7 +15,18 @@ function chunk(type, data) {
   return block
 }
 await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready])
-for (const id of ['luchik', 'tosha']) {
+for (const id of [
+  'luchik',
+  'tosha',
+  'sonya',
+  'plyusha',
+  'pryg',
+  'bip',
+  'murchik',
+  'shurshik',
+  'iskorka',
+  'ponya',
+]) {
   const folder = new URL('../../art/characters/' + id + '/', import.meta.url)
   const src = await readFile(new URL(id + '.glb', folder))
   const end = 20 + src.readUInt32LE(12)

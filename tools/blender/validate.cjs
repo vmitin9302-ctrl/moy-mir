@@ -44,7 +44,7 @@ async function check(id, name, clips) {
   const meta = {
     id,
     name,
-    version: '0.15.1',
+    version: '0.16.0',
     author: 'Мой мир',
     license: 'NOASSERTION',
     animations: clips,
@@ -86,6 +86,24 @@ async function props() {
 }
 async function main() {
   await props()
+  for (const [id, name] of Object.entries({
+    sonya: 'Соня',
+    plyusha: 'Плюша',
+    pryg: 'Прыг',
+    bip: 'Бип',
+    murchik: 'Мурчик',
+    shurshik: 'Шуршик',
+    iskorka: 'Искорка',
+    ponya: 'Поня',
+  })) {
+    await check(
+      id,
+      name,
+      'idle breathing blink wave talk happy smile give_hint goodbye point_left point_right point_down look_left look_right think surprise celebrate'.split(
+        ' ',
+      ),
+    )
+  }
   await check(
     'luchik',
     'Лучик',

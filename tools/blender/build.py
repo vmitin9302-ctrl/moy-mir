@@ -2,6 +2,7 @@
 import bpy
 import bmesh
 import sys
+sys.dont_write_bytecode = True
 import re
 from math import cos, sin, pi, tau, asin, atan, hypot
 from mathutils import Vector, Euler
@@ -60,6 +61,18 @@ def loft(rings, color, bone, closed=False):
     add([v for ring in rings for v in ring],faces,color,bone)
 
 
+def banded(draw, color, test):
+    """Colour polygon rows on the same skin, with no intersecting stripe meshes."""
+    begin=len(surfaces)
+    draw()
+    if color not in colors: colors.append(color)
+    index=colors.index(color)
+    for i in range(begin,len(surfaces)):
+        face=polygons[i]
+        if test(sum(vertices[j].z for j in face)/len(face)):
+            surfaces[i]=(index,True)
+
+
 def oval(p, size, c, b='body', tilt=0, taper=0, n=16):
     vec=Vector(p)
     rot=Euler((0,tilt,0)).to_matrix()
@@ -114,9 +127,9 @@ def blend(a,b,u):
     return {a:1-t,b:t}
 
 
-def face(fox):
+def face(fox, eyes=None, mouth=None, lid_color=None, iris=None):
     skull='head' if fox else 'body'
-    spacing,y,z,r=(.339,-.598,2.29,.181) if fox else (.31,-.345,1.973,.158)
+    spacing,y,z,r=eyes or ((.339,-.598,2.29,.181) if fox else (.31,-.345,1.973,.158))
     bones={'eyes':((0,y,z),skull),'gaze':((0,y-.1,z),skull),
            'lid_upper':((0,y,z),skull),'lid_lower':((0,y,z),skull)}
     for s in [-1,1]:
@@ -127,7 +140,7 @@ def face(fox):
         oval((x,y,z),(r*1.08,.105,r*1.31),brown if fox else dark,'eyes',n=24)
         oval((x,y-.019,z-.005),(r,.105,r*1.22),white,skull,n=22)
         for dy,dx,dz,scale,color in [(.096,-.009,0,.79,cocoa),(.105,-.009,.012,.73,ink),
-                                       (.112,-.009,-.062,.41,brown),(.122,-.012,.012,.59,ink)]:
+                                       (.112,-.009,-.062,.41,iris or brown),(.122,-.012,.012,.59,ink)]:
             oval((x+s*dx,y-dy,z+dz),(r*scale,.036,r*scale*1.23),color,'gaze',n=20)
         for dx,dz,rad in [(-.048,.072,.045),(.046,-.035,.018)]:
             oval((x+dx,y-.154,z+dz),(rad,.016,rad),white,'gaze',n=12)
@@ -143,13 +156,13 @@ def face(fox):
             verts=[v for ring in rings for v in ring]
             faces=[(a,a+1,a+18,a+17) for j in range(7) for a in range(17*j,17*j+16)]
             if side<0: faces=[tuple(reversed(f)) for f in faces]
-            add(verts,faces,orange if fox else cream,lid)
+            add(verts,faces,lid_color or (orange if fox else cream),lid)
             if side>0:
                 sweep([(*point(i,start),.006+.014*sin(i*pi/16)) for i in range(17)],ink,lid,n=8)
-        by,bz=(-.555,2.555) if fox else (-.384,2.225)
-        sweep([(x+s*dx,by+.30*dx*fox,bz+dz,h) for dx,dz,h in
+        by,bz=(y-.016,2.566) if eyes else (-.555,2.555) if fox else (-.384,2.225)
+        sweep([(x+s*dx,by+.30*dx*fox*(not eyes),bz+dz,h) for dx,dz,h in
                [(-.117,-.006,.012),(-.08,.016,.034),(-.01,.028,.038),(.067,.015,.029),(.122,-.022,.007)]],cocoa,brow)
-    sy,sz,w=(-.811,1.895,.145) if fox else (-1.425,1.093,.248)
+    sy,sz,w=mouth or ((-.811,1.895,.145) if fox else (-1.425,1.093,.248))
     bones['jaw']=((0,sy,sz),skull)
     for s in [-1,1]:
         bones[f'corner{s}']=((s*w,sy,sz+.37*w),skull)
@@ -198,7 +211,7 @@ def fox():
     oval((.355,-.524,1.362),(.167,.082,.136),dark,'scarf')
     oval((.355,-.598,1.362),(.105,.039,.105),gold,'scarf')
     oval((.335,-.63,1.395),(.032,.012,.032),cream,'scarf',n=10)
-    oval((0,0,2.201),(.921,.713,.82),orange,'head',taper=.126,n=36)
+    oval((0,0,2.201),(.921,.713,.82),orange,'head',taper=.126,n=34)
     for s in [-1,1]:
         ear,arm,elbow,paw,leg,foot=[f'{k}{s}' for k in ['ear','arm','elbow','hand','leg','foot']]
         bones.update({ear:((s*.455,0,2.594),'head'),arm:((s*.457,-.005,1.248),'chest'),
@@ -217,9 +230,10 @@ def fox():
             sweep([(s*.404,-.236,1.94,.18*k),(s*.667,-.278,z-.06,.23*k),
                    (s*.81,-.248,z-.056,.157*k),(s*x,-.155,z+.083,.009)],cream,'head',1.37)
         oval((s*.365,-.445,1.914),(.497,.286,.327),cream,'head',-s*.245,n=26)
-        oval((s*.573,-.666,1.986),(.128,.053,.062),peach,'head',-s*.17)
+        oval((s*.573,-.666,1.988),(.128,.053,.056),peach,'head',-s*.17)
         for i in range(3):
             oval((s*(.515+.047*i),-.716+.005*i,2.001+.021*(i%2)),(.015,.016,.015),cream,'head',n=10)
+        oval((s*.441,-.009,1.207),(.145,.148,.159),orange,'chest',n=12)
         # Lagged elbow deformation across a single bent sleeve.
         sweep([(s*.445,0,1.298,.08),(s*.527,-.009,1.19,.162),(s*.63,-.031,1.019,.159),
               (s*.682,-.092,.866,.139),(s*.694,-.123,.76,.143)],orange,
@@ -232,6 +246,19 @@ def fox():
         oval((s*.265,-.074,.166),(.221,.303,.164),cocoa,foot,n=20)
         for i in [-1,0,1]:
             oval((s*(.265+.119*i),-.274,.126),(.096,.117-.029*abs(i),.103),cocoa,foot,n=12)
+        # Downy tufts follow each ear. A chest ruff softens the edge of the scarf.
+        for k in range(2):
+            x=.463+k*.091
+            sweep([(s*x,-.222,2.719,.069),(s*(x+.027),-.259,2.801,.068),
+                   (s*(x+.086),-.237,2.962-.068*k,.007)],cream,ear,.74,10)
+            sweep([(s*(.24+.091*k),-.351,1.327,.069),(s*(.33+.074*k),-.352,1.213,.073),
+                   (s*(.403+.089*k),-.312,1.167+.082*k,.009)],cream,'chest',.69,10)
+        # Scarf tassels, attached to the moving end rather than the torso.
+        for j in [-1,0,1]:
+            x=.36+s*.18+.044*j
+            z=1.038+s*.066
+            sweep([(x,-.502,z,.019),(x+s*.01,-.491,z-.051,.018),
+                   (x+s*.021,-.485,z-.076-.013*cos(j),.007)],dark,'scarf',.9,7)
     for k in range(3):
         x=.14-.144*k
         sweep([(x-.1,-.239,2.802,.126),(x,-.194,2.953,.129),
@@ -244,7 +271,8 @@ def fox():
 
 def axle(joint, y, r, x, half):
     def lathe(profile,c):
-        loft([[(a,y+size*sin(tau*k/32),r+size*cos(tau*k/32)) for k in range(32)]
+        n=32 if c==rubber else 24
+        loft([[(a,y+size*sin(tau*k/n),r+size*cos(tau*k/n)) for k in range(n)]
               for a,size in profile],c,joint)
     lathe([(-x,.082),(x,.082)],steel)
     shaft=joint
@@ -293,7 +321,7 @@ def tractor():
         ((0,-1.522,.76),(.572,.039,.046),steel,.036),
         ((0,-1.35,.912),(.298,.062,.067),dark,.036),
         ((0,1.079,1.377),(.484,.042,.11),dark,.034)]:
-        box(p,size,c,r,steps=5)
+        box(p,size,c,r,steps=5 if size[1]>.45 else 3)
     for j in range(3):
         box((0,-1.412,.881+j*.034),(.221,.012,.007),steel,.005,steps=1)
     for s in [-1,1]:
@@ -309,13 +337,25 @@ def tractor():
                 for dx,rad in [(-.219,.749),(-.238,.766),(-.238,.806),(-.204,.837),
                                (.204,.837),(.238,.806),(.238,.766),(.219,.749)]]
               for a in [j*.1 for j in range(-10,11)]],teal,'body')
-        for y,d,c in [(-1.373,.184,dark),(-1.412,.153,gold),(-1.464,.118,cream),
-                      (-1.502,.077,white)]:
-            oval((s*.461,y,1.237),(d,.062,d),c,n=18)
+        for y,d,c in [(-1.373,.184,dark),(-1.412,.153,gold),(-1.461,.122,'fca53c'),
+                      (-1.497,.098,'ffeca4')]:
+            oval((s*.461,y,1.237),(d,.062,d),c,n=16)
+        # Side mirror with a rounded enamel casing and cool reflective inset.
+        sweep([(s*.685,-.153,2.295,.031),(s*.857,-.207,2.295,.034),
+               (s*.914,-.224,2.197,.032)],steel,'body',n=8)
+        box((s*.936,-.225,2.103),(.103,.054,.147),dark,.052,steps=3)
+        box((s*.936,-.277,2.108),(.079,.02,.116),glass,.019,steps=2)
+        box((s*.941,-.301,2.144),(.034,.006,.015),cream,.005,angles=(0,-.49,0),steps=1)
+        # Rounded running lights, front lens sparkle and roof seam.
+        box((s*.643,-.494,2.501),(.101,.041,.048),sun,.031,steps=2)
+        oval((s*.432,-1.559,1.275),(.033,.014,.027),white,n=10)
         oval((s*.509,-1.391,1.066),(.074,.026,.035),peach,n=12)
     for z,w,h,c in [(1.701,.082,.341,steel),(1.55,.111,.115,dark),
                     (2.008,.112,.093,dark),(2.098,.145,.055,gold)]:
         box((-.681,-.664,z),(w,w,h),c,.052,'pipe')
+    box((0,-.022,2.647),(.646,.392,.024),sun,.021,steps=2)
+    # Hitch pin and safety collar remain at the trailer pivot while turning.
+    oval((0,1.331,.562),(.087,.087,.048),gold,'trailer',n=12)
     axle('wheel_front',-.851,.456,.893,.181)
     axle('wheel_rear',.619,.712,.901,.222)
     axle('wheel_trailer',2.66,.37,.862,.145)
@@ -335,7 +375,7 @@ def tractor():
         for iy in range(3):
             x,y=(ix-1)*.453,2.66+(iy-1)*.433
             z=1.053+.06*((ix+iy)%2)
-            oval((x,y,z),(.23,.226,.241),red if (ix+iy)%3 else sun,'trailer',taper=-.136,n=14)
+            oval((x,y,z),(.23,.226,.241),red if (ix+iy)%3 else sun,'trailer',taper=-.136,n=12)
             oval((x+.067,y,z+.241),(.099,.048,.044),'62a84e','trailer',-.49,n=10)
     bones.update(face(False))
     return bones
@@ -374,6 +414,7 @@ def rig(parts):
         bone.head,bone.tail=point,Vector(point)+Vector((0,0,.19))
         if parent: bone.parent=data.edit_bones[parent]
     bpy.ops.object.mode_set(mode='OBJECT')
+    mesh.parent=arm
     mesh.modifiers.new('Pose','ARMATURE').object=arm
     return arm
 
@@ -438,13 +479,13 @@ def library(fox):
         })
         return clips
     clips.update({
-        'idle':{'tail rz':[0,.163,0,-.091,0],'tail_tip rx':[0,.13,0,-.1,0],
+        'idle':{'tail rz':[0,.163,0,-.091,0],'tail_tip rx':[0,.047,.151,.029,-.119,-.066,0],
                 'head rx':[0,.048,0],'ear1 rz':[0,0,.112,-.023,0]},
-        'breathing':{'chest sy':[1,1.024,1],'chest sx':[1,1.013,1],'scarf rz':[0,.064,0]},
+        'breathing':{'chest sy':[1,1.024,1],'chest sx':[1,1.013,1],'scarf rz':[0,.031,.068,.041,0], 'scarf rx':[0,.012,-.076,.028,0]},
         'look_at_object':{'head rx':pulse(.243),'head ry':pulse(.142),'gaze py':pulse(-.021)},
         'happy':{**happy,'chest sy':[1,.975,1.037,.989,1.028,1],'ear-1 rz':pulse(.136),
                  'tail rz':[0,.16,-.093,.156,0]},
-        'wave':{'arm1 rz':[0,1.13,1.372,1.19,1.395,1.144,0],'arm1 rx':pulse(-.321),'arm1 px':pulse(.079),
+        'wave':{'arm1 rz':[0,1.13,1.372,1.19,1.395,1.144,0],'arm1 rx':pulse(-.321),'arm1 px':pulse(.024),
                 'elbow1 rz':[0,.23,.59,.214,.62,.21,0],'hand1 rz':[0,-.11,.19,-.12,.144,0],
                 'head rz':pulse(-.111)},
         'think':{'head rz':pulse(.157),'head ry':pulse(-.183),'brow1 py':pulse(.046),
@@ -502,8 +543,12 @@ def render(scene, path, frame, angle):
     bpy.ops.render.render(write_still=True)
 
 
-for name,build in [('luchik',fox),('tosha',tractor)]:
-    if '--' in sys.argv and name not in sys.argv[sys.argv.index('--')+1:]:
+from types import SimpleNamespace
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import ensemble
+api = SimpleNamespace(**globals())
+for name in ['luchik','tosha',*ensemble.PROFILES]:
+    if '--' in sys.argv and name not in sys.argv[sys.argv.index('--')+1:] and sys.argv[sys.argv.index('--')+1:]!=['--glb-only']:
         continue
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.preferences.filepaths.save_version = 0
@@ -513,16 +558,23 @@ for name,build in [('luchik',fox),('tosha',tractor)]:
     scene.frame_end = END
     scene.render.fps = FPS
     vertices, polygons, weights, colors, surfaces = [], [], {}, [], []
-    arm = rig(build())
-    for clip,channels in library(name=='luchik').items():
+    arm = rig(ensemble.build(api,name) if name in ensemble.PROFILES else fox() if name=='luchik' else tractor())
+    clips=ensemble.actions(api,name) if name in ensemble.PROFILES else library(name=='luchik')
+    for clip,channels in clips.items():
         animate(arm,clip,channels)
     for bone in arm.pose.bones:
         bone.rotation_euler=(0,0,0)
         bone.location=(0,0,0)
         bone.scale=(1,1,1)
     bpy.context.view_layer.update()
+    # Blender keeps the mesh beneath the armature for editing. glTF requires
+    # a root-level skinned mesh so its transform cannot be applied twice.
+    mesh = bpy.data.objects['Model']
+    mesh.parent = None
     bpy.ops.export_scene.gltf(filepath=str(dest/f'{name}.glb'),export_format='GLB',
         export_animation_mode='ACTIONS', export_anim_slide_to_zero=True, export_force_sampling=True, export_optimize_animation_size=True, export_optimize_animation_keep_anim_armature=False, export_texcoords=False, export_tangents=False)
+    mesh.parent = arm
+    if '--glb-only' in sys.argv: continue
     scene.render.engine='CYCLES'
     bpy.ops.mesh.primitive_plane_add(size=24,location=(0,0,-.001))
     floor=bpy.context.object
@@ -546,10 +598,10 @@ for name,build in [('luchik',fox),('tosha',tractor)]:
     bpy.ops.object.camera_add()
     scene.camera=bpy.context.object
     scene.camera.data.type='ORTHO'
-    target=Vector((-.075,0,1.77)) if name=='luchik' else Vector((0,.906,1.268))
-    scene.camera.data.ortho_scale=4.25 if name=='luchik' else 5.65
-    arm.animation_data.nla_tracks['wave' if name=='luchik' else 'happy'].mute=False
-    render(scene,dest/'pose.png',17,.39 if name=='luchik' else .89)
+    target=Vector((-.075,0,1.77)) if name!='tosha' else Vector((0,.906,1.268))
+    scene.camera.data.ortho_scale=4.25 if name!='tosha' else 5.65
+    arm.animation_data.nla_tracks['wave' if name!='tosha' else 'happy'].mute=False
+    render(scene,dest/'pose.png',17,.39 if name!='tosha' else .89)
     render(scene,dest/'side.png',1,pi/2)
     render(scene,dest/'back.png',1,pi)
     if name=='tosha': scene.camera.data.ortho_scale=3.74
@@ -558,9 +610,10 @@ for name,build in [('luchik',fox),('tosha',tractor)]:
     floor.hide_render=True
     scene.render.image_settings.file_format='WEBP'
     scene.render.image_settings.quality=94
-    if name=='luchik':
+    if name!='tosha':
         scene.camera.data.ortho_scale=3.91
-        target=Vector((-.188,0,1.76))
+        target=Vector((-.322 if name=='iskorka' else -.144,0,1.76 if name=='pryg' or name=='luchik' else 1.575))
+        if name not in ['pryg','luchik','iskorka']: scene.camera.data.ortho_scale=3.58
         render(scene,dest/'quiet.webp',1,-.296)
     else:
         scene.render.resolution_y=504

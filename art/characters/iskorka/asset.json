@@ -1,0 +1,41 @@
+{
+  "id": "iskorka",
+  "name": "Искорка",
+  "version": "0.16.0",
+  "author": "Мой мир",
+  "license": "NOASSERTION",
+  "animations": [
+    "blink",
+    "breathing",
+    "celebrate",
+    "give_hint",
+    "goodbye",
+    "happy",
+    "idle",
+    "look_left",
+    "look_right",
+    "point_down",
+    "point_left",
+    "point_right",
+    "smile",
+    "surprise",
+    "talk",
+    "think",
+    "wave"
+  ],
+  "bytes": 807104,
+  "dependencies": [],
+  "quality": [
+    "standard",
+    "quiet"
+  ],
+  "triangles": 25108,
+  "bones": 27,
+  "preview": [
+    "front.png",
+    "side.png",
+    "back.png",
+    "pose.png",
+    "quiet.webp"
+  ]
+}

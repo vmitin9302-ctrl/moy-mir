@@ -1,7 +1,7 @@
 {
   "id": "luchik",
   "name": "Лучик",
-  "version": "0.15.1",
+  "version": "0.16.0",
   "author": "Мой мир",
   "license": "NOASSERTION",
   "animations": [
@@ -29,13 +29,13 @@
     "walk",
     "wave"
   ],
-  "bytes": 983416,
+  "bytes": 1008904,
   "dependencies": [],
   "quality": [
     "standard",
     "quiet"
   ],
-  "triangles": 30796,
+  "triangles": 31656,
   "bones": 27,
   "preview": [
     "front.png",

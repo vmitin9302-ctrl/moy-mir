@@ -19,13 +19,52 @@ poppy catfish house juice smoke bridge cheese dino
 """.split() + clothing + symbols
 
 
+def finish(name):
+    """A single physically based finish per object, with no extra draw calls."""
+    if name in clothing or name.startswith("rabbit") or name in ("squirrel","bear","bird","dino"):
+        return "Felt", .79, 0
+    if name.startswith("price"):
+        return "Brass", .31, .42
+    if name in digits or name in ("em","es","de","circle","triangle","square"):
+        return "Lacquer", .32, .034
+    if name in ("house","smoke","bridge","nest","hollow"):
+        return "Carved", .58, 0
+    if name in ("apple","pear","carrot","poppy"):
+        return "Fruit", .32, 0
+    if name in ("bun","cheese"):
+        return "Matte", .72, 0
+    if name.startswith("rocket") or name in ("bus","train","car","plane","ship","glad","surprised","sad","asking"):
+        return "Enamel", .264, .126
+    if name in ("pond","fish","catfish","honey","juice","drink"):
+        return "Glaze", .245, .041
+    return "Satin", .387, 0
+
+
+def refine_strokes(stage):
+    # Match end-cap rings to the swept tubes. An eight-sided tube leaves
+    # a scallop where it meets its spherical cap on large class displays.
+    import bmesh
+    for piece in stage.objects:
+        if piece.type=="CURVE":
+            piece.data.bevel_resolution=3
+            piece.data.resolution_u=8
+        if piece.type=="MESH" and len(piece.data.vertices)==86:
+            # 14 longitudes and seven rings in the shared studio sphere.
+            mesh=bmesh.new()
+            bmesh.ops.create_uvsphere(mesh,u_segments=16,v_segments=10,radius=1.)
+            for face in mesh.faces:face.smooth=True
+            mesh.to_mesh(piece.data)
+            mesh.free()
+            piece.data.update()
+
+
 def bake_contacts(vertices, indices, bounds):
     """Integrate short-range ambient visibility directly on the final indexed mesh."""
     points = [Vector(vertex[:3]) for vertex in vertices]
     triangles = list(zip(indices[::3], indices[1::3], indices[2::3]))
     tree = BVHTree.FromPolygons(points, triangles, all_triangles=True)
     extent = max(max(axis)-min(axis) for axis in bounds)
-    radius, bias = .085*extent, .0007*extent
+    radius, bias = .107*extent, .0007*extent
     # A reproducible cosine-weighted hemisphere. Each sample represents equal flux.
     rays = []
     for i in range(32):
@@ -51,6 +90,9 @@ def bake_contacts(vertices, indices, bounds):
 
 def write_model(name, angle, studio):
     detail(name, studio)
+    if name in digits or name in ("em","es","de"):
+        refine_strokes(studio["s"])
+    surface, roughness, metal=finish(name)
     # Rotate Blender's -Y view to Three's +Z, preserving the camera elevation.
     slope = dict(sandals=.89,shoes=.56,boots=.28,cap=.28,pond=.43,nest=.31).get(name,angle)
     view = Matrix.Rotation(atan(slope)-pi/2, 4, 'X')
@@ -72,7 +114,9 @@ def write_model(name, angle, studio):
             p = positions[loop.vertex_index]
             n = (normals @ corner.vector).normalized()
             # Gentle warm bounce under the chin and painted grain along wooden pieces.
-            gain = 1 + .055 * n.y
+            gain = 1 + .079 * n.y - .027*n.x
+            if surface=="Felt":
+                gain *= 1+.023*sin(51*p.x+7*p.z)*sin(29*p.y+11*p.x)
             if color in (studio["wood"],studio["oak"]):
                 gain += .064*sin(p.y*24 + 1.7*sin(4*p.x) + p.z*6)
             rgb = tuple(min(255,round(c*gain*255)) for c in base)
@@ -95,8 +139,8 @@ def write_model(name, angle, studio):
         asset=dict(version='2.0',generator='Moy Mir / Workshop'),
         scene=0, scenes=[dict(nodes=[0])], nodes=[dict(name=name,mesh=0)],
         meshes=[dict(name=name,primitives=[primitive])],
-        materials=[dict(name="Ceramic",pbrMetallicRoughness=dict(
-            roughnessFactor=.49 if name in clothing else .41, metallicFactor=0))],
+        materials=[dict(name=surface,pbrMetallicRoughness=dict(
+            roughnessFactor=roughness, metallicFactor=metal))],
         accessors=[
             dict(bufferView=0,componentType=5126,count=count,type='VEC3',min=list(map(min,bounds)),max=list(map(max,bounds))),
             dict(bufferView=0,byteOffset=12,componentType=5126,count=count,type='VEC3'),
@@ -117,7 +161,7 @@ def write_model(name, angle, studio):
     print(name, len(indices)//3,'triangles',len(glb),'bytes')
     if studio.get("library"):
         center = Vector([(max(axis)+min(axis))*.5 for axis in bounds])
-        studio["library"]["collect"](studio["s"], name, atan(slope), center)
+        studio["library"]["collect"](studio["s"], name, atan(slope), center, (surface,roughness,metal))
 
 
 def detail(name, studio):

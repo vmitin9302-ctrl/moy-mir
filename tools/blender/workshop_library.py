@@ -24,7 +24,7 @@ def collection(title, parent):
     return group
 
 
-def collect(stage, name, angle, center):
+def collect(stage, name, angle, center, finish):
     row, col = divmod(len(catalog), 10)
     folder = f'{row+1:02}  {rows[row]}'
     parent = scene.collection.children.get(folder) or collection(folder, scene.collection)
@@ -45,6 +45,18 @@ def collect(stage, name, angle, center):
         piece.name = f'{name}.{idx:02}'
         piece.data.name = piece.name
         piece.parent = root
+        surface, roughness, metal = finish
+        original=piece.data.materials[0]
+        key=surface+' '+original.name
+        if key not in bpy.data.materials:
+            variant=original.copy()
+            variant.name=key
+            params=variant.node_tree.nodes.get('Principled BSDF').inputs
+            params['Roughness'].default_value=roughness
+            params['Metallic'].default_value=metal
+            if surface=='Felt' and 'Sheen Weight' in params:
+                params['Sheen Weight'].default_value=.16
+        piece.data.materials[0]=bpy.data.materials[key]
     catalog.append(name)
 
 
