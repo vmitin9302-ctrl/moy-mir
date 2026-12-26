@@ -72,10 +72,10 @@ export function mount(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
     ])
     form(parent, ink, 0, y, z, 1, 1, 1, new T.TubeGeometry(curve, 14, 0.018, 8, false))
   }
-  const eyes: T.Group[] = []
+  const eyes: { g: T.Group; x: number; y: number }[] = []
   function eye(parent: T.Object3D, x: number, y: number, z: number) {
     const g = group(parent, x, y, z)
-    eyes.push(g)
+    eyes.push({ g, x, y })
     form(g, ink, 0, 0, 0, 0.088, 0.126, 0.063)
     form(g, '#ffffff', -0.027, 0.044, 0.056, 0.028, 0.028, 0.013)
     form(g, cream, 0.029, -0.046, 0.057, 0.012, 0.012, 0.01)
@@ -249,15 +249,15 @@ export function mount(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
     arms[0]!.rotation.z = -0.42 - pose.stretch * 1.47
     arms[1]!.rotation.z =
       0.42 + Math.max(pose.stretch * 1.47, pose.hint * 0.83, wave * (1.48 + 0.2 * Math.sin(clock * 10)))
-    eyes.forEach(
-      (eye, index) =>
-        (eye.scale.y = Math.min(
-          1,
-          0.06 + Math.abs((index < 2 ? pose.foxBlink : pose.tractorBlink) - 1) * 4,
-        )),
-    )
-    setMouth(foxVoice, pose.foxMouth)
-    setMouth(cabVoice, pose.tractorMouth)
+    eyes.forEach(({ g, x, y }, index) => {
+      g.position.x = x + (index < 2 ? pose.foxGaze : pose.tractorGaze)
+      g.position.y = y + pose.gazeHeight
+      g.scale.y =
+        pose.eyeHeight *
+        Math.min(1, 0.06 + Math.abs((index < 2 ? pose.foxBlink : pose.tractorBlink) - 1) * 4)
+    })
+    setMouth(foxVoice, pose.foxMouth, pose.mouthWidth)
+    setMouth(cabVoice, pose.tractorMouth, pose.mouthWidth)
     const offset = entry * (inset + 1.4 * size)
     const { distance, rise } = approach(offset)
     tractor.position.set(w - inset + offset, ground + rise, 0)

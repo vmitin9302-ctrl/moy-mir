@@ -322,3 +322,81 @@
 .illustrated-task {
   animation: homecoming 0.35s ease-out;
 }
+
+.emotions .adventure-stage {
+  background:
+    radial-gradient(ellipse 50% 36% at 10% 100%, #bfb6e0 99%, transparent),
+    radial-gradient(ellipse 40% 55% at 100% 0, #fce6c7 99%, transparent),
+    linear-gradient(135deg, #c7ddff, #ffd6d5);
+}
+.routine .adventure-stage {
+  background:
+    linear-gradient(transparent 80%, #cca16b 80%, #d9ae77 81%),
+    repeating-linear-gradient(90deg, #abd9ce 0 8vw, #c1e8d9 8vw 16vw);
+}
+.story-task {
+  width: 100%;
+  display: grid;
+  justify-items: center;
+  gap: 0.25em;
+}
+.story-task > svg {
+  width: min(96%, 21em);
+  height: clamp(110px, 21dvh, 10em);
+}
+.story-sequence {
+  display: flex;
+  gap: 0.5em;
+}
+.story-sequence > span {
+  display: grid;
+  place-items: center;
+  border: 2px dashed #8b9da9;
+  border-radius: 0.6em;
+  width: 2.2em;
+  height: 2.2em;
+  color: #587080;
+}
+.story-sequence > .next {
+  border: 3px solid #11706c;
+  background: #d6f6e4;
+}
+.story-sequence svg {
+  width: 95%;
+  height: 95%;
+}
+.mm-lesson .story-caption {
+  font-size: clamp(14px, 1.32vw, 34px);
+  line-height: 1.14;
+  overflow-wrap: anywhere;
+}
+.adventure:is(.emotions, .routine) .mm-paper .mm-tile > div > svg {
+  max-height: 14dvh;
+}
+.adventure:is(.emotions, .routine) .mm-paper .mm-tile:not(.farm-hit) {
+  width: min(31%, 8em);
+  aspect-ratio: auto;
+  align-self: stretch;
+}
+.adventure:is(.emotions, .routine) .mm-line {
+  gap: 0.35em;
+}
+.story-task > svg {
+  animation: homecoming 0.35s ease-out;
+}
+.story-rain {
+  animation: story-rain 1.2s ease-out 2;
+}
+@keyframes story-rain {
+  from {
+    transform: translateY(-6px);
+  }
+  to {
+    transform: translateY(6px);
+  }
+}
+@media (max-width: 450px) {
+  .adventure:is(.emotions, .routine) .story-caption {
+    font-size: clamp(13px, 3.8vw, 16px);
+  }
+}

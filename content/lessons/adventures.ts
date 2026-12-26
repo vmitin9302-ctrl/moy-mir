@@ -16,11 +16,40 @@ export const symbols = {
   three: 'Цифра 3',
   four: 'Цифра 4',
   five: 'Цифра 5',
+  glad: 'Радость',
+  sad: 'Грусть',
+  surprised: 'Удивление',
+  nearby: 'Побыть рядом',
+  rest: 'Отдохнуть',
+  friend: 'Позвать друга',
+  quiet: 'Потише',
+  drink: 'Дай воды',
+  help: 'Помоги',
+  coat: 'Дождевик',
+  cap: 'Кепка',
+  scarf: 'Шарф',
+  socks: 'Носки',
+  boots: 'Сапоги',
+  pack: 'Рюкзак',
+  shoes: 'Тапочки',
+  sandals: 'Сандалии',
 }
 export type Picture = keyof typeof symbols
 export type Word = 'МАК' | 'СОМ' | 'ДОМ' | 'СОК' | 'ДЫМ' | 'МОСТ' | 'СЫР'
 export type Toy = 'ball' | 'duck' | 'car'
-export type Prompt = { word: Word } | { toy: Toy; amount: 1 | 2 | 3 | 4 | 5 }
+export type StoryImage =
+  | 'glad'
+  | 'sad'
+  | 'surprised'
+  | 'quiet'
+  | 'drink'
+  | 'help'
+  | 'rain'
+  | 'socks'
+  | 'boots'
+  | 'pack'
+export type StoryCard = { image: StoryImage; cue: string }
+export type Prompt = { word: Word } | { toy: Toy; amount: 1 | 2 | 3 | 4 | 5 } | StoryCard
 export type Challenge = {
   title: string
   text: string
@@ -32,6 +61,7 @@ export type Challenge = {
   animals?: Picture[]
   part?: Picture
   prompt?: Prompt[]
+  openChoice?: boolean
 }
 
 const shapes: Challenge[] = [
@@ -217,9 +247,142 @@ const counting: Challenge[] = [
     solution: ['one', 'two', 'three'],
   },
 ]
+function story(
+  title: string,
+  text: string,
+  hint: string,
+  praise: string,
+  image: StoryImage,
+  options: Picture[],
+  answer: Picture | null,
+): Challenge {
+  return {
+    title,
+    text,
+    hint,
+    praise,
+    prompt: [{ image, cue: text }],
+    options,
+    solution: answer ? [answer] : [],
+    openChoice: answer === null,
+  }
+}
+const emotions: Challenge[] = [
+  story(
+    'У Бипа праздник',
+    'Бип говорит «Я рад встрече!» Какое это чувство?',
+    'Бип сказал, что он рад. Выбери радость.',
+    'Да, Бип радуется встрече!',
+    'glad',
+    ['sad', 'glad', 'surprised'],
+    'glad',
+  ),
+  story(
+    'Потерялась игрушка',
+    'Бип говорит «Мне грустно». Покажи это чувство.',
+    'Бип сам назвал своё чувство. Найди грусть.',
+    'Грусть. Хорошо, что Бип рассказал об этом.',
+    'sad',
+    ['surprised', 'glad', 'sad'],
+    'sad',
+  ),
+  story(
+    'Как поддержать Бипа?',
+    'Что можно предложить Бипу? Выбери любой вариант.',
+    'Можно побыть рядом, предложить отдых или позвать друга.',
+    'Спросим у Бипа, хочет ли он этого.',
+    'sad',
+    ['friend', 'nearby', 'rest'],
+    null,
+  ),
+  story(
+    'Игрушка нашлась!',
+    '«Вот это да! Я удивлён!» Что чувствует Бип?',
+    'Слова «я удивлён» подсказывают ответ.',
+    'Верно! Бип рассказал об удивлении.',
+    'surprised',
+    ['surprised', 'sad', 'glad'],
+    'surprised',
+  ),
+  story(
+    'Пора передохнуть',
+    'Бип хочет пить. Выбери карточку, чтобы попросить воды.',
+    'Найди стакан с водой.',
+    'Пожалуйста, Бип! Вот твоя вода.',
+    'drink',
+    ['help', 'drink', 'quiet'],
+    'drink',
+  ),
+  {
+    title: 'Как попросить?',
+    text: 'Подбери карточки с просьбами.',
+    hint: 'Громко — попросить потише. Хочется пить — попросить воды. Трудно — попросить помощи.',
+    praise: 'Бип показал, что ему нужно. Спасибо за помощь!',
+    options: ['help', 'quiet', 'drink'],
+    solution: ['quiet', 'drink', 'help'],
+    prompt: [
+      { image: 'quiet', cue: 'Бип хочет, чтобы музыка стала тише. Что он может сказать?' },
+      { image: 'drink', cue: 'Бип хочет пить. Выбери просьбу.' },
+      { image: 'help', cue: 'Бипу трудно открыть коробку. Как попросить помощи?' },
+    ],
+  },
+]
+const routine: Challenge[] = [
+  story(
+    'Посмотри в окно',
+    'Идёт дождь. Что защитит Прыга от капель?',
+    'У дождевика есть капюшон.',
+    'Теперь капли будут скатываться с дождевика!',
+    'rain',
+    ['cap', 'scarf', 'coat'],
+    'coat',
+  ),
+  story(
+    'Что сначала?',
+    'Прыг хочет надеть сапоги. Что наденем на лапки до сапог?',
+    'Сначала наденем мягкие носки.',
+    'Правильно! Носки надеваем до сапог.',
+    'socks',
+    ['socks', 'boots', 'pack'],
+    'socks',
+  ),
+  story(
+    'Лужи на дорожке',
+    'Носки уже на лапках. В какой обуви можно шагать по лужам?',
+    'У резиновых сапог высокие края.',
+    'Сапоги помогут сохранить лапки сухими.',
+    'boots',
+    ['shoes', 'boots', 'sandals'],
+    'boots',
+  ),
+  story(
+    'Возьмём воду',
+    'Куда положим бутылку, чтобы лапки были свободны?',
+    'Найди сумку с двумя лямками.',
+    'Вода в рюкзаке. Прыг готов к прогулке!',
+    'pack',
+    ['boots', 'socks', 'pack'],
+    'pack',
+  ),
+  {
+    title: 'Повторим по порядку',
+    text: 'Помоги Прыгу собраться самостоятельно.',
+    hint: 'У Прыга такой план. Сначала носки, потом сапоги, в конце рюкзак.',
+    praise: 'Всё по порядку! Хорошей прогулки, Прыг!',
+    options: ['pack', 'boots', 'socks'],
+    solution: ['socks', 'boots', 'pack'],
+    prompt: [
+      { image: 'socks', cue: 'Сначала оденем лапки. Что наденем под сапоги?' },
+      { image: 'boots', cue: 'Теперь выбери обувь для дождя.' },
+      { image: 'pack', cue: 'Осталось взять сумку с водой. Что наденем на спину?' },
+    ],
+  },
+]
 export const adventures = {
   shapes: { version: 1, scenes: shapes, homeCount: 4 },
   habitats: { version: 1, scenes: habitats, homeCount: 3 },
   letters: { version: 1, scenes: letters, homeCount: 4 },
   counting: { version: 1, scenes: counting, homeCount: 4 },
+  emotions: { version: 1, scenes: emotions, homeCount: 5 },
+  routine: { version: 1, scenes: routine, homeCount: 4 },
 }

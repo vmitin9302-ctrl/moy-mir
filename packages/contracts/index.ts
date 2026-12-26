@@ -36,7 +36,15 @@ export type DiaryOptions = {
 export type Role = keyof typeof roles
 export const children = ['Аня', 'Миша']
 export type Kind = 'school' | 'task' | 'result' | 'note' | 'tip' | 'reply'
-export const lessonIds = ['harvest', 'shapes', 'habitats', 'letters', 'counting'] as const
+export const lessonIds = [
+  'harvest',
+  'shapes',
+  'habitats',
+  'letters',
+  'counting',
+  'emotions',
+  'routine',
+] as const
 export type Entry = {
   lesson?: string | null
   attachments?: DiaryFile[]

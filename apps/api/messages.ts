@@ -9,9 +9,9 @@ import type {
   DialogPage,
 } from '../../packages/contracts/messages.ts'
 
-const alerts = `
+export const alerts = `
 WITH feed AS (
-  SELECT 'd:'||e.id||':'||coalesce(v.id,0) AS token,e.school,e.child,
+  SELECT 'd:'||e.id||':'||coalesce(v.id,0) AS token,e.school,e.child,'diary' AS category,
     CASE WHEN v.id IS NOT NULL THEN 'Запись изменена'
       WHEN e.kind='task' THEN 'Домашнее задание'
       WHEN e.kind='tip' THEN 'Рекомендация специалиста'
@@ -22,7 +22,7 @@ WITH feed AS (
   LEFT JOIN LATERAL (SELECT id,body,created FROM diary_versions WHERE entry=e.id ORDER BY id DESC LIMIT 1) v ON true
   WHERE e.school=$2 AND e.visibility='family' AND a.role<>'parent'
   UNION ALL
-  SELECT 's:'||id||':'||version,school,child,
+  SELECT 's:'||id||':'||version,school,child,CASE WHEN NOT cancelled AND (grade IS NOT NULL OR feedback<>'' OR mark IS NOT NULL) THEN 'results' ELSE 'schedule' END,
     CASE WHEN cancelled THEN 'Занятие отменено'
       WHEN grade IS NOT NULL OR feedback<>'' THEN 'Результат занятия'
       WHEN mark IS NOT NULL THEN 'Посещаемость'
@@ -31,19 +31,23 @@ WITH feed AS (
     to_char(starts,'DD.MM.YYYY HH24:MI')||' · '||title,changed_at
   FROM scheduled_lessons WHERE school=$2
   UNION ALL
-  SELECT 'c:'||c.id,c.school,p.child,CASE WHEN category='holiday' THEN 'Праздник' ELSE 'Каникулы' END,
+  SELECT 'c:'||c.id,c.school,p.child,'calendar',CASE WHEN category='holiday' THEN 'Праздник' ELSE 'Каникулы' END,
     c.name||' · '||to_char(first_day,'DD.MM.YYYY')||CASE WHEN last_day=first_day THEN '' ELSE ' — '||to_char(last_day,'DD.MM.YYYY') END,c.announced
   FROM school_closures c CROSS JOIN unnest($3::int[]) AS p(child) WHERE c.school=$2
   UNION ALL
-  SELECT 'g:'||id,school,child,'Новая цель в маршруте',title,created FROM route_goals WHERE school=$2
+  SELECT 'g:'||id,school,child,'routes','Новая цель в маршруте',title,created FROM route_goals WHERE school=$2
   UNION ALL
-  SELECT 'r:'||id,school,child,'Обновление маршрута',left(recommendation,140),created
+  SELECT 'r:'||id,school,child,'routes','Обновление маршрута',left(recommendation,140),created
   FROM route_updates WHERE school=$2 AND kind='review'
 )
 SELECT token AS id,child,title,detail,r.account IS NOT NULL AS read,
   floor(extract(epoch FROM stamp)*1000)::double precision AS created
 FROM feed LEFT JOIN (SELECT * FROM notification_reads WHERE account=$1) r USING(school,child,token)
-WHERE child=ANY($3::int[]) ORDER BY stamp DESC,token`
+LEFT JOIN (SELECT school,child,diary,schedule,results,routes,calendar FROM notification_settings WHERE account=$1) prefs USING(school,child)
+WHERE child=ANY($3::int[]) AND coalesce(CASE category
+  WHEN 'diary' THEN prefs.diary WHEN 'schedule' THEN prefs.schedule WHEN 'results' THEN prefs.results
+  WHEN 'routes' THEN prefs.routes WHEN 'calendar' THEN prefs.calendar END,true)
+ORDER BY stamp DESC,token`
 
 export async function unreadCount(c: PoolClient, user: Identity) {
   if (!['teacher', 'speech', 'tutor', 'expert', 'psychologist', 'parent'].includes(user.role))

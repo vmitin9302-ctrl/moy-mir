@@ -5,20 +5,20 @@ import { Fox, Tractor, Meadow } from './Meadow'
 import './farm.css'
 
 export type Hero = 'fox' | 'tractor'
-type Props = Pick<Signals, 'mood' | 'speaking'> & {
+type Props = Pick<Signals, 'mood' | 'speaking' | 'speechWord'> & {
   scene: number
   reduced: boolean
   paused: boolean
   onHero: (hero: Hero) => void
 }
 
-export default function Farm({ scene, reduced, paused, onHero, mood, speaking }: Props) {
+export default function Farm({ scene, reduced, paused, onHero, mood, speaking, speechWord }: Props) {
   const layer = useRef<HTMLDivElement>(null)
   const [ready, setReady] = useState(false)
-  const controls = useRef<Signals>({ scene, paused, mood, speaking, fox: 0, tractor: 0 })
+  const controls = useRef<Signals>({ scene, paused, mood, speaking, speechWord, fox: 0, tractor: 0 })
   useEffect(() => {
-    Object.assign(controls.current, { scene, paused, mood, speaking })
-  }, [scene, paused, mood, speaking])
+    Object.assign(controls.current, { scene, paused, mood, speaking, speechWord })
+  }, [scene, paused, mood, speaking, speechWord])
 
   useEffect(() => {
     const container = layer.current

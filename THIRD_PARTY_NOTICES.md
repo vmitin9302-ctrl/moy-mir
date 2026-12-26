@@ -23,6 +23,8 @@
 
 | Компонент и источник | Версия | Условия |
 | --- | --- | --- |
+| [web-push](https://github.com/web-push-libs/web-push) | 4.0.0 | [MPL-2.0](docs/licenses/web-push.txt) |
+| [@types/web-push](https://github.com/DefinitelyTyped/DefinitelyTyped) | 3.6.4 | [MIT](docs/licenses/types-web-push.txt) |
 | [@img/colour](https://github.com/lovell/colour) | 1.1.0 | [MIT](docs/licenses/img-colour.txt) |
 | [@img/sharp-win32-x64](https://github.com/lovell/sharp) | 0.35.6 | [Apache-2.0 AND LGPL-3.0-or-later](docs/licenses/img-sharp-win32-x64.txt) |
 | [detect-libc](https://github.com/lovell/detect-libc) | 2.1.2 | [Apache-2.0](docs/licenses/detect-libc.txt) |

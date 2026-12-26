@@ -21,6 +21,15 @@ for (const lesson of library.slice(1)) {
         expect(new Set(scene.options).size).toBe(3)
         expect(scene.hint).toBeTruthy()
         let p = initial(index)
+        if (scene.openChoice) {
+          for (const option of scene.options) {
+            const answered = choose(scene, p, option)
+            expect(solved(scene, answered)).toBe(true)
+            expect(resume(school.scenes, JSON.stringify(answered))).toEqual(answered)
+          }
+          expect(choose(scene, p, 'five')).toBe(p)
+          continue
+        }
         for (const item of scene.solution) {
           expect(solved(scene, p)).toBe(false)
           expect(choose(scene, p, scene.options.find((o) => o !== item)!)).toBe(p)
@@ -55,12 +64,31 @@ import { symbols } from '../../content/lessons/adventures'
 it('правильные буквы и цифры совпадают с первым звуком и количеством игрушек', () => {
   for (const id of ['letters', 'counting']) {
     for (const s of adventure(id, false)!.scenes) {
-      expect(s.prompt!.map((p) => ('word' in p ? p.word[0] : String(p.amount)))).toEqual(
-        s.solution.map((v) => symbols[v].slice(-1)),
-      )
+      expect(
+        s.prompt!.map((p) => ('word' in p ? p.word[0] : 'amount' in p ? String(p.amount) : '')),
+      ).toEqual(s.solution.map((v) => symbols[v].slice(-1)))
     }
   }
 })
 it('не принимает имена унаследованных свойств как идентификаторы уроков', () => {
   expect(adventure('constructor', true)).toBeNull()
+})
+
+it('принимает все способы поддержать робота без единственной правильной реплики', () => {
+  const scene = adventure('emotions', true)!.scenes.find((s) => s.openChoice)!
+  expect(scene.solution).toEqual([])
+  expect(scene.options).toEqual(['friend', 'nearby', 'rest'])
+  expect(solved(scene, initial())).toBe(false)
+})
+
+it('показывает подсказку для каждого шага истории, в правильном порядке', () => {
+  for (const id of ['emotions', 'routine']) {
+    for (const scene of adventure(id, false)!.scenes) {
+      const cards = scene.prompt!
+      expect(cards).toHaveLength(scene.openChoice ? 1 : scene.solution.length)
+      expect(cards.every((card) => 'cue' in card && card.cue.trim())).toBe(true)
+      if (cards.length > 1)
+        expect(cards.map((card) => 'image' in card && card.image)).toEqual(scene.solution)
+    }
+  }
 })

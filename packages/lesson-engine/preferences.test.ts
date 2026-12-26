@@ -1,8 +1,26 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { loadPreferences, preferencesStorageKey, savePreferences } from './preferences'
 
-const initial = { narrate: false, voice: '', quiet: false, large: false, simple: false, rate: 0.9 }
-const adapted = { narrate: true, voice: 'local', quiet: true, large: true, simple: true, rate: 0.65 }
+const initial = {
+  narrate: false,
+  voice: '',
+  volume: 0.7,
+  secondVoice: '',
+  quiet: false,
+  large: false,
+  simple: false,
+  rate: 0.9,
+}
+const adapted = {
+  narrate: true,
+  voice: 'local',
+  volume: 0.4,
+  secondVoice: 'two',
+  quiet: true,
+  large: true,
+  simple: true,
+  rate: 0.65,
+}
 const child = preferencesStorageKey(true, 'child-1')
 
 beforeEach(() => {

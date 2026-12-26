@@ -1,5 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Bell, CheckCheck, LockKeyhole, Mail, RefreshCw, Send } from 'lucide-react'
+import {
+  Bell,
+  CheckCheck,
+  LockKeyhole,
+  Mail,
+  RefreshCw,
+  Send,
+  SlidersHorizontal,
+} from 'lucide-react'
+import NotificationSettings from './NotificationSettings'
 import { roles, type SchoolSession, type Pupil } from '../../packages/contracts'
 import type { Contact, DialogPage, Inbox, MessageAction } from '../../packages/contracts/messages'
 import './messages.css'
@@ -37,6 +46,8 @@ function Mailbox({ session, pupil, expire, onUnread }: Props) {
   const [error, warn] = useState('')
   const [info, notify] = useState('')
   const [busy, lock] = useState(false)
+  const [settingsOpen, toggleSettings] = useState(false)
+  const refreshQueued = useRef(false)
   const pending = useRef<AbortController | undefined>(undefined)
   const polling = useRef(false)
   const callbacks = useRef({ expire, onUnread })
@@ -136,6 +147,10 @@ function Mailbox({ session, pupil, expire, onUnread }: Props) {
           setPendingFilter(undefined)
           lock(false)
         }
+        if (refreshQueued.current) {
+          refreshQueued.current = false
+          void refresh()
+        }
       }
     }
   }
@@ -189,6 +204,16 @@ function Mailbox({ session, pupil, expire, onUnread }: Props) {
           {pupil.name} · Непрочитано {unread}
         </h2>
         <div className="mail-tools">
+          {session.profile.role === 'parent' && (
+            <button
+              className="back"
+              aria-expanded={settingsOpen}
+              onClick={() => toggleSettings(!settingsOpen)}
+            >
+              <SlidersHorizontal size={17} />
+              Настройки уведомлений
+            </button>
+          )}
           {unread > 0 && (
             <button className="back" disabled={busy} onClick={() => read()}>
               <CheckCheck size={18} />
@@ -201,6 +226,17 @@ function Mailbox({ session, pupil, expire, onUnread }: Props) {
           </button>
         </div>
       </div>
+      {settingsOpen && session.profile.role === 'parent' && (
+        <NotificationSettings
+          session={session}
+          pupil={pupil}
+          expire={expire}
+          saved={() => {
+            if (pending.current && !polling.current) refreshQueued.current = true
+            else void refresh()
+          }}
+        />
+      )}
       {other.length > 0 && (
         <p className="mail-other">
           Непрочитанное у других учеников ·{' '}

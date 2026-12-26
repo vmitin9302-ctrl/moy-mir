@@ -19,6 +19,19 @@
 .mm .lesson-options button:nth-child(n + 4) {
   grid-column: span 3;
 }
+.mm .lesson-emotions,
+.mm .lesson-routine {
+  position: relative;
+  isolation: isolate;
+}
+.mm .lesson-emotions {
+  background: radial-gradient(circle at 76% 50%, #fbcad9 0 27%, transparent 28%), #ffeaf3;
+  color: #953461;
+}
+.mm .lesson-routine {
+  background: radial-gradient(circle at 78% 58%, #b4e9c8 0 25%, transparent 26%), #effad8;
+  color: #256947;
+}
 .mm .lesson-letters,
 .mm .lesson-counting {
   position: relative;

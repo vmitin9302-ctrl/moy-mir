@@ -86,9 +86,11 @@ function Journey({
   const prompt = scene.prompt?.[current]
   const task =
     prompt && scene.prompt!.length > 1
-      ? 'word' in prompt
-        ? 'Слово «' + prompt.word.toLowerCase() + '». Выбери первую букву.'
-        : 'Полка ' + (current + 1) + '. Сколько игрушек?'
+      ? 'cue' in prompt
+        ? prompt.cue
+        : 'word' in prompt
+          ? 'Слово «' + prompt.word.toLowerCase() + '». Выбери первую букву.'
+          : 'Полка ' + (current + 1) + '. Сколько игрушек?'
       : instruction
   const message = feedback || (done ? scene.praise : task)
   function setPref(changes: Partial<Preferences>) {

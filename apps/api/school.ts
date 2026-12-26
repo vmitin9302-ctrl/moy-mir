@@ -7,6 +7,7 @@ import { admin } from './admin.ts'
 import { challenge, complete, mandatory, getTicket, verify, type Account as Identity } from './mfa.ts'
 import { calendar } from './calendar.ts'
 import { history } from './history.ts'
+import { notifications } from './notifications.ts'
 import { messages, unreadCount } from './messages.ts'
 import { schedule } from './schedule.ts'
 import { routes } from './routes.ts'
@@ -186,6 +187,7 @@ async function route(
       'routes',
       'schedule',
       'calendar',
+      'notifications',
       'unread',
       'messages',
       'specialist',
@@ -217,6 +219,7 @@ async function route(
     if (path === 'calendar') return calendar(c, actor, data)
     if (path === 'history') return history(c, actor, data)
     if (path === 'unread') return data === undefined ? unreadCount(c, actor) : { status: 400 }
+    if (path === 'notifications') return notifications(c, actor, digest(id), data)
     if (path === 'messages') return messages(c, actor, data)
     if (path === 'schedule') return schedule(c, actor, data)
     if (path === 'routes') return routes(c, actor, data)
@@ -276,6 +279,7 @@ export function schoolApi(pool: Pool): Connect.NextHandleFunction {
           'routes',
           'schedule',
           'calendar',
+          'notifications',
           'unread',
           'messages',
           'specialist',

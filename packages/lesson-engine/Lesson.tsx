@@ -104,6 +104,7 @@ function Session({ home, progressKey, profile, onExit, onFinish }: Props & { pro
     note || (done && 'items' in s ? s.praise : s.title + '. ' + instruction),
     paused,
     preferences,
+    note.startsWith('Тоша') ? 'tractor' : 'fox',
   )
   function choose(n: number) {
     const next = answer(s, p, n)
@@ -176,6 +177,7 @@ function Session({ home, progressKey, profile, onExit, onFinish }: Props & { pro
       <div className={'mm-stage ' + (done && !('items' in s) ? 'mm-story' : '')}>
         <Farm
           scene={s.id}
+          speechWord={audio.word}
           speaking={audio.speaking ? (note.startsWith('Тоша') ? 'tractor' : 'fox') : null}
           mood={done && 'items' in s ? 'success' : note ? 'hint' : 'neutral'}
           paused={paused}
@@ -287,7 +289,7 @@ function Session({ home, progressKey, profile, onExit, onFinish }: Props & { pro
       <dialog ref={dialog} aria-label="Пауза" onCancel={() => pause(false)}>
         <div className="mm-menu">
           <strong>Пауза</strong>
-          <NarrationSettings audio={audio} prefs={preferences} change={changePreferences} />
+          <NarrationSettings farm audio={audio} prefs={preferences} change={changePreferences} />
           <AAC rate={rate} />
           <label>
             <input

@@ -6,7 +6,14 @@ it('В спокойном режиме доступны две статичны�
   vi.stubGlobal('matchMedia', () => ({ matches: true }))
   try {
     const html = renderToStaticMarkup(
-      <Farm scene={2} paused={false} reduced speaking="tractor" onHero={() => {}} />,
+      <Farm
+        scene={2}
+        paused={false}
+        reduced
+        speechWord={{ index: 0, text: 'Тоша' }}
+        speaking="tractor"
+        onHero={() => {}}
+      />,
     )
     expect(html).toContain('aria-label="Лисёнок Лучик"')
     expect(html).toContain('aria-label="Трактор Тоша"')

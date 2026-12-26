@@ -1,3 +1,4 @@
+import { articulation, syllables, expressionTargets, type SpeechWord } from './expression'
 import * as T from 'three'
 
 export type Signals = {
@@ -6,6 +7,7 @@ export type Signals = {
   tractor: number
   paused: boolean
   speaking?: 'fox' | 'tractor' | null
+  speechWord?: SpeechWord | null
   mood?: 'neutral' | 'hint' | 'success'
 }
 
@@ -16,7 +18,6 @@ const smooth = (v: number) => {
 const ease = (value: number, target: number, dt: number, speed = 9) =>
   value + (target - value) * (1 - Math.exp(-speed * dt))
 const greeting = (scene: number) => scene === 1 || scene === 8
-const mouth = (time: number) => 0.48 + 0.31 * Math.sin(21 * time) + 0.16 * Math.sin(35 * time)
 const blink = (time: number, period: number) => Math.min(2, (time % period) * 3.5)
 
 // The lesson owns the clock. Neither speech synthesis nor browser timeouts advance a paused pose.
@@ -33,6 +34,12 @@ export function makeMotion(initial: Signals) {
     foxSpeech = 0,
     tractorSpeech = 0,
     look = 0
+  let joy = 0,
+    listener = 0,
+    open = 0,
+    width = 1,
+    wordStart = 0
+  let vowels = syllables(initial.speechWord)
   function sample() {
     return {
       time,
@@ -42,8 +49,14 @@ export function makeMotion(initial: Signals) {
       nod,
       hint,
       stretch,
-      foxMouth: foxSpeech * mouth(time),
-      tractorMouth: tractorSpeech * mouth(time),
+      joy,
+      foxMouth: foxSpeech * open,
+      tractorMouth: tractorSpeech * open,
+      mouthWidth: width,
+      foxGaze: look * 0.038,
+      tractorGaze: -listener * 0.043,
+      gazeHeight: stretch * 0.03 + joy * 0.013 - hint * 0.012,
+      eyeHeight: 1 + hint * 0.1 - joy * 0.23,
       foxBlink: blink(time + 1.4, 4.85),
       tractorBlink: blink(time + 0.65, 5.62),
       headPitch: 0.05 * Math.sin(time * 1.8) + 0.063 * foxSpeech * Math.sin(time * 7) - 0.16 * stretch,
@@ -86,6 +99,20 @@ export function makeMotion(initial: Signals) {
         dt,
         5,
       )
+      listener = ease(listener, input.speaking === 'fox' ? 1 : 0, dt, 8)
+      joy = ease(joy, input.mood === 'success' ? 1 : 0, dt, 7)
+      if (
+        input.speaking !== previous.speaking ||
+        changed ||
+        input.speechWord?.index !== previous.speechWord?.index ||
+        input.speechWord?.text !== previous.speechWord?.text
+      ) {
+        wordStart = time - dt
+        vowels = syllables(input.speechWord)
+      }
+      const shape = articulation(vowels, time - wordStart, time)
+      open = ease(open, input.speaking ? shape.open : 0, dt, 32)
+      width = ease(width, input.speaking ? shape.width : 1, dt, 22)
       previous = { ...input }
       return sample()
     },
@@ -93,7 +120,8 @@ export function makeMotion(initial: Signals) {
 }
 type Pose = ReturnType<ReturnType<typeof makeMotion>['sample']>
 
-export function setMouth(mesh: T.Mesh, amount: number) {
+export function setMouth(mesh: T.Mesh, amount: number, width: number, radius = 0.12) {
+  mesh.scale.x = width * radius
   mesh.visible = amount > 0.025
   mesh.scale.y = Math.max(0.001, amount * 0.076)
 }
@@ -131,6 +159,10 @@ export function bindPerformance(model: T.Object3D, clips: T.AnimationClip[], fox
   mouth.scale.set(fox ? 0.102 : 0.147, 0.04, 0.015)
   mouth.visible = false
   face?.add(mouth)
+  const emotion = expressionTargets(model, fox)
+  const eyes = model.getObjectByName('eyes')
+  const eyeBase = eyes?.position.clone()
+  let blinkHeight = eyes?.scale.y ?? 1
   const waveBase = new T.Quaternion()
   return {
     apply(p: Pose) {
@@ -139,7 +171,15 @@ export function bindPerformance(model: T.Object3D, clips: T.AnimationClip[], fox
       if (blink) blink.time = fox ? p.foxBlink : p.tractorBlink
       if (idle) idle.time = (p.time * 0.58) % idle.getClip().duration
       if (gesture) gesture.time = fox ? p.wave : p.nod
+      if (eyes) eyes.scale.y = blinkHeight
       mixer.update(0)
+      if (eyes && eyeBase) {
+        blinkHeight = eyes.scale.y
+        eyes.scale.y = blinkHeight * p.eyeHeight
+        eyes.position.x = eyeBase.x + (fox ? p.foxGaze : p.tractorGaze)
+        eyes.position.y = eyeBase.y + p.gazeHeight
+      }
+      emotion(p.joy, p.hint)
       if (right) {
         waveBase.copy(right.quaternion)
         const lift = p.stretch * 1.47 + (1 - p.stretch) * p.hint * 0.81
@@ -148,7 +188,7 @@ export function bindPerformance(model: T.Object3D, clips: T.AnimationClip[], fox
       if (left) left.rotation.z = -p.stretch * 1.47
       if (head) head.rotation.set(p.headPitch, p.headYaw, p.headTilt)
       if (ear) ear.rotation.z = 0.105 * p.hint + 0.045 * Math.sin(p.time * 2.3)
-      setMouth(mouth, fox ? p.foxMouth : p.tractorMouth)
+      setMouth(mouth, fox ? p.foxMouth : p.tractorMouth, p.mouthWidth, fox ? 0.102 : 0.147)
     },
     stop() {
       mixer.stopAllAction()

@@ -8,6 +8,45 @@
 .mailbox svg {
   flex-shrink: 0;
 }
+.mm .mail-settings {
+  margin: 12px 0 18px;
+}
+.mail-settings-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.mail-topics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(215px, 100%), 1fr));
+  gap: 4px 16px;
+  margin-bottom: 16px;
+}
+.mm .mail-topics label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  cursor: pointer;
+  min-height: 44px;
+}
+.mm .mail-topics input[type='checkbox'] {
+  flex-shrink: 0;
+  margin: 0;
+  width: 22px;
+  height: 22px;
+  accent-color: #09766e;
+}
+.mail-device {
+  background: #edf6f5;
+  border-radius: 18px;
+  padding: 18px;
+}
+.mm .mail-device p:last-child {
+  margin-bottom: 0;
+  font-size: 15px;
+}
 .mailbox .mail-filter {
   display: flex;
   flex-wrap: wrap;
@@ -133,6 +172,7 @@
   border-color: #e8f5f3;
 }
 @media (max-width: 820px) {
+  .mail-settings-grid,
   .mail-family {
     grid-template-columns: minmax(0, 1fr);
   }

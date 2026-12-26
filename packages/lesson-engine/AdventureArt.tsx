@@ -5,6 +5,7 @@ import {
   type Word,
   type Challenge,
   type Toy,
+  type StoryCard,
 } from '../../content/lessons/adventures'
 
 const palette = {
@@ -16,6 +17,13 @@ const palette = {
 export function TileArt({ item }: { item: Picture }) {
   const id = useId()
   const paint = 'url(#' + id + ')'
+  if (storyTokens.has(item))
+    return (
+      <>
+        <StoryIcon item={item} />
+        <span className="story-caption">{symbols[item]}</span>
+      </>
+    )
   if (['em', 'es', 'de', 'one', 'two', 'three', 'four', 'five'].includes(item)) {
     const glyph = symbols[item].slice(-1)
     const ink = /\d/.test(glyph) ? '#17686b' : '#644498'
@@ -486,6 +494,7 @@ export function PromptArt({ scene, current }: { scene: Challenge; current: numbe
   const cards = scene.prompt!
   const done = current === cards.length
   const prompt = cards[Math.min(current, cards.length - 1)]
+  if ('cue' in prompt) return <StoryArt card={prompt} current={current} scene={scene} done={done} />
   return (
     <div className="illustrated-task">
       {'word' in prompt ? (
@@ -504,6 +513,383 @@ export function PromptArt({ scene, current }: { scene: Challenge; current: numbe
           {scene.solution.map((token, i) => (
             <span key={i} className={i === current ? 'active' : ''}>
               {i < current ? symbols[token].slice(-1) : '·'}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+const storyTokens = new Set<Picture>([
+  'glad',
+  'sad',
+  'surprised',
+  'quiet',
+  'drink',
+  'help',
+  'rest',
+  'nearby',
+  'friend',
+  'socks',
+  'boots',
+  'pack',
+  'coat',
+  'shoes',
+  'sandals',
+  'scarf',
+  'cap',
+])
+
+function Robot({ mood }: { mood: Picture }) {
+  const happy = mood === 'glad',
+    sad = mood === 'sad'
+  return (
+    <g>
+      <path d="M60 27V11" stroke="#285d73" strokeWidth="6" />
+      <circle cx="60" cy="11" r="9" fill="#ffa553" />
+      <rect x="4" y="45" width="112" height="33" rx="13" fill="#3f8196" />
+      <rect x="11" y="21" width="98" height="83" rx="28" fill="#308998" />
+      <rect x="11" y="19" width="98" height="80" rx="27" fill="#6bd6c5" />
+      <path
+        d="M26 36Q29 27 45 27"
+        fill="none"
+        stroke="#c6ffec"
+        strokeWidth="5"
+        strokeLinecap="round"
+      />
+      <rect x="20" y="36" width="80" height="56" rx="19" fill="#1c4057" />
+      {[39, 81].map((x) => (
+        <g key={x}>
+          <ellipse cx={x} cy="60" rx={happy ? 6 : 7} ry={happy ? 7 : 10} fill="#d8ffff" />
+          <ellipse cx={x} cy="72" rx="8" ry="3" fill="#ff968d" />
+        </g>
+      ))}
+      {sad && (
+        <path
+          d="M29 49L44 44M76 44L91 49"
+          fill="none"
+          stroke="#cbffff"
+          strokeWidth="4"
+          strokeLinecap="round"
+        />
+      )}
+      {mood === 'surprised' ? (
+        <ellipse cx="60" cy="76" rx="7" ry="9" fill="#cbffff" />
+      ) : (
+        <path
+          d={happy ? 'M48 75Q60 89 72 75' : sad ? 'M49 81Q60 69 71 81' : 'M51 77H69'}
+          fill="none"
+          stroke="#cbffff"
+          strokeWidth="4"
+          strokeLinecap="round"
+        />
+      )}
+    </g>
+  )
+}
+
+function Boot({ short = false, open = false }: { short?: boolean; open?: boolean }) {
+  return (
+    <g>
+      {!short && <path d="M10 14H46V79H10Z" fill="#f7a434" />}
+      <path d="M10 66H47Q49 77 65 77Q86 77 86 101H10" fill={short ? '#60b9cb' : '#f7a434'} />
+      <path d="M8 101H88" stroke="#2b5561" strokeWidth="8" strokeLinecap="round" />
+      {open ? (
+        <path d="M36 66L33 92M56 77L54 92" stroke="#d4fff9" strokeWidth="10" />
+      ) : short ? (
+        <circle cx="45" cy="67" r="12" fill="#ffdf7b" />
+      ) : (
+        <rect x="6" y="13" width="45" height="12" rx="5" fill="#e67335" />
+      )}
+    </g>
+  )
+}
+
+function StoryIcon({ item }: { item: Picture }) {
+  return (
+    <svg viewBox="0 0 120 120" aria-hidden="true">
+      {['glad', 'sad', 'surprised'].includes(item) && <Robot mood={item} />}
+      {item === 'quiet' && (
+        <>
+          <path d="M15 44H37L67 17V103L37 76H15Z" fill="#3c9eae" />
+          <path
+            d="M80 46Q93 60 80 74M92 31Q117 60 92 89"
+            fill="none"
+            stroke="#205872"
+            strokeWidth="7"
+            strokeLinecap="round"
+          />
+          <path d="M24 20L101 99" stroke="#cf5945" strokeWidth="9" strokeLinecap="round" />
+        </>
+      )}
+      {item === 'drink' && (
+        <>
+          <path
+            d="M21 20H99L88 105H32Z"
+            fill="#d2edf9"
+            stroke="#439abe"
+            strokeWidth="5"
+            strokeLinejoin="round"
+          />
+          <path d="M29 49Q48 60 62 49Q77 42 91 49L84 100H36" fill="#4cb7dc" />
+          <path d="M38 32L45 84" stroke="white" strokeWidth="6" strokeLinecap="round" />
+        </>
+      )}
+      {item === 'help' && (
+        <>
+          <path
+            fill="#74cab7"
+            d="M14 51Q14 13 64 13Q109 13 109 53Q109 90 59 90L24 110L30 81Q14 71 14 51"
+          />
+          <path
+            d="M46 38Q50 23 69 29Q87 42 65 52Q59 55 59 60"
+            stroke="#174b62"
+            strokeWidth="9"
+            strokeLinecap="round"
+            fill="none"
+          />
+          <circle cx="59" cy="74" r="5" fill="#174b62" />
+        </>
+      )}
+      {item === 'rest' && (
+        <>
+          <path
+            d="M15 29V99M105 49V99M15 80H105"
+            stroke="#387485"
+            strokeWidth="9"
+            strokeLinecap="round"
+          />
+          <rect x="20" y="46" width="49" height="21" rx="8" fill="#ffc865" />
+          <rect x="52" y="30" width="49" height="40" rx="11" fill="#a497eb" />
+        </>
+      )}
+      {(item === 'friend' || item === 'nearby') && (
+        <>
+          {[38, 80].map((x, i) => (
+            <g key={x}>
+              <path d={`M${x - 23} 95V76a23 23 0 0 1 46 0v19Z`} fill={i ? '#e6894a' : '#439bad'} />
+              <circle cx={x} cy="32" r="18" fill={i ? '#fca55c' : '#74cadd'} />
+            </g>
+          ))}
+          {item === 'nearby' ? (
+            <path
+              d="M60 100Q21 68 45 62Q55 58 60 69Q65 58 75 62Q99 68 60 100"
+              fill="#cc4258"
+              stroke="white"
+              strokeWidth="4"
+            />
+          ) : (
+            <path
+              d="M14 10L23 18M97 18L106 10M57 7V18"
+              stroke="#bd6c25"
+              strokeWidth="6"
+              strokeLinecap="round"
+            />
+          )}
+        </>
+      )}
+      {item === 'coat' && (
+        <>
+          <path
+            d="M34 42Q34 7 60 7Q86 7 86 42L110 71L95 84L81 70L91 108H29L39 70L25 84L10 71Z"
+            fill="#f4ad33"
+          />
+          <path d="M42 40Q45 13 60 15Q75 13 78 40Z" fill="#af5f30" />
+          <path d="M60 45V108M30 95H90" stroke="#fff4cc" strokeWidth="6" />
+        </>
+      )}
+      {item === 'cap' && (
+        <>
+          <path d="M13 74Q7 21 52 21Q93 21 94 74" fill="#e06854" />
+          <path d="M12 74Q87 47 114 82Q78 99 12 74" fill="#ac4a38" />
+          <circle cx="53" cy="21" r="7" fill="#ac4a38" />
+        </>
+      )}
+      {item === 'scarf' && (
+        <>
+          <path d="M40 57L32 103M78 57L88 95" stroke="#cf6048" strokeWidth="27" />
+          <rect x="11" y="23" width="98" height="42" rx="21" fill="#f6875b" />
+          <path
+            d="M30 33V54M56 33V54M83 33V54M20 90L47 94M72 84L98 80"
+            stroke="#ffde92"
+            strokeWidth="8"
+          />
+        </>
+      )}
+      {item === 'socks' &&
+        [16, 63].map((x) => (
+          <g key={x} transform={`translate(${x} 16) scale(.83)`}>
+            <path d="M0 0H36V62Q71 60 65 84Q60 99 37 99H16Q0 99 0 81Z" fill="#3ba894" />
+            <path d="M0 14H36M0 39H36M0 65H36" stroke="#b7f4bc" strokeWidth="12" />
+          </g>
+        ))}
+      {['boots', 'shoes', 'sandals'].includes(item) &&
+        [0, 48].map((x) => (
+          <g key={x} transform={`translate(${x} ${item === 'boots' ? 14 : -11}) scale(.78 0.92)`}>
+            <Boot short={item !== 'boots'} open={item === 'sandals'} />
+          </g>
+        ))}
+      {item === 'pack' && (
+        <>
+          <rect
+            x="45"
+            y="10"
+            width="30"
+            height="31"
+            rx="12"
+            fill="none"
+            stroke="#285476"
+            strokeWidth="9"
+          />
+          <rect x="9" y="59" width="102" height="44" rx="11" fill="#285476" />
+          <rect x="19" y="20" width="82" height="92" rx="22" fill="#4887c5" />
+          <rect x="29" y="65" width="62" height="38" rx="12" fill="#ffb845" />
+          <path d="M34 76H86" stroke="#8e472a" strokeWidth="5" strokeLinecap="round" />
+          <circle cx="60" cy="44" r="11" fill="#d6f2fa" />
+        </>
+      )}
+    </svg>
+  )
+}
+
+function StoryArt({
+  card,
+  scene,
+  current,
+  done,
+}: {
+  card: StoryCard
+  scene: Challenge
+  current: number
+  done: boolean
+}) {
+  const { image } = card
+  const rabbit = ['rain', 'socks', 'boots', 'pack'].includes(image)
+  const weather = image === 'rain'
+  const dressed = image === 'pack' || (done && image === 'boots')
+  const socks = image === 'boots' || (done && image === 'socks')
+  const mood = image === 'help' || image === 'drink' || image === 'quiet' ? 'help' : image
+  return (
+    <div className="story-task">
+      <svg
+        viewBox="0 0 300 144"
+        role="img"
+        aria-label={rabbit ? 'Зайчонок Прыг собирается на прогулку' : 'Робот Бип'}
+      >
+        <ellipse cx="147" cy="135" rx="104" ry="7" fill="#735b46" opacity=".13" />
+        {rabbit ? (
+          <g>
+            <rect
+              x="155"
+              y="7"
+              width="126"
+              height="112"
+              rx="14"
+              fill="#caeafb"
+              stroke="#ab7549"
+              strokeWidth="7"
+            />
+            <path d="M164 42Q155 18 186 25Q204 1 228 28Q260 22 262 47H164Z" fill="#87a5c9" />
+            {[0, 1, 2, 3, 4, 5].map((n) => (
+              <path
+                key={n}
+                d={`M${178 + n * 17} 60l-6 11m6 12l-6 11`}
+                className="story-rain"
+                stroke="#4882ac"
+                strokeWidth="4"
+                strokeLinecap="round"
+              />
+            ))}
+            <path
+              d="M217 9V119M149 118H288"
+              stroke="#ab7549"
+              strokeWidth="8"
+              strokeLinecap="round"
+            />
+            <g transform="translate(24 0)">
+              <path
+                d="M48 48Q5 -7 38 5Q51 12 62 40M74 41Q86 -15 103 7Q112 25 82 49"
+                fill="#dbc3af"
+              />
+              <path
+                d="M33 13L50 39M93 13L80 39"
+                stroke="#e59492"
+                strokeWidth="7"
+                strokeLinecap="round"
+              />
+              <ellipse cx="64" cy="101" rx="33" ry="34" fill="#dcc7b5" />
+              <ellipse cx="64" cy="61" rx="47" ry="34" fill="#ead6c4" />
+              {[45, 83].map((x) => (
+                <g key={x}>
+                  <circle cx={x} cy="61" r="7" fill="#253b51" />
+                  <circle cx={x - 2} cy="59" r="2" fill="white" />
+                  <rect
+                    x={x - 17}
+                    y="119"
+                    width="35"
+                    height="16"
+                    rx="8"
+                    fill={dressed ? '#e18a2f' : socks ? '#39ac98' : '#cfad93'}
+                  />
+                </g>
+              ))}
+              <path d="M58 71Q64 68 70 71L64 77Z" fill="#ad5960" />
+              <path
+                d="M55 79Q61 85 64 78Q69 85 75 79"
+                stroke="#513935"
+                fill="none"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+              />
+              {(!weather || done) && <path d="M30 123L38 89Q64 100 90 89L99 123Z" fill="#ffba32" />}
+              {(!weather || done) && <path d="M64 96V122" stroke="white" strokeWidth="4" />}
+              {done && image === 'pack' && (
+                <path
+                  d="M40 94L43 114M88 94L85 114"
+                  stroke="#367cbb"
+                  strokeWidth="8"
+                  strokeLinecap="round"
+                />
+              )}
+            </g>
+          </g>
+        ) : (
+          <g transform="translate(71 0) scale(1.28)">
+            <rect x="31" y="91" width="58" height="15" fill="#317581" rx="7" />
+            <Robot mood={mood as Picture} />
+            {image === 'glad' && (
+              <path d="M-17 22L-13 10L-8 22L4 27L-8 31L-13 43L-17 31L-30 27Z" fill="#ffc34e" />
+            )}
+            {image === 'surprised' && (
+              <path
+                d="M120 26L131 12M127 38L146 32M124 49L135 54"
+                stroke="#cf8441"
+                strokeWidth="6"
+                strokeLinecap="round"
+              />
+            )}
+            {image === 'quiet' && (
+              <path
+                d="M-14 51V27L3 21V41M-14 51H-22M3 41H-4"
+                stroke="#695fb0"
+                strokeWidth="6"
+                fill="none"
+                strokeLinecap="round"
+              />
+            )}
+            {image === 'help' && (
+              <rect x="112" y="69" width="44" height="35" rx="4" fill="#b67847" />
+            )}
+            {image === 'drink' && <path d="M135 37Q111 65 135 70Q155 65 135 37" fill="#4d9fcb" />}
+          </g>
+        )}
+      </svg>
+      {scene.solution.length > 1 && (
+        <div className="story-sequence" aria-label="Порядок действий">
+          {scene.solution.map((item, i) => (
+            <span key={i} className={current === i ? 'next' : ''}>
+              {i < current ? <StoryIcon item={item} /> : i + 1}
             </span>
           ))}
         </div>

@@ -38,20 +38,24 @@ const Specialist = lazy(() => import('./Specialist'))
 const Admin = lazy(() => import('./Admin'))
 const Lesson = lazy(() => import('../../packages/lesson-engine/Lesson'))
 import { library } from '../../content/lessons/library'
-import { Rocket, Trees, Apple, CaseUpper, Dices, Bell, X } from 'lucide-react'
+import { Rocket, Trees, Apple, CaseUpper, Dices, Bell, X, Smile, Backpack } from 'lucide-react'
 import './library.css'
 const MoreLessons = lazy(() => import('../../packages/lesson-engine/MoreLessons'))
 const Messages = lazy(() => import('./Messages'))
 const symbol = (id: string) =>
-  id === 'letters'
-    ? CaseUpper
-    : id === 'counting'
-      ? Dices
-      : id === 'shapes'
-        ? Rocket
-        : id === 'habitats'
-          ? Trees
-          : Apple
+  id === 'emotions'
+    ? Smile
+    : id === 'routine'
+      ? Backpack
+      : id === 'letters'
+        ? CaseUpper
+        : id === 'counting'
+          ? Dices
+          : id === 'shapes'
+            ? Rocket
+            : id === 'habitats'
+              ? Trees
+              : Apple
 const profiles = [
   { id: 'teacher', Icon: Presentation, copy: 'Провести урок и назначить задание' },
   { id: 'parent', Icon: Heart, copy: 'Посмотреть дневник и заниматься дома' },
@@ -221,7 +225,11 @@ function App({
           ? 'Сегодня находили первый звук в словах и подбирали букву.'
           : lesson.id === 'counting'
             ? 'Сегодня считали игрушки до пяти и выбирали цифру.'
-            : 'Сегодня искали дома для рыбки, птенца и белочки.'
+            : lesson.id === 'emotions'
+              ? 'Сегодня распознавали эмоции и учились просить о помощи.'
+              : lesson.id === 'routine'
+                ? 'Сегодня учились собираться на прогулку по порядку.'
+                : 'Сегодня искали дома для рыбки, птенца и белочки.'
   const msg = error && (
     <div role="alert">
       Дневник недоступен. Проверьте подключение к серверу.{' '}
@@ -717,7 +725,11 @@ function App({
                                     ? 'Буквы'
                                     : item.id === 'counting'
                                       ? 'Счёт'
-                                      : 'Животные'}
+                                      : item.id === 'emotions'
+                                        ? 'Эмоции'
+                                        : item.id === 'routine'
+                                          ? 'Прогулка'
+                                          : 'Животные'}
                             </button>
                           )
                         })}
@@ -894,6 +906,10 @@ function App({
     </main>
   )
 }
+if (schoolMode && import.meta.env.PROD && 'serviceWorker' in navigator)
+  void navigator.serviceWorker
+    .register('/push.js', { scope: '/school' })
+    .catch(() => console.warn('Push недоступен'))
 if (!schoolMode && import.meta.env.PROD && 'serviceWorker' in navigator)
   void navigator.serviceWorker.register('/sw.js').catch(() => console.warn('Офлайн-режим недоступен'))
 createRoot(document.getElementById('root')!).render(

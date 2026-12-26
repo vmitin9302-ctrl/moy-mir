@@ -28,6 +28,30 @@ for (const [id, choice, title, actions, extra] of [
     ['Цифра 2', 'Дальше', 'Цифра 3', 'Дальше', 'Цифра 4', 'Дальше', 'Цифра 5'],
     ['Цифра 1', 'Цифра 2', 'Цифра 3'],
   ],
+  [
+    'emotions',
+    'Эмоции',
+    'Как себя чувствует Бип?',
+    [
+      'Радость',
+      'Дальше',
+      'Грусть',
+      'Дальше',
+      'Побыть рядом',
+      'Дальше',
+      'Удивление',
+      'Дальше',
+      'Дай воды',
+    ],
+    ['Потише', 'Дай воды', 'Помоги'],
+  ],
+  [
+    'routine',
+    'Прогулка',
+    'Собираемся гулять',
+    ['Дождевик', 'Дальше', 'Носки', 'Дальше', 'Сапоги', 'Дальше', 'Рюкзак'],
+    ['Носки', 'Сапоги', 'Рюкзак'],
+  ],
 ] as const) {
   test('интерактивный урок в классе и дома · ' + title, async ({ page }) => {
     const click = async (...labels: string[]) => {
@@ -53,14 +77,15 @@ for (const [id, choice, title, actions, extra] of [
     }
     await page.screenshot({ path: 'test-results/' + id + '.png' })
     await play()
-    await click(
-      'Дальше',
-      ...extra,
-      'Завершить',
-      'Открыть кабинет',
-      'Назначить на дом',
-      'Сменить роль',
-    )
+    await click('Дальше')
+    if (id === 'emotions' || id === 'routine') {
+      await click(extra[0])
+      await expect(page.locator('.story-sequence svg')).toHaveCount(1)
+      await page.screenshot({ path: 'test-results/' + id + '-sequence.png' })
+      await click('Повторить задание')
+      await expect(page.locator('.story-sequence svg')).toHaveCount(0)
+    }
+    await click(...extra, 'Завершить', 'Открыть кабинет', 'Назначить на дом', 'Сменить роль')
     await page.reload()
     await page.getByRole('button', { name: /^Родитель/ }).click()
     await expect(page.locator('.tile')).toContainText(title)

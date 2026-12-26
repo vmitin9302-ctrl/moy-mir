@@ -10,10 +10,16 @@ export function adventure(id: string, home: boolean) {
 }
 export type Journey = { index: number; answers: Picture[] }
 export const initial = (index = 0): Journey => ({ index, answers: [] })
-export const solved = (s: Challenge, p: Journey) => s.solution.length === p.answers.length
+const answerCount = (s: Challenge) => (s.openChoice ? 1 : s.solution.length)
+export const solved = (s: Challenge, p: Journey) => answerCount(s) === p.answers.length
 
 export function choose(s: Challenge, p: Journey, item: Picture): Journey {
-  if (solved(s, p) || !s.options.includes(item) || s.solution[p.answers.length] !== item) return p
+  if (
+    solved(s, p) ||
+    !s.options.includes(item) ||
+    (!s.openChoice && s.solution[p.answers.length] !== item)
+  )
+    return p
   return { ...p, answers: [...p.answers, item] }
 }
 
@@ -25,7 +31,7 @@ export function resume(scenes: Challenge[], value: string | null) {
         Number.isInteger(index) &&
         scenes[index] &&
         Array.isArray(answers) &&
-        answers.length <= scenes[index].solution.length
+        answers.length <= answerCount(scenes[index])
       ) {
         let p = initial(index)
         for (const item of answers) {
