@@ -111,3 +111,23 @@ test('Сервер выдаёт сборку и служебные провер�
     ).status(),
   ).toBe(403)
 })
+
+test('Школьный ярлык запускается без сети и открывает тренировку без входа', async ({
+  page,
+  context,
+}) => {
+  const manifest = await (await page.request.get('/manifest.webmanifest')).json()
+  expect(manifest.start_url).toBe('/school')
+  await page.goto('/')
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true))
+  await context.setOffline(true)
+  const launch = await context.newPage()
+  await launch.goto(manifest.start_url)
+  await expect(launch.getByRole('heading', { name: 'Вход в школу' })).toBeVisible()
+  await launch.getByRole('button', { name: 'Заниматься без входа' }).click()
+  await launch.getByRole('button', { name: 'Остров приключений' }).click()
+  await launch.getByRole('button', { name: 'Весёлая ферма' }).click()
+  await launch.getByRole('button', { name: 'Поможем Тоше собрать урожай' }).click()
+  await expect(launch.locator('.farm-world')).toHaveAttribute('data-live', 'true', { timeout: 20000 })
+  await expect(launch).toHaveURL(/school#practice$/)
+})

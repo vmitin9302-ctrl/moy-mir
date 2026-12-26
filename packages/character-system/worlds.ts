@@ -18,6 +18,12 @@ const backgrounds = import.meta.glob<string>('../../art/posters/worlds/*.webp', 
   query: '?url',
   import: 'default',
 })
+const portraits = import.meta.glob<string>('../../art/posters/portrait/*.webp', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+})
+export const portraitPic = (w: WorldId) => portraits['../../art/posters/portrait/' + w + '.webp']
 const pictures = import.meta.glob<string>('../../art/posters/toys/*.webp', {
   eager: true,
   query: '?url',

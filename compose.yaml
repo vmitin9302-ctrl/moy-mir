@@ -1,0 +1,102 @@
+name: moy-mir
+x-runtime: &application
+  build:
+    context: .
+    target: application
+  image: moy-mir-app:${MM_TAG:-local}
+  init: true
+  read_only: true
+  tmpfs:
+    - /tmp:rw,noexec,nosuid,size=64m
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+services:
+  database:
+    image: postgres:18-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: school
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    secrets: [db_password]
+    volumes:
+      - data:/var/lib/postgresql
+    networks: [storage]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -q -U postgres -d school"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+  migrate:
+    <<: *application
+    command: ["node","tools/ops/maintenance.mjs","migrate"]
+    secrets: [db_password]
+    environment:
+      MM_SEED: blank
+      MM_DB_NAME: ${MM_DB_NAME:-school}
+      MM_PUSH_SUBJECT: ${MM_PUSH_SUBJECT:-}
+    depends_on:
+      database:
+        condition: service_healthy
+    volumes:
+      - admin:/srv/.local
+      - runtime:/runtime
+    networks: [storage]
+  school:
+    <<: *application
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      MM_CONTAINER: "1"
+      MM_ORIGIN: ${MM_ORIGIN:-}
+      MM_MONITOR_TOKEN: ${MM_MONITOR_TOKEN:-}
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:4174/readyz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 20s
+      timeout: 8s
+      retries: 3
+    ports:
+      - "127.0.0.1:${MM_PORT:-4174}:4174"
+    volumes:
+      - runtime:/srv/.local:ro
+    networks: [storage,web]
+  backup:
+    build:
+      context: .
+      target: maintenance
+    image: moy-mir-backup:${MM_TAG:-local}
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    secrets: [db_password]
+    environment:
+      MM_BACKUP_DIR: /backups
+      MM_DB_NAME: ${MM_DB_NAME:-school}
+      MM_BACKUP_KEEP: ${MM_BACKUP_KEEP:-30}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD","node","-e","process.exit(Date.now()-Date.parse(require('fs').readFileSync('/backups/.verified','utf8'))<93600000?0:1)"]
+      interval: 10m
+      timeout: 5s
+      retries: 2
+    volumes:
+      - "${MM_BACKUP_VOLUME:-backups}:/backups"
+    networks: [storage]
+secrets:
+  db_password:
+    file: ./.local/db-password
+networks:
+  storage:
+    internal: true
+  web:
+volumes:
+  data:
+  runtime:
+  admin:
+  backups:

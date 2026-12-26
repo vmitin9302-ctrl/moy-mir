@@ -46,8 +46,10 @@ try {
       cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 92)
     cam.position.z = 40
     lightRig(scene, renderer, true, 16)
-    window.paint = async (key, background) => {
-      const aspect = background ? 2.25 : 1
+    window.paint = async (key, kind) => {
+      const background = kind !== 'toys',
+        vertical = kind === 'portrait'
+      const aspect = vertical ? 0.86 : background ? 2.25 : 1
       const h = background ? 10 : 1.2
       Object.assign(cam, {
         left: (-h * aspect) / 2,
@@ -56,7 +58,7 @@ try {
         bottom: -h / 2,
       })
       cam.updateProjectionMatrix()
-      renderer.setSize(background ? 990 : 264, background ? 440 : 264)
+      renderer.setSize(vertical ? 602 : background ? 990 : 264, vertical ? 700 : background ? 440 : 264)
       let release
       if (background) {
         const set = landscape(scene, environments[key], aspect * h, 'high')
@@ -79,6 +81,7 @@ try {
   })
   for (const [kind, keys] of [
     ['worlds', Object.keys(worlds)],
+    ['portrait', Object.keys(worlds)],
     [
       'toys',
       readdirSync('art/workshop/web')
@@ -86,10 +89,11 @@ try {
         .map((k) => k.split('.')[0]),
     ],
   ]) {
+    if (process.argv.includes('--portrait') && kind !== 'portrait') continue
     const dir = 'art/posters/' + kind
     mkdirSync(dir, { recursive: true })
     for (const key of keys) {
-      const url = await page.evaluate(([k, world]) => window.paint(k, world), [key, kind === 'worlds'])
+      const url = await page.evaluate(([k, world]) => window.paint(k, world), [key, kind])
       if (!url.startsWith('data:image/webp;base64,')) throw Error(key)
       writeFileSync(dir + '/' + key + '.webp', Buffer.from(url.split(',')[1], 'base64'))
     }

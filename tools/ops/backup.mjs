@@ -87,12 +87,13 @@ async function backup() {
     client.release()
   }
 }
-async function verify(name) {
+async function verify(name, keepCopy = false) {
   assert.match(name, format)
   const path = join(dir, name),
     meta = JSON.parse(await readFile(path + '.json', 'utf8'))
   assert.equal(await hash(path), meta.sha256)
   const db = 'mm_restore_' + randomBytes(10).toString('hex')
+  let preserved = false
   const target = new URL(admin)
   target.pathname = '/' + db
   // No server is ever started against the copy. Never allow an existing database name here.
@@ -115,6 +116,12 @@ async function verify(name) {
     } finally {
       client.release()
     }
+    if (keepCopy) {
+      // No session cookie issued before recovery is allowed to log into the clone.
+      await check.query('DELETE FROM moy_mir.sessions')
+      preserved = true
+      console.log('MM_DB_NAME=' + db)
+    }
     console.log(
       'Восстановление проверено',
       name,
@@ -125,7 +132,7 @@ async function verify(name) {
     )
   } finally {
     await check.end()
-    await main.query('DROP DATABASE ' + db)
+    if (!preserved) await main.query('DROP DATABASE ' + db)
   }
 }
 async function retain() {
@@ -144,6 +151,7 @@ process.umask(0o077)
 try {
   const action = process.argv[2] ?? 'backup'
   if (action === 'verify') await verify(process.argv[3])
+  else if (action === 'restore-copy') await verify(process.argv[3], true)
   else if (action === 'probe') await verify(await backup())
   else if (action === 'backup') await backup()
   else if (action === 'schedule') {

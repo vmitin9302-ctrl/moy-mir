@@ -1,9 +1,15 @@
 {
   "name": "moy-mir",
+  "version": "1.0.0-rc.1",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.25.0",
   "scripts": {
+    "web:package": "node tools/ops/portable.mjs",
+    "android:test": "node tools/android/build.mjs",
+    "db:backup": "node tools/ops/backup.mjs backup",
+    "db:probe": "node tools/ops/backup.mjs probe",
+    "art:posters": "node tools/visual/posters.mjs",
     "art:pack": "node tools/blender/pack.mjs && node tools/blender/workshop_pack.mjs",
     "push:setup": "node apps/api/setup-push.mjs",
     "db:setup": "node packages/database/cli.mjs setup",

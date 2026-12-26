@@ -1,9 +1,10 @@
 import { createServer } from 'node:http'
-import { createReadStream, readdirSync, statSync } from 'node:fs'
+import { createReadStream, readdirSync, statSync, readFileSync } from 'node:fs'
 import { resolve, extname } from 'node:path'
 import { timingSafeEqual } from 'node:crypto'
 
 const mime = {
+  '.txt': 'text/plain; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
@@ -32,6 +33,7 @@ export function createSchoolHost(pool, handle, root = 'apps/web/dist') {
   const assets = new Map()
   for (const name of [
     'index.html',
+    'licenses.txt',
     'mark.svg',
     'meadow.svg',
     'manifest.webmanifest',
@@ -49,6 +51,14 @@ export function createSchoolHost(pool, handle, root = 'apps/web/dist') {
     assets.set('/' + name, { path, length: file.size, type: mime[extname(name)] })
   }
   if (!assets.has('/index.html')) throw Error('Сначала выполните pnpm build')
+  // The school worker only controls /school. A start at / would depend on
+  // a network redirect before the worker can serve the login page offline.
+  const manifest = Buffer.from(
+    JSON.stringify({
+      ...JSON.parse(readFileSync(resolve(root, 'manifest.webmanifest'), 'utf8')),
+      start_url: '/school',
+    }),
+  )
   const stats = { requests: 0, errors: 0, slow: 0 }
   return createServer(
     { requestTimeout: 30000, headersTimeout: 10000, keepAliveTimeout: 5000 },
@@ -101,6 +111,14 @@ export function createSchoolHost(pool, handle, root = 'apps/web/dist') {
         }
         if (path === '/' || path.startsWith('/api/')) return await handle(req, res, () => end())
         if (!read) return end(405)
+        if (path === '/manifest.webmanifest') {
+          res.writeHead(200, {
+            'Cache-Control': 'no-cache',
+            'Content-Type': mime['.webmanifest'],
+            'Content-Length': manifest.length,
+          })
+          return res.end(req.method === 'HEAD' ? undefined : manifest)
+        }
         if (path === '/index.html') {
           res.setHeader('Location', '/school')
           return end(302)

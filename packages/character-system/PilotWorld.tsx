@@ -4,7 +4,7 @@ import { type Preferences, qualityLevel } from '../lesson-engine/preferences'
 import type { SpeechWord } from './expression'
 import { guidePics, type GuideGesture } from './guideData'
 import { toys, type Toy } from '../contracts/scenery'
-import { toyPic, worldPics } from './worlds'
+import { toyPic, worldPics, portraitPic } from './worlds'
 export type StageProps = {
   world: WorldId
   hero: HeroId | 'none'
@@ -64,6 +64,15 @@ export default function PilotWorld(props: StageProps) {
       show('')
     }
   }, [quality, still, asset])
+  // Measure the scene itself. A narrow editor column can live inside a wide window.
+  const [portrait, orient] = useState(false)
+  useEffect(() => {
+    const target = panel.current
+    if (rendered || !target || !window.ResizeObserver) return
+    const observer = new ResizeObserver(([{ contentRect: r }]) => orient(r.width < r.height * 1.3))
+    observer.observe(target)
+    return () => observer.disconnect()
+  }, [rendered])
   const size = placement?.size ?? 100
   return (
     <>
@@ -77,6 +86,7 @@ export default function PilotWorld(props: StageProps) {
           position: 'absolute',
           inset: 0,
           overflow: 'hidden',
+          containerType: 'size',
           pointerEvents: 'none',
           background: 'linear-gradient(#a2e2f9,#fff4c7)',
         }}
@@ -93,7 +103,7 @@ export default function PilotWorld(props: StageProps) {
                   height: '100%',
                   objectFit: 'cover',
                 }}
-                src={worldPics[world]}
+                src={portrait ? portraitPic(world) : worldPics[world]}
               />
             )}
             {hero !== 'none' && (
@@ -105,9 +115,25 @@ export default function PilotWorld(props: StageProps) {
                   width: object ? '41%' : '46%',
                   height: '81%',
                   left: object ? (placement && placement.x < 50 ? '52%' : '7%') : '27%',
-                  bottom: '4%',
+                  bottom: portrait && !placement ? '15%' : '10%',
                   objectFit: 'contain',
+                  objectPosition: 'center bottom',
                   filter: 'drop-shadow(0 6px 5px #25173940)',
+                }}
+              />
+            )}
+            {object && !placement && (
+              <span
+                style={{
+                  position: 'absolute',
+                  left: '71%',
+                  top: '82%',
+                  transform: 'translate(-50%,-50%)',
+                  width: 'min(32%,67cqh)',
+                  height: '10%',
+                  borderRadius: '50%',
+                  background: 'radial-gradient(ellipse closest-side,#a98768,#ffedc8 80%,#fff2d6)',
+                  boxShadow: '0 4px 0 #f3bc67, 0 8px 0 #b87c46,0 11px 12px #68371c42',
                 }}
               />
             )}
@@ -117,10 +143,10 @@ export default function PilotWorld(props: StageProps) {
                 src={toyPic(object)}
                 style={{
                   position: 'absolute',
-                  width: size * 0.28 + '%',
+                  width: size * (portrait && !placement ? 0.325 : 0.28) + '%',
                   height: size * 0.5 + '%',
                   left: (placement?.x ?? 71) + '%',
-                  top: (placement?.y ?? 53) + '%',
+                  top: (placement?.y ?? (portrait ? 58 : 52)) + '%',
                   objectFit: 'contain',
                   transform: 'translate(-50%,-50%)',
                   filter: 'drop-shadow(0 6px 6px #2517393b)',

@@ -8,6 +8,22 @@ export function offline(): Plugin {
     apply: 'build',
     enforce: 'post',
     generateBundle(_, bundle) {
+      const notices = [
+        'react.txt',
+        'react-dom.txt',
+        'scheduler.txt',
+        'three.txt',
+        'lucide-react.txt',
+        'qrcode.react.txt',
+        'qrcodegen.txt',
+        'fontsource-variable-nunito.txt',
+        'meshoptimizer.md',
+      ]
+      const credits =
+        readFileSync('THIRD_PARTY_NOTICES.md', 'utf8') +
+        '\n\n' +
+        notices.map((name) => name + '\n' + readFileSync('docs/licenses/' + name, 'utf8')).join('\n\n')
+      this.emitFile({ type: 'asset', fileName: 'licenses.txt', source: credits })
       const urls = [
         '/',
         '/mark.svg',
