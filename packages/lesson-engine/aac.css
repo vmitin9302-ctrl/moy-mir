@@ -1,0 +1,87 @@
+.mm-lesson dialog.mm-aac {
+  width: min(96vw, 54em);
+  max-width: 96vw;
+  padding: 0 1em 1em;
+  text-align: left;
+  overscroll-behavior: contain;
+  scroll-padding-top: 10em;
+}
+.mm-aac-top {
+  position: sticky;
+  top: 0;
+  padding: 0.65em 0;
+  background: white;
+  border-bottom: 2px solid #d6e7e1;
+  z-index: 1;
+}
+.mm-aac-top > div:first-child {
+  display: flex;
+  gap: 0.4em;
+  align-items: center;
+  justify-content: flex-start;
+}
+.mm-aac-top button:last-child {
+  margin-left: auto;
+}
+.mm-aac-top [role='status'] {
+  display: grid;
+  text-align: center;
+  margin-top: 0.55em;
+}
+.mm-aac h2 {
+  font:
+    800 1em/1.3 'Nunito Variable',
+    sans-serif;
+  margin: 1em 0 0.5em;
+}
+.mm-aac section > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(7.5em, 45%), 1fr));
+  gap: 0.5em;
+}
+.mm-aac .mm-aac-big {
+  font-size: 1.3em;
+}
+.mm-lesson .mm-aac section button:not(.farm-hit) {
+  flex-direction: column;
+  min-height: 5em;
+  padding: 0.5em;
+  font-size: 1em;
+}
+.mm-lesson .mm-aac section button:not(.farm-hit) > svg:not(.mm-produce) {
+  width: 1.65em;
+  height: 1.65em;
+  color: #14675b;
+}
+.mm-lesson .mm-aac section:nth-child(2) button:not(.farm-hit) {
+  background: #fff1d7;
+}
+.mm-lesson .mm-aac section:nth-child(3) button:not(.farm-hit) {
+  background: #f3eafa;
+}
+.mm-lesson .mm-aac section:nth-child(4) button:not(.farm-hit) {
+  background: #ebf3ff;
+}
+.mm-lesson .mm-aac button[aria-pressed='true'] {
+  outline: 3px solid #157866;
+  outline-offset: -3px;
+}
+.mm-lesson .mm-aac button[aria-pressed='true']:focus-visible {
+  outline: 4px solid #2844bd;
+  outline-offset: 2px;
+}
+@media (max-width: 680px) {
+  .mm-lesson dialog.mm-aac {
+    padding: 0 0.5em 0.5em;
+    font-size: 18px;
+  }
+  .mm-lesson .mm-aac-top button:not(.farm-hit) {
+    padding: 0.45em;
+    font-size: 16px;
+  }
+}
+@media (max-height: 450px) {
+  .mm-aac-top {
+    position: static;
+  }
+}

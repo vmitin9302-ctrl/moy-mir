@@ -1,0 +1,22 @@
+{
+  "id": "tosha",
+  "name": "Тоша",
+  "version": "0.1.0",
+  "author": "Мой мир",
+  "license": "NOASSERTION",
+  "animations": [
+    "blink",
+    "happy"
+  ],
+  "bytes": 699388,
+  "dependencies": [],
+  "quality": [
+    "standard"
+  ],
+  "preview": [
+    "front.png",
+    "side.png",
+    "back.png",
+    "pose.png"
+  ]
+}

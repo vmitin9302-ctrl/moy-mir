@@ -1,0 +1,35 @@
+# Сторонние компоненты
+
+Реестр охватывает зависимости веб-приложения, прямые инструменты разработки и подготовку 3D-моделей. Версии сверены с установленными пакетами. Полное дерево пакетов JavaScript зафиксировано в [pnpm-lock.yaml](pnpm-lock.yaml). Оригинальные тексты из поставок собраны в [docs/licenses](docs/licenses/).
+
+## Веб-приложение
+
+| Компонент и источник | Версия | Назначение | Условия |
+| --- | --- | --- | --- |
+| [React](https://github.com/react/react) | 19.3.1 | Интерфейс | [MIT](docs/licenses/react.txt) |
+| [React DOM](https://github.com/react/react/tree/main/packages/react-dom) | 19.3.1 | Отрисовка в браузере | [MIT](docs/licenses/react-dom.txt) |
+| [Scheduler](https://github.com/react/react/tree/main/packages/scheduler) | 0.28.0 | Планирование работы React DOM | [MIT](docs/licenses/scheduler.txt) |
+| [Three.js](https://github.com/mrdoob/three.js) | 0.188.0 | 3D-сцена, загрузчик GLB и анимация | [MIT](docs/licenses/three.txt) |
+| [Lucide React](https://github.com/lucide-icons/lucide) | 1.96.0 | Значки, включая производные [Feather](https://github.com/feathericons/feather) | [ISC и MIT](docs/licenses/lucide-react.txt) |
+| [Nunito](https://github.com/googlefonts/nunito) в пакете [@fontsource-variable/nunito](https://github.com/fontsource/font-files) | 5.3.1 | Вариативный шрифт | [SIL OFL 1.1](docs/licenses/fontsource-variable-nunito.txt) |
+
+При передаче отдельной сборки сохраните этот реестр и файлы лицензий веб-компонентов вместе со сборкой. Для MIT и ISC сохраняйте уведомления об авторских правах, условия и отказ от гарантий. Для Nunito передавайте текст OFL и уведомление об авторах. Шрифт можно поставлять в составе приложения. Запрещена отдельная продажа самого шрифта. При изменении шрифта проверьте условия о зарезервированных именах и сохраните OFL.
+
+## Разработка и тестирование
+
+| Инструмент | Версия | Условия |
+| --- | --- | --- |
+| [pnpm](https://github.com/pnpm/pnpm) | 11.25.0 | MIT, внешняя установка |
+| [TypeScript](https://github.com/microsoft/TypeScript) | 7.1.2 | [Apache-2.0](docs/licenses/typescript.txt), [NOTICE](docs/licenses/typescript-NOTICE.txt) |
+| [Vite](https://github.com/vitejs/vite) | 8.4.6 | [MIT и уведомления зависимостей](docs/licenses/vite.txt) |
+| [Vitest](https://github.com/vitest-dev/vitest) | 5.1.2 | [MIT и уведомления зависимостей](docs/licenses/vitest.txt) |
+| [@playwright/test](https://github.com/microsoft/playwright) | 1.66.1 | [Apache-2.0](docs/licenses/playwright-test.txt), [NOTICE](docs/licenses/playwright-test-NOTICE.txt) |
+| [DefinitelyTyped](https://github.com/DefinitelyTyped/DefinitelyTyped) | [@types/node 26.6.12](docs/licenses/types-node.txt), [@types/react 19.3.4](docs/licenses/types-react.txt), [@types/react-dom 19.3.0](docs/licenses/types-react-dom.txt), [@types/three 0.188.0](docs/licenses/types-three.txt) | MIT |
+
+## Производство графики
+
+- [Blender 5.2.6 LTS](https://github.com/blender/blender) применяется для моделирования, рендера и анимации. См. [уведомление о GNU GPL из дистрибутива](docs/licenses/blender-copyright.txt). Сам редактор в репозиторий не входит.
+- [glTF-Blender-IO 5.2.42](https://github.com/KhronosGroup/glTF-Blender-IO) входит в установленный Blender. Экспортёр распространяется по [Apache-2.0](https://github.com/KhronosGroup/glTF-Blender-IO/blob/main/LICENSE.txt).
+- [Khronos glTF Validator](https://github.com/KhronosGroup/glTF-Validator) используется локально через пакет gltf-validator 2.0.0-dev.3.10. Сохранены [Apache-2.0](docs/licenses/gltf-validator.txt) и [NOTICES](docs/licenses/gltf-validator-NOTICES.txt).
+
+При распространении самих инструментов Apache-2.0 сохраняйте лицензию и применимые уведомления, отмечайте изменённые файлы. Для распространения Blender отдельно проверьте условия GNU GPL и доступность соответствующих исходников. Обновляйте реестр при изменении состава сборки. Условия перечисленных компонентов относятся к их собственным материалам. Вопрос лицензии кода и персонажей «Моего мира» остаётся за владельцем проекта.

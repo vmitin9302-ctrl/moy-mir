@@ -1,0 +1,275 @@
+.mm-lesson * {
+  box-sizing: border-box;
+}
+.mm-lesson {
+  --ink: #153c57;
+  --sea: #096e69;
+  color: var(--ink);
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: #fffcf4;
+  font:
+    700 clamp(18px, 1.5vw, 42px) / 1.32 'Nunito Variable',
+    sans-serif;
+}
+.mm-lesson.mm-large {
+  font-size: clamp(22px, 2vw, 48px);
+}
+.mm-lesson.mm-quiet *,
+.mm-lesson.mm-quiet *:before,
+.mm-lesson.mm-quiet *:after {
+  transition: none !important;
+  animation: none !important;
+}
+.mm-bar,
+.mm-line,
+.mm-track,
+.mm-menu label {
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 1vw, 28px);
+}
+.mm-bar {
+  background: white;
+  padding: clamp(8px, 1vw, 30px) 3vw;
+}
+.mm-lesson button:not(.farm-hit),
+.mm-menu select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35em;
+  border: 0;
+  border-radius: 0.95em;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0.65em 1em;
+  background: #e9f5f4;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.mm-lesson button:not(.farm-hit):hover:enabled {
+  box-shadow: inset 0 0 0 3px #13777275;
+  filter: brightness(0.96);
+}
+.mm-lesson button:not(.farm-hit):disabled {
+  cursor: default;
+}
+.mm-lesson button:not(.farm-hit):focus-visible,
+.mm-menu :focus-visible {
+  outline: 4px solid #2844bd;
+  outline-offset: 2px;
+}
+.mm-lesson button:not(.farm-hit) > svg:not(.mm-produce),
+.mm-basket > svg:first-child {
+  width: 1.2em;
+  height: 1.2em;
+}
+.mm-lesson .mm-primary:not(.farm-hit) {
+  background: var(--sea);
+  color: white;
+  padding-inline: 1.3em;
+  box-shadow: 0 3px #064e4b;
+}
+.mm-lesson .mm-primary:not(.farm-hit):disabled {
+  background: #e5eaeb;
+  color: #536675;
+  box-shadow: none;
+}
+.mm-bottom .mm-primary {
+  margin-left: auto;
+}
+.mm-track {
+  flex: 1;
+  justify-content: center;
+  gap: 5px;
+  font-size: 0.86em;
+}
+.mm-track i {
+  background: #dbe8ea;
+  flex: 0 1 2em;
+  height: 0.48em;
+  border-radius: 1em;
+}
+.mm-track .mm-on {
+  background: #18a69b;
+}
+.mm-track b {
+  white-space: nowrap;
+  margin-left: 0.4em;
+}
+.mm-stage {
+  position: relative;
+  isolation: isolate;
+  flex: 1 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 420px;
+  padding: 20px 0;
+}
+.mm-stage.mm-story {
+  align-items: flex-start;
+  padding-top: clamp(32px, 7dvh, 140px);
+}
+.mm-paper {
+  position: relative;
+  width: min(54%, 38em);
+  text-align: center;
+  padding: 1.25em;
+  border-radius: 1.8em;
+  background: #fffef7f7;
+  border: 0.18em solid white;
+  box-shadow:
+    0 7px 0 #254a7412,
+    0 12px 32px #263d6314;
+  display: grid;
+  gap: 0.6em;
+  justify-items: center;
+  pointer-events: none;
+}
+.mm-paper h1 {
+  font:
+    900 1.65em/1.13 'Nunito Variable',
+    sans-serif;
+  color: var(--ink);
+  margin: 0;
+  letter-spacing: -0.025em;
+  outline: 0;
+}
+.mm-good {
+  color: var(--sea);
+}
+.mm-line {
+  justify-content: center;
+  width: 100%;
+  flex-wrap: wrap;
+}
+.mm-line button {
+  pointer-events: auto;
+}
+.mm-paper .mm-tile:not(.farm-hit) {
+  position: relative;
+  background: white;
+  border: 3px solid #e3ecec;
+  width: min(30%, 7em);
+  aspect-ratio: 1;
+  padding: 0.18em;
+  box-shadow: 0 4px 0 #dae6e9;
+  border-radius: 23%;
+}
+.mm-tile[aria-pressed='true']:not(.farm-hit) {
+  background: #d9f5d3;
+  border-color: #298973;
+}
+.mm-tile svg:last-child:not(.mm-produce) {
+  position: absolute;
+  top: -7px;
+  right: -6px;
+  background: #157866;
+  color: white;
+  border-radius: 50%;
+  padding: 0.15em;
+}
+.mm-produce {
+  width: 5em;
+  height: auto;
+  display: block;
+  max-width: 100%;
+}
+.mm-tile .mm-produce {
+  width: 100%;
+}
+.mm-tile:enabled:hover .mm-produce {
+  transform: scale(1.05);
+}
+.mm-quiet .mm-tile:enabled:hover .mm-produce {
+  transform: none;
+}
+.mm-basket {
+  color: var(--sea);
+  margin-top: 0.35em;
+  gap: 0.35em;
+}
+.mm-basket .mm-produce {
+  width: 1.65em;
+}
+.mm-lesson dialog {
+  color: var(--ink);
+  border: 0;
+  padding: 1.2em;
+  width: min(93vw, 24em);
+  border-radius: 1.4em;
+  margin: auto;
+  max-height: 94dvh;
+}
+.mm-lesson dialog::backdrop {
+  background: #132e47a6;
+}
+.mm-menu {
+  display: grid;
+  gap: 0.6em;
+  grid-template-columns: 100%;
+}
+.mm-menu strong {
+  font-size: 1.45em;
+}
+.mm-menu label {
+  min-height: 44px;
+  flex-wrap: wrap;
+}
+.mm-menu input {
+  accent-color: var(--sea);
+  width: 24px;
+  height: 24px;
+}
+.mm-menu select {
+  padding: 0.4em;
+  max-width: 100%;
+  font-size: 0.93em;
+  margin-left: auto;
+}
+@media (max-width: 840px) {
+  .mm-bar button:not(.farm-hit) {
+    padding: 0.55em;
+  }
+  .mm-bar button span {
+    display: none;
+  }
+  .mm-paper {
+    padding: 1em 0.5em;
+  }
+  .mm-paper h1 {
+    font-size: 1.4em;
+  }
+  .mm-line button:not(.mm-tile) {
+    padding: 0.55em;
+  }
+}
+@media (max-width: 680px) {
+  .mm-track i {
+    display: none;
+  }
+  .mm-bar {
+    gap: 5px;
+    padding: 9px 2vw;
+  }
+  .mm-stage {
+    padding: 20px 0 154px;
+    min-height: 465px;
+  }
+  .mm-paper {
+    width: 94%;
+  }
+  .mm-bottom {
+    flex-wrap: wrap;
+  }
+  .mm-bottom .mm-primary:not(.farm-hit) {
+    padding-inline: 0.6em;
+    gap: 0.1em;
+  }
+}

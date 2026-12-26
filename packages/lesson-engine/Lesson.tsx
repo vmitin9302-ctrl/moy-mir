@@ -1,0 +1,322 @@
+import { useState, useRef, useEffect } from 'react'
+import {
+  ArrowRight,
+  Check,
+  Lightbulb,
+  Maximize,
+  Minimize,
+  Pause,
+  Play,
+  RotateCcw,
+  ShoppingBasket,
+  Volume2,
+  X,
+  StepForward,
+} from 'lucide-react'
+import Farm from '../character-system/Farm'
+import { harvest } from '../../content/lessons/harvest'
+import { answer, complete, course, restore, start } from './engine'
+import { names, Produce } from './Produce'
+import AAC from './AAC'
+import './lesson.css'
+
+type Props = { home: boolean; progressKey: string; onExit: () => void; onFinish: () => void }
+export default function Lesson({ home, progressKey, onExit, onFinish }: Props) {
+  const scenes = course(harvest, home)
+  const key = ['mm', harvest.id, harvest.version, home ? 'home' : 'school', progressKey].join(':')
+  const [p, set] = useState(() => {
+    try {
+      return restore(scenes, localStorage.getItem(key))
+    } catch {
+      return start()
+    }
+  })
+  const s = scenes[p.index]
+  const done = complete(s, p.picked)
+  const [note, tell] = useState('')
+  const [paused, pause] = useState(false)
+  const [quiet, reduce] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const [large, enlarge] = useState(false)
+  const [simple, simplify] = useState(false)
+  const [rate, speed] = useState(0.9)
+  const [full, setFull] = useState(!!document.fullscreenElement)
+  const [storageError, warn] = useState(false)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const nextButton = useRef<HTMLButtonElement>(null)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const instruction =
+    s.kind === 'sort' && !done ? names[s.items[p.picked.length]] + '. ' + s.text : s.text
+  const message = note || (done && 'items' in s ? s.praise : instruction)
+
+  useEffect(() => {
+    const update = () => setFull(!!document.fullscreenElement)
+    document.addEventListener('fullscreenchange', update)
+    return () => {
+      document.removeEventListener('fullscreenchange', update)
+      window.speechSynthesis?.cancel()
+    }
+  }, [])
+  useEffect(() => {
+    try {
+      localStorage.setItem(key, JSON.stringify(p))
+    } catch {
+      warn(true)
+    }
+  }, [key, p])
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true })
+    window.speechSynthesis?.cancel()
+  }, [p.index])
+  useEffect(() => {
+    if (done && p.picked.length) nextButton.current?.focus({ preventScroll: true })
+  }, [done, p])
+  useEffect(() => {
+    if (paused) {
+      dialog.current?.showModal()
+      window.speechSynthesis?.cancel()
+    } else dialog.current?.close()
+  }, [paused])
+
+  function speak(text: string) {
+    const synth = window.speechSynthesis
+    const local = synth?.getVoices().find((v) => v.localService && v.lang.startsWith('ru'))
+    if (!local) {
+      tell('Нет местного русского голоса. ' + instruction)
+      return
+    }
+    synth.cancel()
+    const phrase = new SpeechSynthesisUtterance(text)
+    phrase.lang = harvest.speech
+    phrase.voice = local
+    phrase.rate = rate
+    phrase.onerror = (e) => {
+      if (!['canceled', 'interrupted'].includes(e.error)) tell(instruction)
+    }
+    synth.speak(phrase)
+  }
+  function choose(n: number) {
+    const next = answer(s, p, n)
+    if (p === next) {
+      if (s.kind === 'pair') set(start(p.index))
+      tell('Попробуем ещё раз. ' + s.hint)
+    } else {
+      tell('')
+      set(next)
+    }
+  }
+  function go(i: number) {
+    tell('')
+    set(start(i))
+    pause(false)
+  }
+  function leave(finish: boolean) {
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
+    if (finish) {
+      try {
+        localStorage.removeItem(key)
+      } catch {
+        warn(true)
+      }
+      onFinish()
+    } else onExit()
+  }
+  async function fullscreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen()
+      else await document.documentElement.requestFullscreen()
+    } catch {
+      tell('Полный экран недоступен в этом браузере.')
+    }
+  }
+  return (
+    <section
+      className={'mm-lesson' + (quiet ? ' mm-quiet' : '') + (large ? ' mm-large' : '')}
+      aria-label={harvest.title}
+    >
+      <div className="mm-bar">
+        <button aria-label="Пауза и настройки" onClick={() => pause(true)}>
+          <Pause />
+          <span>Пауза</span>
+        </button>
+        <div
+          className="mm-track"
+          role="progressbar"
+          aria-label="Сцена"
+          aria-valuenow={p.index + 1}
+          aria-valuemin={1}
+          aria-valuemax={scenes.length}
+        >
+          {scenes.map((v, i) => (
+            <i key={v.id} className={i <= p.index ? 'mm-on' : ''} />
+          ))}
+          <b>
+            {p.index + 1} / {scenes.length}
+          </b>
+        </div>
+        <button aria-label="Повторить задание" onClick={() => go(p.index)}>
+          <RotateCcw />
+        </button>
+        {document.fullscreenEnabled && (
+          <button aria-label={full ? 'Свернуть' : 'Полный экран'} onClick={fullscreen}>
+            {full ? <Minimize /> : <Maximize />}
+          </button>
+        )}
+      </div>
+      <div className={'mm-stage ' + (done && !('items' in s) ? 'mm-story' : '')}>
+        <Farm
+          scene={s.id}
+          paused={paused}
+          reduced={quiet}
+          onHero={(hero) =>
+            tell(
+              harvest.heroes[hero] + ': ' + (s.kind === 'intro' || s.kind === 'end' ? s.praise : s.hint),
+            )
+          }
+        />
+        <div className="mm-paper">
+          <h1 tabIndex={-1} ref={heading}>
+            {s.title}
+          </h1>
+          <div role="status" className={done && 'items' in s ? 'mm-good' : ''}>
+            {message}
+          </div>
+          {s.kind === 'sort' ? (
+            <>
+              <div className="mm-line">
+                <Produce item={s.items[Math.min(p.picked.length, s.items.length - 1)]} />
+                <b>
+                  {p.picked.length} из {s.items.length}
+                </b>
+              </div>
+              <div className="mm-line">
+                {s.groups.map((g, i) => (
+                  <button disabled={done} key={g} onClick={() => choose(i)}>
+                    {g}
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : (
+            'items' in s && (
+              <>
+                <div className="mm-line">
+                  {s.items.map((item, i) => {
+                    const selected = p.picked.includes(i)
+                    const label =
+                      s.kind === 'count'
+                        ? 'Яблоко ' + (i + 1)
+                        : names[item] +
+                          (s.kind === 'pair' && s.items.filter((v) => item === v).length > 1
+                            ? ' ' + (i + 1)
+                            : '')
+                    return (
+                      <button
+                        className="mm-tile"
+                        key={i}
+                        disabled={done || selected}
+                        aria-pressed={selected}
+                        aria-label={label}
+                        onClick={() => choose(i)}
+                      >
+                        <Produce item={item} />
+                        {selected && <Check />}
+                      </button>
+                    )
+                  })}
+                </div>
+                {s.kind === 'count' && (
+                  <div className="mm-line mm-basket" role="status">
+                    <ShoppingBasket />
+                    {p.picked.length} из {s.items.length}
+                    {p.picked.map((i) => (
+                      <Produce item={s.items[i]} key={i} />
+                    ))}
+                  </div>
+                )}
+              </>
+            )
+          )}
+          {simple && !done && !note && <small>{s.hint}</small>}
+        </div>
+      </div>
+      {storageError && <div role="alert">Браузер не сохраняет ход занятия.</div>}
+      <div className="mm-bar mm-bottom">
+        <button
+          aria-label="Повторить инструкцию"
+          onClick={() => {
+            tell(instruction)
+            speak(s.title + '. ' + instruction)
+          }}
+        >
+          <Volume2 />
+          <span>Слушать</span>
+        </button>
+        <button aria-label="Помоги мне" onClick={() => tell(s.hint)}>
+          <Lightbulb />
+          <span>Помоги мне</span>
+        </button>
+        {s.kind === 'break' && (
+          <button aria-label="Пропустить" onClick={() => go(p.index + 1)}>
+            <StepForward />
+            <span>Пропустить</span>
+          </button>
+        )}
+        <button
+          ref={nextButton}
+          className="mm-primary"
+          disabled={!done}
+          onClick={() => (s.kind === 'end' ? leave(true) : go(p.index + 1))}
+        >
+          {s.kind === 'end' ? 'Завершить' : 'Дальше'}
+          <ArrowRight />
+        </button>
+      </div>
+      <dialog ref={dialog} aria-label="Пауза" onCancel={() => pause(false)}>
+        <div className="mm-menu">
+          <strong>Пауза</strong>
+          <AAC rate={rate} />
+          <label>
+            <input type="checkbox" checked={quiet} onChange={() => reduce(!quiet)} />
+            Без анимации
+          </label>
+          <label>
+            <input type="checkbox" checked={large} onChange={() => enlarge(!large)} />
+            Крупный текст
+          </label>
+          <label>
+            <input type="checkbox" checked={simple} onChange={() => simplify(!simple)} />
+            Всегда показывать подсказки
+          </label>
+          <label>
+            Скорость речи
+            <select value={rate} onChange={(e) => speed(Number(e.target.value))}>
+              <option value="0.65">Медленно</option>
+              <option value="0.9">Обычно</option>
+              <option value="1.1">Быстрее</option>
+            </select>
+          </label>
+          {!home && (
+            <label>
+              Сцена
+              <select value={p.index} onChange={(e) => go(Number(e.target.value))}>
+                {scenes.map((scene, i) => (
+                  <option key={scene.id} value={i}>
+                    {i + 1}. {scene.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <button className="mm-primary" onClick={() => pause(false)}>
+            <Play />
+            Продолжить
+          </button>
+          <button onClick={() => leave(false)}>
+            <X />
+            Выйти из урока
+          </button>
+        </div>
+      </dialog>
+    </section>
+  )
+}

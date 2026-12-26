@@ -1,0 +1,23 @@
+{
+  "id": "luchik",
+  "name": "Лучик",
+  "version": "0.1.0",
+  "author": "Мой мир",
+  "license": "NOASSERTION",
+  "animations": [
+    "blink",
+    "idle",
+    "wave"
+  ],
+  "bytes": 781292,
+  "dependencies": [],
+  "quality": [
+    "standard"
+  ],
+  "preview": [
+    "front.png",
+    "side.png",
+    "back.png",
+    "pose.png"
+  ]
+}

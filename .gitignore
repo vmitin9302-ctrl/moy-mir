@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env*
+*.db*
+*.sqlite*
+*.blend1
+test-results/
+playwright-report/
+.DS_Store
+*.log
+.local/
+

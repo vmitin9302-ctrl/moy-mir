@@ -1,0 +1,18 @@
+import { test, expect } from '@playwright/test'
+test('повторение без сети в собранном приложении', async ({ page, context }) => {
+  test.skip(!process.env.PREVIEW)
+  await page.goto('/')
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true))
+  await context.setOffline(true)
+  await page.reload()
+  await page.getByRole('button', { name: 'Повторить без сети' }).click()
+  await page.getByRole('button', { name: 'Дальше' }).click()
+  await expect(page.getByRole('button', { name: 'Красное яблоко' })).toBeVisible()
+  await page.getByRole('button', { name: 'Пауза и настройки' }).click()
+  await page.getByText('Карточки общения').click()
+  await page.getByRole('button', { name: 'Я хочу пить' }).click()
+  await expect(page.locator('.mm-aac [role=status]')).toContainText('Я хочу пить')
+  await page.getByRole('button', { name: 'Закрыть карточки' }).click()
+  await page.getByText('Без анимации').check()
+  await expect(page.locator('canvas')).toHaveCount(0)
+})
