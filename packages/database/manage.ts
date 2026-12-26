@@ -8,6 +8,7 @@ const secret = () => randomBytes(32).toString('base64url')
 const digest = (s: string) => createHash('sha256').update(s).digest('hex')
 const dir = localDir()
 const test = process.env.MM_TEST_DIR
+const blank = !test && process.env.MM_SEED === 'blank'
 const schema = test ? 'mm_' + test.slice(12).replaceAll('-', '') : 'moy_mir'
 const role = schema + '_web'
 const urlFile = resolve(dir, 'postgres.url')
@@ -17,6 +18,10 @@ const invitesFile = resolve(dir, 'invitations.json')
 
 async function seed(c: PoolClient) {
   const invites = []
+  if (blank) {
+    await c.query("INSERT INTO schools(name) VALUES('Управление платформой')")
+    return []
+  }
   for (const [slug, school] of [
     ['sosna', 'Сосна'],
     ['ryabina', 'Рябина'],
@@ -100,11 +105,15 @@ export async function manage(
           '017_builder',
           '018_cards',
           '019_exchange',
+          '020_curriculum',
+          '021_support',
+          '022_card_sets',
         ]) {
           const version = Number(file.slice(0, 3))
           if ((await c.query('SELECT 1 FROM migrations WHERE version=$1', [version])).rowCount) continue
           const sql = readFileSync('packages/database/' + file + '.sql', 'utf8')
           await c.query(sql.replaceAll('@schema', schema).replaceAll('@runtime', role))
+          if (version === 2 && blank && !exists) await c.query('DELETE FROM classes WHERE school=1')
           if (version === 4) {
             const records = []
             for (const [login, kind, school] of [
@@ -112,6 +121,7 @@ export async function manage(
               ['sosna.director', 'director', 1],
               ['ryabina.director', 'director', 2],
             ]) {
+              if (blank && kind !== 'admin') continue
               const code = secret()
               await c.query(
                 "INSERT INTO accounts(login,role,school,invite_hash,invite_until) VALUES($1,$2,$3,$4,now()+interval '24 hours')",

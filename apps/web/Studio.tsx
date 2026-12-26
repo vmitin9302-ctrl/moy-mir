@@ -1,7 +1,11 @@
-import { useId } from 'react'
+import { library } from '../../content/lessons/library'
+import { toyPic } from '../../packages/character-system/worlds'
+import welcome from '../../art/posters/welcome.webp'
+import { useId, useState } from 'react'
 import {
   BookOpenText,
   CalendarRange,
+  ClipboardCheck,
   ChartNoAxesCombined,
   Images,
   LibraryBig,
@@ -26,6 +30,7 @@ const sections: Record<string, typeof ListChecks> = {
   Сообщения: MessagesSquare,
   'Индивидуальный маршрут': Route,
   Практика: Sparkles,
+  Упражнения: ClipboardCheck,
 }
 export function SectionGlyph({ name }: { name: string }) {
   const Icon = sections[name]
@@ -64,6 +69,14 @@ function paints(key: string) {
 }
 
 export function WelcomeArt() {
+  const [failed, fallback] = useState(false)
+  return failed ? (
+    <WelcomeFallback />
+  ) : (
+    <img src={welcome} className="welcome-art" alt="" onError={() => fallback(true)} />
+  )
+}
+function WelcomeFallback() {
   const { definitions, paint: p } = paints(useId())
   const apple = (x: number, y: number, r: number) => (
     <g transform={`translate(${x} ${y}) scale(${r})`}>
@@ -306,6 +319,18 @@ export function DeskArt({ role }: { role: string }) {
 
 export function LessonMini({ id, large = false }: { id: string; large?: boolean }) {
   const { definitions, paint: p } = paints(useId())
+  const item = library.find((l) => l.id === id)
+  if (item?.draft)
+    return (
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 96 96"
+        className={large ? 'lesson-art studio-mini' : 'studio-mini'}
+      >
+        <ellipse cx="48" cy="85" rx="32" ry="6" fill="#10264322" />
+        <image x="2" y="1" width="92" height="92" href={toyPic(item.object)} />
+      </svg>
+    )
   const leaf = <path d="M48 34Q37 11 72 7Q71 30 48 34" fill={p('tree')} />
   const tree = (x: number, y: number, r: number) => (
     <g transform={`translate(${x} ${y}) scale(${r})`}>

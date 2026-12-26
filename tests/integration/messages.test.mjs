@@ -1,3 +1,4 @@
+import { library } from '../../content/lessons/library.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -124,7 +125,7 @@ test('Переписка и уведомления отдельного учен
       true,
     )
     assert.ok(!(await inbox(remote)).notifications.length)
-    for (const lesson of [
+    const mandatory = [
       'letters',
       'counting',
       'emotions',
@@ -135,18 +136,65 @@ test('Переписка и уведомления отдельного учен
       'seasons',
       'palette',
       'reef',
-    ]) {
+    ]
+    const ids = library.map((l) => l.id)
+    assert.equal(new Set(ids).size, 100)
+    assert(mandatory.every((id) => ids.includes(id)))
+    for (const lesson of ids) {
       const [entry] = await api('journal', teacher, { kind: 'task', child: 0, body: 'Урок', lesson })
       assert.equal(entry.lesson, lesson)
-      await api('journal', home, {
+      const [completed] = await api('journal', home, {
         kind: 'result',
         child: 0,
         body: 'Готово',
         assignment: entry.id,
         lesson,
       })
+      assert.equal(completed.assignment, entry.id)
+      assert.equal(completed.lesson, lesson)
     }
   })
+  await t.test(
+    'Класс получает урок целиком, конфликт второго ученика отменяет первое назначение',
+    async () => {
+      const batch = { kind: 'task', lesson: 'shapes', body: 'Задание классу', child: 0, classTask: true }
+      await api('journal', home, batch, 403)
+      const [held] = await api('journal', teacher, {
+        kind: 'task',
+        lesson: 'harvest',
+        body: 'Другое',
+        child: 1,
+      })
+      await api('journal', teacher, batch, 409)
+      assert(!(await api('journal', home)).some((row) => row.body === batch.body))
+      await api('journal', other, {
+        kind: 'result',
+        lesson: 'harvest',
+        child: 1,
+        body: 'Готово',
+        assignment: held.id,
+      })
+      const rows = await api('journal', teacher, batch)
+      assert.deepEqual(
+        rows
+          .filter((row) => row.body === batch.body)
+          .map((row) => row.child)
+          .sort(),
+        [0, 1],
+      )
+      for (const [child, parent] of [home, other].entries()) {
+        const [task] = await api('journal', parent)
+        assert.equal(task.lesson, 'shapes')
+        await api('journal', parent, {
+          kind: 'result',
+          lesson: 'shapes',
+          child,
+          body: 'Готово',
+          assignment: task.id,
+        })
+      }
+    },
+  )
   await t.test(
     'Связь между школами не объединяет переписку, отзыв назначений действует сразу',
     async () => {

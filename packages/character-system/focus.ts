@@ -42,7 +42,11 @@ export function focus(
      sum+=texture2D(picture,st+vec2(d.x,-d.y)).rgb;
      sum+=texture2D(picture,st+vec2(-d.x,d.y)).rgb;
      float soft=1.-smoothstep(.14,.48,abs(st.y-.49));
-     vec3 color=mix(sum/16.,vec3(1.,.92,.81),mist*soft);
+     vec3 base=sum/16.;
+     float edge=smoothstep(.34,.76,length((st-.5)*vec2(1.05,.90)));
+     vec3 color=mix(base,vec3(1.,.92,.81),mist*soft);
+     color*=1.-.23*edge;
+     color+=vec3(.046,.033,.018)*pow(st.y,3.)*(1.-edge);
      gl_FragColor=vec4(color,1.);
      #include <tonemapping_fragment>
      #include <colorspace_fragment>
@@ -65,7 +69,7 @@ export function focus(
         const narrow = span < 12
         const r = narrow ? 1.38 : 0.965
         material.uniforms.radius.value.set(r / target.width, r / target.height)
-        material.uniforms.mist.value = environment === 'shapes' ? 0.008 : narrow ? 0.19 : 0.037
+        material.uniforms.mist.value = environment === 'shapes' ? 0.008 : narrow ? 0.153 : 0.055
       }
       last = -1
     },

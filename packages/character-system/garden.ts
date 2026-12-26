@@ -14,14 +14,32 @@ export function studio(high: boolean, light = false) {
     peak: new T.ConeGeometry(1, 2, 12),
     ring: new T.TorusGeometry(1, 0.066, 7, 36),
   }
-  const chalk = new T.MeshStandardMaterial({ roughness: 0.87, vertexColors: true })
+  // Small dimples in the painted clay. Share one tiled height field per set.
+  const glaze =
+    high && !light ? new T.DataTexture(new Uint8Array(64 * 64), 64, 64, T.RedFormat) : undefined
+  if (glaze) {
+    const random = stream(3182)
+    for (let i = 0; i < 64 * 64; i++) glaze.image.data![i] = Math.floor(112 + random() * 32)
+    glaze.wrapS = glaze.wrapT = T.RepeatWrapping
+    glaze.magFilter = T.LinearFilter
+    glaze.minFilter = T.LinearMipmapLinearFilter
+    glaze.generateMipmaps = true
+    glaze.repeat.set(4, 4)
+    glaze.needsUpdate = true
+  }
+  const chalk = new T.MeshStandardMaterial({
+    roughness: light ? 0.85 : 0.69,
+    vertexColors: true,
+    bumpMap: glaze ?? null,
+    bumpScale: 0.018,
+  })
   for (const [name, g] of Object.entries(geo)) {
     const pos = g.attributes.position
     const col = []
     for (let i = 0; i < pos.count; i++) {
       const y = pos.getY(i),
         x = pos.getX(i)
-      const k = name === 'puff' || name === 'bead' ? 0.81 + 0.19 * y - 0.036 * x : 0.92 + 0.08 * y
+      const k = name === 'puff' || name === 'bead' ? 0.78 + 0.22 * y - 0.036 * x : 0.895 + 0.105 * y
       col.push(k, k, 0.95 * k + 0.05)
     }
     g.setAttribute('color', new T.Float32BufferAttribute(col, 3))
@@ -92,6 +110,7 @@ export function studio(high: boolean, light = false) {
   function dispose() {
     Object.values(geo).forEach((g) => g.dispose())
     chalk.dispose()
+    glaze?.dispose()
     shade.dispose()
     atlas.dispose()
     quad.dispose()
@@ -109,10 +128,10 @@ export function lightRig(
   renderer.outputColorSpace = T.SRGBColorSpace
   renderer.toneMapping = T.NeutralToneMapping
   renderer.toneMappingExposure = 1.04
-  const sky = new T.HemisphereLight(0xe6f7ff, 0xffeac7, 1.81)
-  const key = new T.DirectionalLight(0xffefdc, 2.18)
+  const sky = new T.HemisphereLight(0xdcefff, 0xffd9b5, 1.95)
+  const key = new T.DirectionalLight(0xfff3e4, 2.27)
   key.position.set(-14, 24, 12)
-  const bounce = new T.DirectionalLight(0xfffff8, 1.65)
+  const bounce = new T.DirectionalLight(0xfff0d5, 1.89)
   bounce.position.set(3, 6, -8)
   if (high) {
     renderer.shadowMap.enabled = true

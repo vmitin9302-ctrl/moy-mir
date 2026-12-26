@@ -1,9 +1,11 @@
 import { test, expect } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { createSchool } from './fixture'
+import { recordTestDecision } from './supportFixture'
 
 test('логопед сохраняет личное наблюдение и отдельно передаёт рекомендацию семье', async ({ page }) => {
   const invite = await createSchool('Лесная')
+  await recordTestDecision(page, 'Лесная', 'Кто что делает?', 'speech')
   const code = await invite('speech.' + randomUUID(), 'speech')
   const password = randomUUID()
   const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
@@ -41,6 +43,8 @@ test('логопед сохраняет личное наблюдение и о�
   await click('Ещё или хватит')
   await expect(page.getByLabel('Навык', { exact: true })).toHaveValue('phrase')
   await expect(page.getByLabel('Упражнение', { exact: true })).toHaveValue('more')
+  await expect(page.getByRole('button', { name: 'Подготовить рекомендацию' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Назначить в маршрут' })).toHaveCount(0)
   await click('Библиотека упражнений')
   await click('Сбросить')
   await library.getByLabel('Поиск упражнений').fill('игрушка едет')

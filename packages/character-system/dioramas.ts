@@ -9,6 +9,19 @@ const urls = import.meta.glob<string>('../../art/workshop/web/*.web.glb', {
   query: '?url',
   import: 'default',
 })
+export async function teachingObject(key: string) {
+  const url = urls['../../art/workshop/web/' + key + '.web.glb']
+  if (!url) throw new Error('Нет учебной модели')
+  const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url)
+  const bounds = new T.Box3().setFromObject(scene),
+    size = bounds.getSize(new T.Vector3())
+  const group = new T.Group()
+  scene.position.sub(bounds.getCenter(new T.Vector3()))
+  group.scale.setScalar(1 / Math.max(size.x, size.y))
+  group.add(scene)
+  return group
+}
+
 const casts: Record<string, string> = {
   shapes: 'rocket0 rocket1 rocket2 rocket3 circle triangle square',
   habitats: 'bird fish squirrel pond nest hollow',

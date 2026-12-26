@@ -1,14 +1,17 @@
+import { actions, actors, worlds, validObject, type Actor, type Placement } from './scenery.ts'
 export type Draft = {
   title: string
   topic?: string
-  world?: 'forest' | 'space' | 'sea'
-  hero?: 'fox' | 'tractor' | 'none'
+  world?: keyof typeof worlds
+  hero?: Actor
   scenes: {
     question: string
     options: string[]
     correct: number
     hint: string
-    action?: 'wave' | 'jump' | 'still'
+    action?: keyof typeof actions
+    line?: string
+    prop?: Placement
     mode?: 'single' | 'order' | 'multiple' | 'drag'
     targets?: string[]
     photo?: string
@@ -48,10 +51,7 @@ function cards(value: unknown): value is string[] {
 }
 function fields(d: unknown, keys: string[]): d is Record<string, unknown> {
   return (
-    !!d &&
-    typeof d === 'object' &&
-    !Array.isArray(d) &&
-    Object.keys(d).every((k) => keys.includes(k))
+    !!d && typeof d === 'object' && !Array.isArray(d) && Object.keys(d).every((k) => keys.includes(k))
   )
 }
 export function validDraft(d: unknown): d is Draft {
@@ -59,8 +59,8 @@ export function validDraft(d: unknown): d is Draft {
     fields(d, ['title', 'topic', 'world', 'hero', 'scenes']) &&
     line(d.title, 80) &&
     (d.topic === undefined || line(d.topic, 60)) &&
-    [undefined, 'forest', 'space', 'sea'].some((v) => v === d.world) &&
-    [undefined, 'fox', 'tractor', 'none'].some((v) => v === d.hero) &&
+    (d.world === undefined || (typeof d.world === 'string' && Object.hasOwn(worlds, d.world))) &&
+    (d.hero === undefined || (typeof d.hero === 'string' && Object.hasOwn(actors, d.hero))) &&
     Array.isArray(d.scenes) &&
     d.scenes.length >= 1 &&
     d.scenes.length <= 12 &&
@@ -80,6 +80,8 @@ export function validScene(s: unknown, index: number, total: number): s is Draft
       'hint',
       'mode',
       'action',
+      'line',
+      'prop',
       'answers',
       'targets',
       'photo',
@@ -97,12 +99,9 @@ export function validScene(s: unknown, index: number, total: number): s is Draft
   return (
     [s.next, s.support].every(
       (v) =>
-        v === undefined ||
-        (typeof v === 'number' && Number.isInteger(v) && v > index && v <= total),
+        v === undefined || (typeof v === 'number' && Number.isInteger(v) && v > index && v <= total),
     ) &&
-    (s.photo === undefined
-      ? s.alt === undefined
-      : canonical(s.photo, 400000) && line(s.alt, 100)) &&
+    (s.photo === undefined ? s.alt === undefined : canonical(s.photo, 400000) && line(s.alt, 100)) &&
     (s.pcm === undefined || canonical(s.pcm, 640000)) &&
     cards(options) &&
     (s.mode === 'drag'
@@ -119,9 +118,10 @@ export function validScene(s: unknown, index: number, total: number): s is Draft
         new Set(answers).size === answers.length &&
         answers[0] === s.correct &&
         answers.every((v) => Number.isInteger(v) && v >= 0 && v < options.length)
-      : answers === undefined &&
-        [undefined, 'single', 'order', 'drag'].some((v) => v === s.mode)) &&
-    [undefined, 'still', 'wave', 'jump'].some((v) => v === s.action)
+      : answers === undefined && [undefined, 'single', 'order', 'drag'].some((v) => v === s.mode)) &&
+    (s.action === undefined || (typeof s.action === 'string' && Object.hasOwn(actions, s.action))) &&
+    (s.line === undefined || line(s.line, 150)) &&
+    (s.prop === undefined || validObject(s.prop))
   )
 }
 
@@ -133,11 +133,7 @@ export function nextScene(scenes: Draft['scenes'], index: number, assisted: bool
 
 // Preserve explicit links to the same scene across reorder, deletion and insertion.
 // Missing destinations and newly backward links revert to automatic progression.
-export function rearrange(
-  scenes: Draft['scenes'],
-  order: number[],
-  append?: Draft['scenes'][number],
-) {
+export function rearrange(scenes: Draft['scenes'], order: number[], append?: Draft['scenes'][number]) {
   let reset = false
   const remapped = order.map((source, index) => {
     const scene = scenes[source]

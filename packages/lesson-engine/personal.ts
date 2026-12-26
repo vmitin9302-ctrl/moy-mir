@@ -8,11 +8,16 @@ export type PersonalCard = {
   pcm: string | null
 }
 export const PersonalCards = createContext<PersonalCard[]>([])
+// The loaded classroom pack owns its selections. On leaving the lesson, the
+// array and its private selection can both be collected. No browser persistence.
+export const packagedSets = new WeakMap<PersonalCard[], string[][]>()
+export const demoSets = new Map<string, string[][]>()
 export const photoUrl = (jpg: string) => 'data:image/jpeg;base64,' + jpg
 
 export function base64(data: Uint8Array) {
   let s = ''
-  for (let i = 0; i < data.length; i += 8192) s += String.fromCharCode(...data.subarray(i, i + 8192))
+  for (let i = 0; i < data.length; i += 8192)
+    s += String.fromCharCode(...data.subarray(i, i + 8192))
   return btoa(s)
 }
 // Signed 16-bit, mono, little-endian. Keep only the samples in storage.

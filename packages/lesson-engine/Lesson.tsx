@@ -21,7 +21,8 @@ import { names, Produce } from './Produce'
 import { loadPreferences, preferencesStorageKey, savePreferences, type Preferences } from './preferences'
 import Graphics from './Graphics'
 import Board from './Board'
-import AAC from './AAC'
+import AAC, { Help } from './AAC'
+import Difficulty, { useDifficulty } from './Difficulty'
 import './lesson.css'
 
 type Props = {
@@ -55,6 +56,13 @@ function Session({ home, progressKey, profile, onExit, onFinish }: Props & { pro
   const [motion] = useState(() => matchMedia('(prefers-reduced-motion: reduce)'))
   const [reducedBySystem, setReducedBySystem] = useState(motion.matches)
   const { large, simple, rate } = preferences
+  const difficulty = useDifficulty(profile)
+  function example(i: number) {
+    if (done || difficulty.level !== 'guided' || !('items' in s)) return false
+    if (s.kind === 'pair' && !p.picked.length)
+      return s.items.indexOf(s.items[i]) === i && s.items.lastIndexOf(s.items[i]) !== i
+    return answer(s, p, i) !== p
+  }
   const quiet = reducedBySystem || preferences.quiet
   function changePreferences(change: Partial<Preferences>) {
     const next = { ...preferences, ...change }
@@ -112,7 +120,7 @@ function Session({ home, progressKey, profile, onExit, onFinish }: Props & { pro
     const next = answer(s, p, n)
     if (p === next) {
       if (s.kind === 'pair') set(start(p.index))
-      tell('Попробуем ещё раз. ' + s.hint)
+      tell('Попробуем ещё раз. ' + (difficulty.level === 'challenge' && !simple ? '' : s.hint))
     } else {
       tell('')
       set(next)
@@ -164,6 +172,12 @@ function Session({ home, progressKey, profile, onExit, onFinish }: Props & { pro
           <Pause />
           <span>Пауза</span>
         </button>
+        <Help
+          pause={() => pause(true)}
+          rate={rate}
+          volume={preferences.volume}
+          voice={preferences.voice}
+        />
         <div
           className="mm-track"
           role="progressbar"
@@ -216,7 +230,7 @@ function Session({ home, progressKey, profile, onExit, onFinish }: Props & { pro
             <div role="status" className={done && 'items' in s ? 'mm-good' : ''}>
               {message}
             </div>
-            {simple && !done && !note && <small>{s.hint}</small>}
+            {(simple || difficulty.level === 'guided') && !done && !note && <small>{s.hint}</small>}
           </div>
           {s.kind === 'sort' ? (
             <>
@@ -228,7 +242,7 @@ function Session({ home, progressKey, profile, onExit, onFinish }: Props & { pro
               </div>
               <div className="mm-line">
                 {s.groups.map((g, i) => (
-                  <button disabled={done} key={g} onClick={() => choose(i)}>
+                  <button disabled={done} key={g} data-example={example(i)} onClick={() => choose(i)}>
                     {g}
                   </button>
                 ))}
@@ -251,6 +265,7 @@ function Session({ home, progressKey, profile, onExit, onFinish }: Props & { pro
                       <button
                         className="mm-tile"
                         data-fruit={i}
+                        data-example={example(i)}
                         key={i}
                         disabled={done || selected}
                         aria-pressed={selected}
@@ -313,6 +328,7 @@ function Session({ home, progressKey, profile, onExit, onFinish }: Props & { pro
       <dialog ref={dialog} aria-label="Пауза" onCancel={() => pause(false)}>
         <div className="mm-menu">
           <strong>Пауза</strong>
+          <Difficulty {...difficulty} />
           <NarrationSettings farm audio={audio} prefs={preferences} change={changePreferences} />
           <Graphics prefs={preferences} change={changePreferences} />
           <Board

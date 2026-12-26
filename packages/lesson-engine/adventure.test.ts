@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { library } from '../../content/lessons/library'
+import { classic, library } from '../../content/lessons/library'
 import { adventure, choose, initial, resume, solved } from './adventure'
 
 it('оставляет ферму первой и не запускает неизвестный урок', () => {
@@ -7,7 +7,7 @@ it('оставляет ферму первой и не запускает неи
   expect(new Set(library.map((l) => l.id)).size).toBe(library.length)
   expect(adventure('unknown', false)).toBeNull()
 })
-for (const lesson of library.slice(1)) {
+for (const lesson of classic.slice(1)) {
   describe(lesson.title, () => {
     const school = adventure(lesson.id, false)!
     const home = adventure(lesson.id, true)!

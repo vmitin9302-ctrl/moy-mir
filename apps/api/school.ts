@@ -8,6 +8,7 @@ import { challenge, complete, mandatory, getTicket, verify, type Account as Iden
 import { calendar } from './calendar.ts'
 import { history } from './history.ts'
 import { exchange } from './exchange.ts'
+import { support } from './support.ts'
 import { cards } from './cards.ts'
 import { builder, learning, revisions } from './builder.ts'
 import { notifications } from './notifications.ts'
@@ -193,6 +194,7 @@ async function route(
       'calendar',
       'exchange',
       'cards',
+      'support',
       'revisions',
       'builder',
       'catalog',
@@ -227,6 +229,7 @@ async function route(
     }
     if (path === 'revisions') return revisions(c, actor, data)
     if (path === 'exchange') return exchange(c, actor, data)
+    if (path === 'support') return support(c, actor, data)
     if (path === 'cards') return cards(c, actor, data)
     if (path === 'builder' || path === 'catalog') return builder(c, actor, path === 'catalog', data)
     if (path === 'learning') return learning(c, actor, data)
@@ -271,7 +274,7 @@ export function schoolApi(pool: Pool): Connect.NextHandleFunction {
   const failures: number[] = []
   let working = 0
   return async (req, res, next) => {
-    if (req.url === '/') {
+    if (req.url?.split('?')[0] === '/') {
       res.writeHead(302, { Location: '/school' }).end()
       return
     }
@@ -304,7 +307,10 @@ export function schoolApi(pool: Pool): Connect.NextHandleFunction {
         ].includes(path))
     )
       return send(405)
-    if ((post || req.headers.origin) && req.headers.origin !== 'http://' + req.headers.host)
+    if (
+      (post || req.headers.origin) &&
+      req.headers.origin !== (process.env.MM_ORIGIN || 'http://' + req.headers.host)
+    )
       return send(403)
     if (
       req.headers['sec-fetch-site'] &&
@@ -362,7 +368,8 @@ export function schoolApi(pool: Pool): Connect.NextHandleFunction {
           'mm_school=' +
             result.cookie +
             '; HttpOnly; SameSite=Strict; Path=/api; Max-Age=' +
-            (result.cookie ? ttl : 0),
+            (result.cookie ? ttl : 0) +
+            (process.env.MM_ORIGIN?.startsWith('https://') ? '; Secure' : ''),
         )
       send(result.status, result.value)
     } catch (e) {

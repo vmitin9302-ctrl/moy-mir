@@ -4,8 +4,10 @@ import type { SchoolSession, Pupil } from '../../packages/contracts'
 import { photoUrl, wave, type PersonalCard } from '../../packages/lesson-engine/personal'
 import { personalCards, photograph, samples } from './cardMedia'
 import './card-editor.css'
+import CardEditorSets from './CardEditorSets'
 
 type Props = {
+  storage: string
   session?: SchoolSession
   pupil: Pupil
   demo: PersonalCard[]
@@ -14,7 +16,7 @@ type Props = {
 }
 type Form = Omit<PersonalCard, 'id' | 'version'> & { id?: number; version?: number }
 const empty: Form = { phrase: '', photo: null, pcm: null }
-export default function CardEditor({ session, pupil, demo, saveDemo, expire }: Props) {
+export default function CardEditor({ session, pupil, demo, storage, saveDemo, expire }: Props) {
   const [items, list] = useState<PersonalCard[]>(demo)
   const [form, edit] = useState<Form>(empty)
   const [error, warn] = useState('')
@@ -179,6 +181,7 @@ export default function CardEditor({ session, pupil, demo, saveDemo, expire }: P
         Они видны в занятии, в том числе на общей доске. Используйте только материалы, которые можно
         показывать группе.
       </p>
+      <CardEditorSets storage={storage} session={session} child={pupil.child} expire={expire} />
       <div className="learn-cols">
         <div className="panel">
           <label>

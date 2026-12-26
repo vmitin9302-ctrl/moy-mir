@@ -1,4 +1,5 @@
-// No account data, cache or request interception in the school worker.
+// The cache allowlist contains the public login shell and public learning resources only.
+importScripts('/sw.js')
 self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification('Мой мир', {

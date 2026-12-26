@@ -1,0 +1,545 @@
+/* Shared pilot theme. Lessons and the AAC board have independent contrast themes. */
+body:has(main.mm) {
+  background: radial-gradient(ellipse at 92% 0, #e5f3ea80, transparent 52rem), #f5f7f6;
+}
+main.mm.hub,
+main.mm.admin,
+main.mm.school-access,
+main.mm.gate,
+main.mm.mfa-page {
+  --ink: #18384b;
+  --slate: #425f70;
+  --jade: #056e61;
+  --hair: #d4e2df;
+  --lift: 0 1px 3px #183c4e08, 0 8px 30px #1b524c09;
+  --wash: #ddf3e8;
+  --heading: #155456;
+  --tint: #e4f4ef;
+  font-size: clamp(16px, 1.22vw, 19px);
+}
+main.mm.hub[data-role='parent'] {
+  --heading: #075e54;
+  --tint: #fff3de;
+}
+main.mm.hub:is(
+    [data-role='psychologist'],
+    [data-role='tutor'],
+    [data-role='speech'],
+    [data-role='expert']
+  ) {
+  --heading: #3f416b;
+  --tint: #edeafa;
+}
+main.mm.hub:not(.school-access),
+main.mm.admin:not(.school-access) {
+  max-width: 1536px;
+  padding-inline: clamp(16px, 3vw, 52px);
+}
+main.mm.hub[data-role='start'] {
+  max-width: 1336px;
+}
+.mm .lp-filters label > svg {
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.mm .lp-filters label {
+  display: flex;
+  align-items: center;
+}
+.mm .hub-grid,
+.mm .hub-page,
+.mm .demo-grid {
+  min-width: 0;
+}
+.hub-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.1em;
+}
+main.mm.hub > header,
+main.mm.admin > header {
+  border-bottom: 1px solid #cedfda;
+  padding-block: 0.85em;
+  margin-bottom: 1.2em;
+}
+main.mm.hub > .top,
+main.mm.admin > .top {
+  background:
+    radial-gradient(circle at 82% -70%, #ffffff15 0 22%, transparent 22.4%),
+    radial-gradient(circle at 94% 143%, #ffffff12 0 18%, transparent 18.4%),
+    linear-gradient(107deg, var(--heading), #1a4357);
+  padding: 1em 1.5em;
+  color: white;
+  border-radius: 1.28em;
+  gap: 1em;
+  min-height: 5em;
+  margin-bottom: 1em;
+}
+main.mm:is(.hub, .admin) > .top h1 {
+  margin: 0;
+  letter-spacing: -0.035em;
+  color: white;
+  font-size: clamp(24px, 2.1vw, 34px);
+}
+main.mm.hub > .top .switch {
+  max-width: 100%;
+  align-items: stretch;
+  gap: 0.35em;
+  max-height: 10em;
+  overflow: auto;
+  padding: 0.38em;
+  flex-wrap: wrap;
+  scrollbar-width: thin;
+}
+.mm .top .pupil-search {
+  flex-basis: 100%;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5em 0.8em;
+  background: white;
+  border-radius: 0.8em;
+  border: 0;
+  font: inherit;
+}
+main.mm.hub > .top button:not([aria-pressed='true']) {
+  background: #ffffff18;
+  color: #fff;
+}
+main.mm.hub > .top button[aria-pressed='true'] {
+  background: #fff;
+  color: var(--heading);
+  box-shadow: 0 3px 12px #042d3836;
+}
+main.mm.hub > .top button small {
+  color: inherit;
+}
+.mm.hub > .island-entry {
+  margin: 0.75em 0 1em;
+  min-height: 54px;
+  border-radius: 1em;
+  padding: 0.45em 1em;
+  background: #e6f2ee;
+  border: 1px solid #bddbd1;
+  color: #15534e;
+}
+.mm.hub > .island-entry:hover {
+  background: #d0ede2;
+}
+.hub-trail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65em;
+  align-items: center;
+  justify-content: flex-start;
+  margin: 0.12em 0 1em;
+  min-height: 2.6em;
+  border-bottom: 1px solid var(--hair);
+  padding-bottom: 0.81em;
+  font-size: 0.96em;
+}
+.hub-trail span:first-child {
+  font-weight: 850;
+  color: var(--heading);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.48em;
+}
+.hub-trail span + span {
+  color: var(--slate);
+  border-left: 1px solid #adcac1;
+  padding-left: 0.72em;
+}
+.hub-trail time {
+  margin-left: auto;
+  color: var(--slate);
+  font-size: 0.94em;
+}
+.hub-trail time:first-letter {
+  text-transform: uppercase;
+}
+.mm.hub .sections,
+.mm.admin > nav {
+  margin: 0;
+  gap: 0.42em;
+  background: white;
+  border-radius: 1.2em;
+  padding: 0.55em;
+  box-shadow: var(--lift);
+  border: 1px solid var(--hair);
+}
+main.mm.admin > nav {
+  margin: 1em 0;
+}
+main.mm.hub .sections button,
+main.mm.admin > nav button {
+  font-weight: 750;
+  border-radius: 0.85em;
+  min-width: 0;
+  min-height: 46px;
+  box-shadow: none;
+  border: 1px solid transparent;
+  font-size: 0.94em;
+  line-height: 1.26;
+  gap: 0.64em;
+  padding: 0.7em 0.8em;
+}
+main.mm.hub .sections button[aria-pressed='true'],
+main.mm.admin > nav button[aria-pressed='true'] {
+  color: #06554e;
+  background: #d8f0e7;
+  border-color: #c2e5d6;
+  font-weight: 900;
+}
+.mm .hub-page :where(form, article, section, div) {
+  min-width: 0;
+}
+.mm.hub .desk {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: clamp(14px, 1.6vw, 30px);
+}
+.mm.hub .desk > div > h2:first-child {
+  margin-top: 0.32em;
+}
+.mm.hub .desk .panel,
+.mm.admin section.panel {
+  padding: clamp(14px, 1.38vw, 26px);
+}
+.mm.hub .desk button.tile {
+  background: linear-gradient(118deg, var(--tint), white);
+  border: 1px solid #c1dbd5;
+  box-shadow: 0 2px 0 #cce5df;
+}
+.mm .assign-class {
+  margin: 0.75em 0 1.4em;
+  background: #eef3fb;
+  color: #194661;
+  border: 1px solid #d7e2f0;
+  border-radius: 1em;
+  padding: 0.1em 1.2em;
+}
+.mm .assign-class summary {
+  padding: 0.9em 0;
+  cursor: pointer;
+  font-weight: 800;
+}
+.mm .assign-class[open] {
+  padding-bottom: 1em;
+}
+.mm .assign-class p {
+  margin-top: 0;
+}
+.mm.hub .an-trend li:focus-visible {
+  outline: 3px solid #225cd4;
+  outline-offset: 4px;
+}
+.mm.hub .an-trend li:is(:hover, :focus-visible) > div {
+  background: #dceee9;
+}
+.mm.hub .an-trend li > div i {
+  background: linear-gradient(160deg, #168979, #106469);
+  border-radius: 8px 8px 2px 2px;
+}
+.mm.hub .an-summary > div,
+.mm .an-columns .panel,
+.mm .schedule-day {
+  border-radius: 1em;
+}
+.mm.hub .an-summary > div:nth-child(even) {
+  background: #ffefda;
+}
+.mm.hub .an-summary > div:nth-child(3) {
+  background: #eae9fa;
+}
+.mm.hub .notice-banner {
+  background: #fff1cb;
+  border-radius: 1em;
+  padding: 0.65em 1em;
+  display: flex;
+  gap: 0.6em;
+  flex-wrap: wrap;
+}
+.mm.hub .hub-page > p[role='status']:not(.success) {
+  padding: 1em;
+  border-radius: 1em;
+  background: #ebf7f1;
+  font-weight: 700;
+}
+.mm.hub .hub-page :where(input, textarea, select) {
+  min-width: 0;
+  max-width: 100%;
+}
+.mm.hub .hub-page button:not(.mm-lesson button):not(.farm-hit) {
+  overflow-wrap: anywhere;
+}
+.mm .panel input:disabled,
+.mm .panel select:disabled {
+  cursor: not-allowed;
+}
+.mm[aria-busy='true'] {
+  cursor: progress;
+}
+.mm.hub .hub-page :is(button, input, summary, textarea, select) {
+  scroll-margin-block: 6em 3em;
+}
+.mm.hub .roles button,
+.mm .panel,
+.mm .mobile-options,
+.mm .tile {
+  box-shadow: var(--lift);
+}
+.mm.hub .roles button.teacher {
+  border-top: 4px solid #4dba98;
+}
+.mm.hub .roles button.parent {
+  border-top: 4px solid #ffb570;
+}
+.mm.hub .roles button.expert {
+  border-top: 4px solid #a99ddd;
+}
+.mm.school-access .practice-without-login {
+  margin: 1.4em auto 0.6em;
+  min-height: 46px;
+  border: 1px solid #bddbd1;
+  background: white;
+  border-radius: 0.9em;
+  padding: 0.5em 1.18em;
+}
+.mm.school-access .mobile-options,
+.mm.hub .mobile-options {
+  border: 1px solid #dae8e5;
+  background: #ffffffba;
+  border-radius: 1em;
+}
+.mm.hub .hero.entry-art {
+  background: linear-gradient(115deg, #fff1cf, #fff6da);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 42% 58%;
+  min-height: clamp(336px, 29vw, 416px);
+  border-radius: 1.85em;
+}
+.mm.hub .hero.entry-art > div {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: center;
+  padding: 1.8em 0.2em 1.8em 10%;
+  max-width: none;
+}
+.mm.hub .hero.entry-art .welcome-art {
+  position: absolute;
+  right: 0;
+  width: 59%;
+  min-width: 0;
+  max-width: none;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 54%;
+  mask-image: linear-gradient(to right, transparent, #000 16%);
+  z-index: -1;
+}
+.mm.hub .hero.entry-art h1 {
+  margin: 0.22em 0;
+  font-size: clamp(42px, 4.45vw, 66px);
+  line-height: 1.02;
+  letter-spacing: -0.05em;
+}
+.mm.hub .hero.entry-art p {
+  max-width: 34ch;
+  font-size: 1.1em;
+  margin: 0.8em 0;
+}
+.mm .hero.entry-art .island-entry {
+  margin: 1.18em 0 0;
+  background: #076c61;
+  box-shadow: 0 4px #084e4d;
+  font-size: 1.1em;
+  border: 0;
+  min-height: 58px;
+  border-radius: 1em;
+  gap: 0.7em;
+  display: flex;
+  padding: 0.6em 1em;
+}
+.mm .hero.entry-art .island-entry:hover {
+  background: #075750;
+}
+.mm.school-access .school-welcome {
+  background: linear-gradient(#fff0ca, #fff9eb);
+}
+.mm.school-access .school-welcome .welcome-art {
+  object-fit: cover;
+  mask-image: linear-gradient(transparent, #000 13%);
+  width: 100%;
+  max-width: none;
+  height: 61%;
+  right: 0;
+  object-position: center 58%;
+}
+@media (min-width: 1160px) {
+  .hub-grid {
+    grid-template-columns: 13.5em minmax(0, 1fr);
+    align-items: start;
+    gap: 1.65em;
+  }
+  main.mm.hub .hub-grid .switch.sections {
+    display: grid;
+    grid-template-columns: 100%;
+    grid-auto-rows: auto;
+    gap: 0.16em;
+    position: sticky;
+    top: 0.75em;
+    max-height: calc(100dvh - 1.5em);
+    overflow: auto;
+    scrollbar-width: thin;
+    align-content: start;
+  }
+  main.mm.hub .sections button {
+    justify-content: flex-start;
+    text-align: left;
+    width: 100%;
+    gap: 0.8em;
+  }
+}
+@media (max-width: 1159px) {
+  .mm.hub .hub-grid .switch.sections {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  }
+  .mm.hub .hub-grid .switch.sections button {
+    justify-content: start;
+    text-align: left;
+  }
+}
+@media (max-width: 940px) {
+  main.mm.hub .desk {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mm.hub .hero.entry-art {
+    grid-template-columns: 46% 54%;
+    min-height: 300px;
+  }
+  .mm.hub .hero.entry-art .welcome-art {
+    width: 56%;
+  }
+  .mm.hub .hero.entry-art > div {
+    padding-inline: 6% 0;
+  }
+  .mm.hub .hero.entry-art h1 {
+    font-size: clamp(34px, 4.6vw, 43px);
+  }
+}
+@media (max-width: 740px) {
+  main.mm.hub,
+  main.mm.admin {
+    font-size: 16px;
+  }
+  main.mm.hub > .top,
+  main.mm.admin > .top {
+    padding: 0.9em 0.85em;
+    gap: 0.65em;
+  }
+  main.mm.hub > .top .switch {
+    margin: 0;
+    padding: 0.1em;
+    gap: 0.38em;
+    flex-basis: 100%;
+  }
+  main.mm.hub .hub-grid .switch.sections {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow: auto;
+    justify-content: start;
+    gap: 0.3em;
+    align-items: stretch;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+    padding: 0.5em;
+    position: sticky;
+    top: 0;
+    z-index: 3;
+  }
+  main.mm.hub .sections button {
+    justify-content: center;
+    text-align: center;
+    font-size: 15px;
+    scroll-snap-align: start;
+    padding: 0.64em 0.82em;
+    min-width: max-content;
+    flex: 0 0 auto;
+  }
+  .hub-trail {
+    font-size: 14px;
+    gap: 0.38em 0.65em;
+  }
+  .hub-trail time {
+    margin-left: 0;
+  }
+  .mm.hub .hero.entry-art {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    min-height: 0;
+  }
+  .mm.hub .hero.entry-art > div {
+    padding: 1.2em 1.15em 1.4em;
+    order: 1;
+    margin: 0;
+    align-self: stretch;
+  }
+  .mm.hub .hero.entry-art .welcome-art {
+    position: relative;
+    inset: auto;
+    display: block;
+    order: 2;
+    width: 100%;
+    height: auto;
+    mask-image: linear-gradient(transparent, #000 12%);
+    margin-top: -1.4em;
+  }
+  .mm.hub .hero.entry-art .island-entry {
+    width: 100%;
+    font-size: 1em;
+    justify-content: center;
+    margin-top: 0.8em;
+  }
+  .mm.school-access .school-welcome .welcome-art {
+    height: 100%;
+    width: 62%;
+    mask-image: linear-gradient(to right, transparent, #000 21%);
+    object-position: 52% center;
+  }
+  main.mm.hub .hero.entry-art p {
+    font-size: 1em;
+  }
+  .mm.hub .hero.entry-art br {
+    display: none;
+  }
+  .mm.hub .hero.entry-art h1 {
+    font-size: clamp(29px, 7.2vw, 38px);
+  }
+  .mm.hub .roles button {
+    border-top-width: 1px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mm:not(.mm-quiet) .hub-grid .sections button,
+  .mm .roles button,
+  .mm .primary {
+    transition:
+      background-color 0.16s ease,
+      box-shadow 0.18s ease;
+  }
+}
+@media print {
+  .hub-grid {
+    display: block;
+  }
+  .mm.hub .hub-grid .switch.sections,
+  .mm .mobile-options,
+  .mm .practice-without-login {
+    display: none;
+  }
+}

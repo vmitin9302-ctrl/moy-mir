@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg'
 import { normalizeMedia } from './media.ts'
 import type { Identity } from './diary.ts'
+import { validSets, emptySelection } from '../../packages/contracts/communication.ts'
 const positive = (value: unknown) =>
   Number.isInteger(value) && Number(value) > 0 && Number(value) < 2147483647
 export async function cards(c: PoolClient, user: Identity, data?: unknown) {
@@ -11,7 +12,37 @@ export async function cards(c: PoolClient, user: Identity, data?: unknown) {
   const scope = [user.id, user.school, child]
   await c.query("SELECT set_config('mm.account',$1,true)", [String(user.id)])
   const where = 'account=$1 AND school=$2 AND child=$3'
-  if (kind !== 'list') {
+  async function selection() {
+    return (
+      (await c.query('SELECT groups,version FROM communication_sets WHERE ' + where, scope)).rows[0] ??
+      emptySelection()
+    )
+  }
+  if (kind === 'sets' || kind === 'saveSets') {
+    if (Object.keys(data).some((k) => !['child', 'kind', 'groups', 'version'].includes(k)))
+      return { status: 400 }
+    if (kind === 'saveSets') {
+      const { groups } = data as Record<string, unknown>
+      if (!validSets(groups) || !(version === 0 || positive(version))) return { status: 400 }
+      const values = [...scope, JSON.stringify(groups)]
+      const result =
+        version === 0
+          ? await c.query(
+              'INSERT INTO communication_sets(account,school,child,groups) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING',
+              values,
+            )
+          : await c.query(
+              'UPDATE communication_sets SET groups=$4,version=version+1 WHERE ' +
+                where +
+                ' AND version=$5',
+              [...values, version],
+            )
+      if (!result.rowCount) return { status: 409 }
+      await c.query("INSERT INTO audit(account,event) VALUES ($1,'cards.sets')", [user.id])
+    }
+    return { status: 200, value: await selection() }
+  }
+  if (kind !== 'list' && kind !== 'pack') {
     const create = kind === 'save' && id === undefined && version === undefined
     if (!create && (!positive(id) || !positive(version))) return { status: 400 }
     let result
@@ -69,12 +100,10 @@ export async function cards(c: PoolClient, user: Identity, data?: unknown) {
       scope,
     )
   ).rows
-  return {
-    status: 200,
-    value: rows.map((row) => ({
-      ...row,
-      photo: row.photo?.toString('base64') ?? null,
-      pcm: row.pcm?.toString('base64') ?? null,
-    })),
-  }
+  const items = rows.map((row) => ({
+    ...row,
+    photo: row.photo?.toString('base64') ?? null,
+    pcm: row.pcm?.toString('base64') ?? null,
+  }))
+  return { status: 200, value: kind === 'pack' ? { items, selection: await selection() } : items }
 }

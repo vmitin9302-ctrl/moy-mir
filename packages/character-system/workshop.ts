@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { lightRig } from './garden'
+import { finishLessonPiece, panelGlaze } from './surfaces'
 import { cadence } from './cadence'
 import { focus } from './focus'
 import { disposeModel, workshopProps } from './dioramas'
@@ -14,7 +15,7 @@ const quad = new T.Vector2()
 
 // These meshes sit behind the tangible pieces. Their extents follow the same
 // native controls used for mouse, keyboard, touch, a board and the flat version.
-function furnishings() {
+function furnishings(lite: boolean) {
   const tile = new RoundedBoxGeometry(2, 2, 2, 3, 0.255)
   const materials = new Map<number, T.MeshStandardMaterial>()
   const plane = new T.PlaneGeometry(2, 2)
@@ -23,7 +24,8 @@ function furnishings() {
   const ctx = surface.getContext('2d')!
   const tint = ctx.createRadialGradient(48, 48, 0, 48, 48, 48)
   tint.addColorStop(0, '#fff')
-  tint.addColorStop(0.51, '#ffffff82')
+  tint.addColorStop(0.21, '#ffffffce')
+  tint.addColorStop(0.51, '#ffffff60')
   tint.addColorStop(1, '#ffffff00')
   ctx.fillStyle = tint
   ctx.fillRect(0, 0, 96, 96)
@@ -31,13 +33,16 @@ function furnishings() {
   const shade = new T.MeshBasicMaterial({
     color: 0x412431,
     map,
-    opacity: 0.46,
+    opacity: 0.54,
     transparent: true,
     depthWrite: false,
   })
   function tone(color: number) {
-    if (!materials.has(color))
-      materials.set(color, new T.MeshStandardMaterial({ color, roughness: 0.57 }))
+    if (!materials.has(color)) {
+      const material = new T.MeshStandardMaterial({ color, roughness: 0.54 })
+      if (!lite) panelGlaze(material)
+      materials.set(color, material)
+    }
     return materials.get(color)!
   }
   return {
@@ -93,7 +98,12 @@ export function mount(
   canvas.dataset.quality = level
   canvas.dataset.lesson = id
   const assets = workshopProps(id, level),
-    props = furnishings()
+    props = furnishings(lite)
+  function build(key: string) {
+    const view = assets.build(key)
+    if (!lite) finishLessonPiece(view.root)
+    return view
+  }
   const motion = makeMotion(state)
   let closed = false,
     raf = 0,
@@ -160,7 +170,7 @@ export function mount(
   function fit(event: Event) {
     const { source, item } = (event as CustomEvent<{ source: HTMLButtonElement; item: string }>).detail
     clearPart()
-    const view = assets.build(item)
+    const view = build(item)
     const from = rectOf(source.querySelector('svg')!, canvas.getBoundingClientRect())
     scene.add(view.root)
     flying = { view, from, start: time, part: item, scene: state.scene }
@@ -274,7 +284,7 @@ export function mount(
         item = undefined
       }
       if (!item) {
-        item = { ...assets.build(key), key, born: time, hover: 0, shadow: props.shadow() }
+        item = { ...build(key), key, born: time, hover: 0, shadow: props.shadow() }
         items.set(node, item)
         scene.add(item.root, item.shadow)
       }
@@ -310,7 +320,7 @@ export function mount(
       const sh = coin ? 0.68 : 1
       shadow.visible = !/^(tracks|ring|tree|road)/.test(key)
       shadow.position.set(box.x + size * 0.04, box.y - size * (coin ? 0.72 : 0.825), 13)
-      shadow.scale.set(1.11 * size * sh, 0.217 * size * sh, 1)
+      shadow.scale.set((main ? 1.18 : 1.03) * size * sh, (main ? 0.24 : 0.17) * size * sh, 1)
       if (button?.style.transform.includes('translateX')) root.position.z = 24
       if (shape) arrival = box
       if (!choice && !key.startsWith('paint:') && !coin) rendered.push(key)
@@ -353,9 +363,9 @@ export function mount(
       const { x, y, w, h } = rectOf(node, frame)
       const selected = node.matches('.mm-tile:has(> svg),.now')
       const purse = node.matches('.purchase-purse')
-      const edge = Math.min(0.065, h * 0.021)
-      face.material = props.tone(selected ? 0xd9ffeb : purse ? 0x994931 : 0xfff9e8)
-      rim.material = props.tone(selected ? 0x147864 : purse ? 0x844023 : 0xda9858)
+      const edge = Math.min(0.086, h * 0.028)
+      face.material = props.tone(selected ? 0xd9ffeb : purse ? 0x994931 : 0xfffbed)
+      rim.material = props.tone(selected ? 0x147864 : purse ? 0x844023 : 0xd88a4e)
       face.position.set(x, y, 10)
       face.scale.set(w / 2, h / 2, 0.174)
       rim.position.set(x, y - edge, 9.77)

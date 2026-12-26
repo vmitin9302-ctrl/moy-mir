@@ -1,0 +1,54 @@
+.mm .mobile-options {
+  font-size: 0.96em;
+  border-radius: 1em;
+  background: #eef8f7;
+  padding: 0.4em 1em;
+  margin: 0.75em auto;
+  color: #153e50;
+}
+.mobile-options summary,
+.mobile-options button,
+.mobile-row {
+  display: flex;
+  gap: 0.48em;
+  align-items: center;
+  min-height: 48px;
+  font-weight: 800;
+  cursor: pointer;
+  flex-wrap: wrap;
+}
+.mm .mobile-options button {
+  border: 0;
+  background: #075d58;
+  color: white;
+  padding: 0.58em 1.2em;
+  border-radius: 1em;
+}
+.mobile-options p {
+  max-width: 67ch;
+}
+.mobile-options [role='status']:not(:empty) {
+  display: block;
+  margin: 1em auto;
+}
+.mm .mobile-options form {
+  display: flex;
+  gap: 0.7em;
+  flex-wrap: wrap;
+  margin-top: 0.7em;
+}
+.mm .mobile-options input {
+  width: 100%;
+}
+.net-note {
+  border-radius: 1em;
+  color: #4e380e;
+  background: #fff0b8;
+  padding: 0.6em 1em;
+}
+@media (display-mode: standalone) {
+  body {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+      env(safe-area-inset-left);
+  }
+}

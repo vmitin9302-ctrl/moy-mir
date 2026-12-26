@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { ChevronLeft, X, LayoutGrid, Map, Play, Settings2, CloudSun } from 'lucide-react'
-import { library } from '../../content/lessons/library'
+import { ChevronLeft, X, LayoutGrid, Map, Play, Settings2 } from 'lucide-react'
+import { library, worlds, type WorldId } from '../../content/lessons/library'
+import { worldPics, toyPic } from '../../packages/character-system/worlds'
 import { LessonMini } from './Studio'
 import {
   loadPreferences,
@@ -9,22 +10,30 @@ import {
   type Preferences,
 } from '../../packages/lesson-engine/preferences'
 import Graphics from '../../packages/lesson-engine/Graphics'
-import AAC from '../../packages/lesson-engine/AAC'
+import AAC, { Help } from '../../packages/lesson-engine/AAC'
 import '../../packages/lesson-engine/lesson.css'
 import fox from '../../art/characters/luchik/quiet.webp'
 import './island.css'
 
 const Theatre = lazy(() => import('../../packages/character-system/Theatre'))
-const locations: [string, string[]][] = [
-  ['Волшебный лес', ['seasons', 'habitats', 'compare']],
-  ['Весёлая ферма', ['harvest']],
-  ['Домик букв', ['letters']],
-  ['Город цифр', ['counting', 'market', 'travel']],
-  ['Космическая станция', ['shapes']],
-  ['Мастерская творчества', ['palette']],
-  ['Домик эмоций', ['emotions', 'routine']],
-  ['Остров отдыха', ['reef']],
+const places: WorldId[] = [
+  'forest',
+  'farm',
+  'letters',
+  'numbers',
+  'space',
+  'studio',
+  'feelings',
+  'calm',
+  'sea',
+  'jobs',
+  'home',
+  'transport',
 ]
+const locations: [string, string[]][] = places.map((key) => [
+  worlds[key],
+  library.filter((item) => item.worldId === key).map((item) => item.id),
+])
 export default function Island({
   storage,
   open,
@@ -133,6 +142,7 @@ export default function Island({
           Назад
         </button>
         <h1>Остров приключений</h1>
+        <Help rate={prefs.rate} volume={prefs.volume} voice={prefs.voice} />
         <button onClick={() => pick(-1)} aria-label="Пауза и настройки">
           <Settings2 />
         </button>
@@ -163,7 +173,23 @@ export default function Island({
               onPointerEnter={() => (cursor.current = i)}
               onPointerLeave={() => (cursor.current = -1)}
             >
-              {flat && (i === 7 ? <CloudSun /> : <LessonMini id={ids[0]} />)}
+              {flat && (
+                <svg className="world-still" aria-hidden="true" viewBox="0 0 216 120">
+                  <image
+                    href={worldPics[places[i]]}
+                    width="216"
+                    height="120"
+                    preserveAspectRatio="xMidYMid slice"
+                  />
+                  <image
+                    href={toyPic(library.find((item) => item.id === ids[0])!.object)}
+                    x="59"
+                    y="9"
+                    width="98"
+                    height="102"
+                  />
+                </svg>
+              )}
               <span>{name}</span>
             </button>
           ))}
@@ -181,7 +207,8 @@ export default function Island({
           <h2>{selected?.[0] ?? 'Пауза'}</h2>
           {section === 7 && (
             <p>
-              Можно отдохнуть здесь. Расслабь плечи, подыши спокойно. Когда захочешь, поиграй с рыбкой.
+              Можно отдохнуть здесь. Расслабь плечи, подыши спокойно. Выбирай занятие, когда будешь
+              готов.
             </p>
           )}
           {section === 7 && (
@@ -198,9 +225,12 @@ export default function Island({
             </button>
           )}
           {list.map((l) => (
-            <button key={l.id} className="arch-start" onClick={() => open(l.id)}>
+            <button key={l.id} className="arch-start" aria-label={l.title} onClick={() => open(l.id)}>
               <LessonMini id={l.id} />
-              <strong>{l.title}</strong>
+              <span>
+                <strong>{l.title}</strong>
+                {l.draft && <small>Черновик</small>}
+              </span>
               <Play />
             </button>
           ))}

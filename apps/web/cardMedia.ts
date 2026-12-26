@@ -1,10 +1,20 @@
 import { base64, type PersonalCard } from '../../packages/lesson-engine/personal'
 import type { SchoolSession } from '../../packages/contracts'
+import type { Selection } from '../../packages/contracts/communication'
+import { packagedSets } from '../../packages/lesson-engine/personal'
 export async function personalCards(
   session: SchoolSession,
   child: number,
-  action: object = { kind: 'list' },
+  action?: object,
 ): Promise<PersonalCard[]> {
+  if (action) return cardCommand(session, child, action)
+  const pack: { items: PersonalCard[]; selection: Selection } = await cardCommand(session, child, {
+    kind: 'pack',
+  })
+  packagedSets.set(pack.items, pack.selection.groups)
+  return pack.items
+}
+export async function cardCommand<T>(session: SchoolSession, child: number, action: object): Promise<T> {
   const r = await fetch('/api/cards', {
     method: 'POST',
     headers: {

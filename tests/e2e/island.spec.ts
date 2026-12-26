@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { library } from '../../content/lessons/library'
 const tap = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click()
-test('На острове открываются все 13 уроков, режим графики сохраняется после выхода', async ({
+test('На острове открываются все 100 уроков, режим графики сохраняется после выхода', async ({
   page,
 }) => {
   test.setTimeout(85000)
@@ -11,7 +11,7 @@ test('На острове открываются все 13 уроков, реж�
   await tap(page, 'Остров приключений')
   await expect(page.locator('.arch-map canvas')).toBeVisible({ timeout: 15000 })
   const places = page.locator('.arch-place')
-  await expect(places).toHaveCount(8)
+  await expect(places).toHaveCount(12)
   for (const [width, height] of [
     [360, 800],
     [390, 844],
@@ -41,7 +41,7 @@ test('На острове открываются все 13 уроков, реж�
   }
   expect(found.sort()).toEqual(library.map((l) => l.title).sort())
   await tap(page, 'Карточки')
-  await expect(page.locator('.arch-list .arch-place')).toHaveCount(8)
+  await expect(page.locator('.arch-list .arch-place')).toHaveCount(12)
   await tap(page, 'Карта')
   await tap(page, 'Весёлая ферма')
   await tap(page, 'Поможем Тоше собрать урожай')
@@ -62,7 +62,7 @@ test('На острове открываются все 13 уроков, реж�
   await page.getByLabel('Фоновые эффекты').uncheck()
   await expect(page.locator('.farm-layer canvas')).toHaveCount(0)
   await tap(page, 'Выйти из урока')
-  await expect(page.locator('.arch-list .arch-place')).toHaveCount(8)
+  await expect(page.locator('.arch-list .arch-place')).toHaveCount(12)
   await tap(page, 'Назад')
   await tap(page, 'Остров приключений')
   await expect(page.locator('.arch-map')).toHaveCount(0)
@@ -79,7 +79,7 @@ test('Без WebGL остров и ферма остаются интеракт�
   })
   await page.goto('/')
   await tap(page, 'Остров приключений')
-  await expect(page.locator('.arch-list .arch-place')).toHaveCount(8)
+  await expect(page.locator('.arch-list .arch-place')).toHaveCount(12)
   await tap(page, 'Весёлая ферма')
   await tap(page, 'Поможем Тоше собрать урожай')
   await tap(page, 'Дальше')

@@ -1,0 +1,71 @@
+import { test, expect } from '@playwright/test'
+import { randomUUID } from 'node:crypto'
+import { createSchool } from './fixture'
+test('Личные наборы и словарь без сети на общей доске', async ({ page, context }) => {
+  const invite = await createSchool('Собеседники', true)
+  const code = await invite('sets.' + randomUUID(), 'teacher', '0,1')
+  const password = randomUUID()
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const click = async (...names: string[]) => {
+    for (const name of names) await button(name).click()
+  }
+  await page.goto('/school')
+  await click('Первый вход')
+  await page.getByLabel('Код приглашения').fill(code)
+  await page.getByLabel('Новый пароль').fill(password)
+  await page.getByLabel('Повторите пароль').fill(password)
+  await click('Активировать', 'Личные карточки')
+  const sets = page.locator('.card-sets summary')
+  await sets.click()
+  await click('Я хочу пить')
+  await page.getByRole('combobox', { name: 'Тема словаря' }).selectOption('clothes')
+  await click('Мне нужна шапка')
+  await page.setViewportSize({ width: 360, height: 800 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+  await click('Сохранить наборы')
+  await expect(page.getByText('Наборы сохранены.')).toBeVisible()
+  await page.locator('.card-sets').screenshot({ path: 'test-results/aac-sets.png' })
+  await click('Илья')
+  await expect(sets).toContainText('выбрано 0')
+  await page.reload()
+  await click('Личные карточки')
+  await expect(sets).toContainText('выбрано 2')
+  await click('Дневник')
+  await page.getByText('Открыть урок').click()
+  await click('Начать урок')
+  await expect(button('Позвать взрослого')).toBeVisible()
+  await context.setOffline(true)
+  await click('Позвать взрослого')
+  const help = page.getByRole('dialog', { name: 'Просьба о помощи' })
+  await expect(help).toBeVisible()
+  await expect(help.getByRole('status')).toHaveText('Помоги мне, пожалуйста')
+  await page.screenshot({ path: 'test-results/aac-help.png' })
+  await page.keyboard.press('Escape')
+  await click('Карточки общения', 'Мои наборы', 'Мне нужна шапка')
+  await expect(page.locator('.mm-aac [role=status]')).toHaveText('Мне нужна шапка')
+  await click('Словарь')
+  await expect(page.locator('.aac-library button')).toHaveCount(16)
+  await click('Напитки')
+  await expect(page.locator('.aac-picture-grid button')).toHaveCount(13)
+  for (const width of [360, 390, 768, 1366, 1920, 3840]) {
+    await page.setViewportSize({ width, height: Math.max(800, Math.floor((width * 9) / 16)) })
+    expect(
+      await page
+        .locator('.mm-aac[open] .aac-tabs button')
+        .evaluateAll((buttons) => buttons.every((el) => el.clientWidth + 1 >= el.scrollWidth)),
+    ).toBe(true)
+    expect(
+      await page.locator('.mm-aac[open]').evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+    ).toBe(true)
+  }
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.screenshot({ path: 'test-results/aac-mobile.png' })
+  await click('Я хочу молоко')
+  await expect(page.locator('.mm-aac [role=status]')).toHaveText('Я хочу молоко')
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.locator('.mm-aac').evaluate((d) => (d.scrollTop = 0))
+  await page.screenshot({ path: 'test-results/aac-library.png' })
+  await page.getByLabel('Поиск по словарю').fill('ТЕплое')
+  await expect(button('Я хочу тёплое питьё')).toBeVisible()
+  await context.setOffline(false)
+})

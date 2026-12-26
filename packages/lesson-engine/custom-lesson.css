@@ -477,3 +477,24 @@
     min-width: 0;
   }
 }
+
+.custom-lesson .custom-stage .mm-paper .script-stage {
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 43em);
+  min-width: 0;
+  height: clamp(146px, 23dvh, 360px);
+  flex-shrink: 0;
+  border-radius: 1.1em;
+  overflow: hidden;
+  justify-self: center;
+  margin: 0 auto;
+}
+.custom-lesson[data-magnify='true'] .custom-stage .mm-paper .script-stage {
+  height: clamp(208px, 32dvh, 510px);
+}
+.custom-lesson .custom-line {
+  font-weight: 700;
+  font-size: 1em;
+  margin: 0.16em auto;
+}

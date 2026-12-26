@@ -37,11 +37,12 @@ export function mount(
     shades = new T.Group()
   scene.add(fox, tractor, trees, bin, shades)
   const weave = factory.batch(bin)
-  basket(weave)
+  const removeCane = basket(weave, lite ? undefined : bin)
   const releaseBin = weave.finish()
   const shade = factory.batch(shades)
   shade.shadow(0, 0, 1.45, 1.2)
   shade.shadow(0.04, 0.1, 0.95, 0.73)
+  for (const side of [-1, 1]) shade.shadow(side * 0.265, 0.103, 0.367, 0.416)
   const freeShade = shade.finish()
   const tyres = new T.Group()
   scene.add(tyres)
@@ -68,6 +69,7 @@ export function mount(
     framed = -1,
     station = -1
   const clean = [darken, releaseBin, freeShade, freeTyres]
+  if (removeCane) clean.push(removeCane)
   let rustle: ReturnType<typeof foliage> | undefined
   let wind: ReturnType<typeof pasture> | undefined, unplant: (() => void) | undefined
   let spin: ReturnType<typeof bindWheels>
@@ -151,8 +153,12 @@ export function mount(
     wind = pasture(scene, factory, width, lite)
     unplant?.()
     const b = factory.batch(trees)
-    appleTree(b, span, scale)
-    unplant = b.finish()
+    const bark = appleTree(b, span, scale, lite ? undefined : trees)
+    const leaves = b.finish()
+    unplant = () => {
+      leaves()
+      bark?.()
+    }
     rustle = foliage(trees)
     bin.position.set(0, 0.018, 17.8)
     bin.scale.setScalar(Math.min(1.4, width * 0.109))

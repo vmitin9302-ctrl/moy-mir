@@ -74,12 +74,13 @@
   display: grid;
   flex: 1;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-template-rows: repeat(2, 1fr);
+  grid-template-rows: repeat(3, 1fr);
 }
 .arch-map {
-  min-height: max(29em, 40vw);
+  box-sizing: border-box;
+  min-height: max(30em, 39vw);
   background: radial-gradient(ellipse, #88e8d2 40%, #52cbe1 73%, #329dd1);
-  padding: 7vh 5.6% 5vh;
+  padding: min(6vh, 4vw) 5.6% min(5.3vh, 4vw);
 }
 .arch-map canvas {
   position: absolute;
@@ -136,7 +137,8 @@
   overflow-wrap: anywhere;
 }
 .arch-list .arch-place svg {
-  width: 72%;
+  width: 98%;
+  border-radius: 1.18em;
   height: 7em;
   max-width: 10em;
 }
@@ -195,6 +197,13 @@
   height: 3.4em;
   flex: none;
 }
+.arch-start small {
+  display: block;
+  font-size: 0.77em;
+  font-weight: 600;
+  opacity: 0.89;
+}
+.arch-start > span,
 .arch-start strong {
   flex: 1;
 }
@@ -209,10 +218,10 @@
   .arch-map,
   .arch-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: repeat(4, 1fr);
+    grid-template-rows: repeat(6, 1fr);
   }
   .arch-map {
-    min-height: max(42em, 120vw);
+    min-height: max(60em, 170vw);
     padding: 2.65em 4.8% 1.65em;
   }
   .arch-map .arch-place span {
@@ -304,6 +313,13 @@
   width: 5em;
   height: 5em;
 }
+.arch-start small {
+  display: block;
+  font-size: 0.77em;
+  font-weight: 600;
+  opacity: 0.89;
+}
+.arch-start > span,
 .arch-start strong {
   min-width: 0;
   overflow-wrap: anywhere;

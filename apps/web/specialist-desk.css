@@ -1,0 +1,278 @@
+.support-desk,
+.support-plans,
+.support-assign,
+.support-report,
+.support-guide {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: #143851;
+}
+.mm .support-desk h2,
+.mm .support-assign h3,
+.mm .support-plans h3 {
+  display: flex;
+  gap: 0.55em;
+  align-items: center;
+  margin: 0.35em 0;
+}
+.mm .support-desk p,
+.mm .support-assign p,
+.mm .support-plans p {
+  max-width: none;
+  font-size: 16px;
+  margin: 12px 0;
+}
+.mm .support-assign,
+.mm .support-plans {
+  margin-top: 16px;
+}
+.support-guide dl {
+  margin: 0.75em 0;
+}
+.support-guide dt {
+  color: #08675e;
+  font-weight: 850;
+  font-size: 15px;
+  margin: 0.78em 0 0.1em;
+}
+.support-guide dd {
+  margin: 0;
+  line-height: 1.42;
+}
+.support-tags,
+.support-pages {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.support-tags span,
+.support-row summary b {
+  font-size: 14px;
+  border-radius: 12px;
+  font-weight: 850;
+  padding: 5px 10px;
+  background: #deeffb;
+  color: #1b4a70;
+}
+.support-tags [data-verified='true'] {
+  color: #065949;
+  background: #dcf7e8;
+}
+.support-tags [data-verified='false'] {
+  color: #774009;
+  background: #ffedcd;
+}
+.support-filters,
+.support-review,
+.support-dates {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.support-filters {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 18px 0;
+}
+.support-review {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+}
+.mm .support-review .panel {
+  display: block;
+}
+.support-review h3 {
+  margin-top: 0;
+  font-size: 1.4em;
+}
+.support-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  max-height: 78dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+}
+.mm .support-list button {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  background: white;
+  color: #123957;
+  padding: 14px 18px;
+  justify-content: start;
+  width: 100%;
+  border-radius: 15px;
+  border: 1px solid #c8dbda;
+}
+.mm .support-list button[aria-pressed='true'] {
+  color: white;
+  background: #106862;
+}
+.mm .support-list button small {
+  font-size: 14px;
+  font-weight: 650;
+  color: inherit;
+}
+.mm .support-desk label,
+.mm .support-assign label,
+.mm .support-plans form label,
+.mm .support-report label {
+  min-width: 0;
+  display: block;
+  font-size: 15px;
+  font-weight: 800;
+}
+.mm
+  :is(.support-desk, .support-assign, .support-plans, .support-report)
+  :is(select, input:not([type='checkbox']), textarea) {
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  border: 1px solid #98b3b9;
+  border-radius: 12px;
+  font-size: 16px;
+  min-height: 46px;
+  background: white;
+  color: #142f46;
+  padding: 10px;
+}
+.mm .support-dates input {
+  padding: 7px;
+}
+.mm label.support-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.mm .support-check input[type='checkbox'] {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  accent-color: #076459;
+}
+.mm :is(.support-desk, .support-assign, .support-plans) form {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 12px;
+}
+.mm :is(.support-guide, .support-row, .support-assign) small {
+  font-size: 15px;
+  color: #385669;
+  line-height: 1.38;
+}
+.support-method,
+.support-row {
+  padding: 14px;
+  background: #f4f8f8;
+  border: 1px solid #d9e7e4;
+  border-radius: 16px;
+}
+.support-method summary,
+.support-row summary {
+  font-weight: 850;
+  cursor: pointer;
+  color: #095e5c;
+}
+.support-method[open] summary {
+  margin-bottom: 14px;
+}
+.support-row {
+  margin-top: 14px;
+}
+.support-row summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.support-row summary:after {
+  content: '＋';
+  font-size: 1.45em;
+}
+.support-row[open] summary:after {
+  content: '−';
+}
+.support-row summary span {
+  flex: 1 1 15em;
+  display: grid;
+  gap: 3px;
+}
+.support-row .back {
+  margin-top: 12px;
+}
+.support-pages {
+  justify-content: space-between;
+  border-top: 1px solid #d9e7e4;
+  padding: 10px 18px;
+}
+.support-report {
+  border: none;
+  border-radius: 24px;
+  width: min(94vw, 780px);
+  padding: 22px;
+  max-height: 93dvh;
+}
+.support-report::backdrop {
+  background: #122c44ab;
+}
+.support-level {
+  display: grid;
+  grid-template-columns: minmax(8em, 1fr) minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+}
+.support-level progress {
+  width: 100%;
+  accent-color: #076459;
+}
+@media (max-width: 850px) {
+  .support-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 690px) {
+  .support-review,
+  .support-dates {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .support-list {
+    max-height: 38dvh;
+  }
+  .mm .support-filters {
+    gap: 7px;
+  }
+  .support-report {
+    padding: 16px;
+  }
+}
+@media print {
+  /* Remove the rest of the workspace from the printed page flow, including notes. */
+  body:has(.support-report[open])
+    :not(:has(.support-report[open]), .support-report[open], .support-report[open] *) {
+    display: none !important;
+  }
+  body:has(.support-report[open]) .support-report[open] {
+    position: absolute;
+    inset: 0 auto auto 0;
+    max-height: none;
+    height: auto;
+    padding: 0;
+    overflow: visible;
+    width: 100%;
+    max-width: none;
+    box-shadow: none;
+    border: none;
+    margin: 0;
+  }
+  .support-report[open] p {
+    break-inside: avoid;
+  }
+  .support-report[open] button,
+  .support-report::backdrop {
+    display: none !important;
+  }
+}

@@ -42,3 +42,80 @@
   margin-top: 8px;
   flex-wrap: wrap;
 }
+.mm .card-editor .card-sets {
+  margin: 0 0 18px;
+  min-width: 0;
+}
+.card-sets summary {
+  font-weight: 850;
+  cursor: pointer;
+  color: #085958;
+}
+.card-sets summary svg {
+  vertical-align: middle;
+}
+.mm .card-editor .card-sets-filter {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.mm .card-editor .card-sets-filter :is(input, select) {
+  min-width: 0;
+  width: 100%;
+  font-size: 16px;
+  min-height: 46px;
+}
+.mm .card-editor .card-set-grid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(min(142px, 100%), 1fr));
+  margin: 12px 0;
+  padding: 6px;
+  max-height: 54dvh;
+  overflow: auto;
+}
+.mm .card-editor .card-set-grid button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  white-space: normal;
+  text-align: center;
+  padding: 10px;
+  justify-content: center;
+  border: 2px solid #deebe7;
+  border-radius: 16px;
+  min-height: 100px;
+  overflow-wrap: anywhere;
+  background: white;
+  color: #193950;
+  font-size: 16px;
+}
+.mm .card-editor .card-set-grid button[aria-pressed='true'] {
+  background: #e4f6ec;
+  border-color: #087566;
+  color: #084640;
+}
+.mm .card-editor .card-set-grid button > svg {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  color: #087566;
+}
+.mm .card-editor .card-set-grid .aac-picture svg {
+  width: 80%;
+  height: 80%;
+}
+@media (max-width: 680px) {
+  .mm .card-editor .card-sets-filter {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mm .card-editor .card-set-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .mm .card-editor .card-set-grid button {
+    padding: 7px;
+  }
+}

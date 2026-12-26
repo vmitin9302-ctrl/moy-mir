@@ -4,7 +4,18 @@ import { AnimationMixer, Vector3, Box3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 // Exercise the exported skins in the actual runtime, without a WebGL context.
-for (const id of ['luchik', 'tosha']) {
+for (const id of [
+  'luchik',
+  'tosha',
+  'sonya',
+  'plyusha',
+  'pryg',
+  'bip',
+  'murchik',
+  'shurshik',
+  'iskorka',
+  'ponya',
+]) {
   const root = new URL('../../art/characters/' + id + '/', import.meta.url)
   const raw = await readFile(new URL(id + '.glb', root))
   const meta = JSON.parse(await readFile(new URL('asset.json', root), 'utf8'))

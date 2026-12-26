@@ -193,3 +193,210 @@
   overflow-wrap: anywhere;
   min-width: 0;
 }
+.mm-lesson .mm-bar button.aac-help:not(.farm-hit),
+.archipelago header button.aac-help,
+.theatre button.aac-help:not(.farm-hit) {
+  background: #ffdb85;
+  color: #152c49;
+  min-width: var(--target, 48px);
+  min-height: var(--target, 48px);
+  padding-inline: 0.6em;
+}
+.aac-help svg {
+  flex: none;
+}
+.mm-lesson[data-board='true'] .mm-bar button.aac-help:not(.farm-hit) span {
+  display: none;
+}
+.aac-request {
+  box-sizing: border-box;
+  text-align: center;
+  width: min(93vw, 28rem);
+  color: #122e47;
+  padding: 1.6rem;
+  border: none;
+  border-radius: 1.7rem;
+  background: #fffbeb;
+  font:
+    700 20px/1.28 'Nunito Variable',
+    sans-serif;
+}
+.aac-request::backdrop {
+  background: #0a283cc4;
+}
+.aac-request svg {
+  background: #ffe39e;
+  border-radius: 50%;
+  padding: 1em;
+  width: 4em;
+  height: 4em;
+}
+.aac-request strong {
+  display: block;
+  font-size: 1.5em;
+  font-weight: 950;
+}
+.aac-request button {
+  width: 100%;
+  min-height: 56px;
+  border-radius: 1rem;
+  background: #07635e;
+  color: white;
+  border: none;
+  cursor: pointer;
+  font: inherit;
+}
+.aac-request button:focus-visible {
+  outline: 4px solid #2757ba;
+  outline-offset: 3px;
+}
+@media (max-width: 1100px) {
+  button.aac-help span {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
+  .mm-lesson .mm-bar:has(.aac-help) {
+    gap: 4px;
+    padding-inline: 6px;
+    flex-wrap: wrap;
+  }
+  .mm-lesson .mm-bar:has(.aac-help) .mm-track {
+    min-width: 0;
+    flex: 1;
+  }
+}
+.theatre .theatre-aac {
+  flex-direction: row;
+  gap: 0.36em;
+  align-items: center;
+  justify-content: center;
+}
+.theatre .theatre-aac button.aac-help:not(.farm-hit) {
+  background: #ffdb85;
+  color: #152c49;
+}
+.mm-aac .aac-picture,
+.card-editor .aac-picture {
+  background: #d6f5eb;
+  color: #064f50;
+  display: inline-grid;
+  place-items: center;
+  width: 2.4em;
+  height: 2.4em;
+  border-radius: 0.8em;
+  flex: none;
+}
+.aac-picture:is([data-group='food'], [data-group='requests'], [data-group='home'], [data-group='help']) {
+  background: #ffdfbf;
+  color: #863710;
+}
+.aac-picture:is([data-group='emotion'], [data-group='refuse'], [data-group='health']) {
+  background: #ffdbdc;
+  color: #912d43;
+}
+.aac-picture:is([data-group='family'], [data-group='rest'], [data-group='toys']) {
+  background: #e4dcff;
+  color: #462782;
+}
+.aac-picture:is([data-group='drink'], [data-group='school'], [data-group='transport']) {
+  background: #ceeaff;
+  color: #194e78;
+}
+.mm-lesson .mm-aac button .aac-picture svg,
+.card-editor .aac-picture svg {
+  display: block;
+  width: 79%;
+  height: 79%;
+  color: inherit;
+}
+.mm-lesson .mm-aac .aac-library label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.7em;
+  margin: 0.55em 0;
+}
+.mm-lesson .mm-aac .aac-library input {
+  font: inherit;
+  min-height: 48px;
+  border: 2px solid #779397;
+  border-radius: 0.85em;
+  background: white;
+  color: #142f47;
+  flex: 1;
+  min-width: 6em;
+  padding: 0.3em 0.6em;
+}
+.mm-lesson .mm-aac .aac-library input:focus-visible {
+  outline: 4px solid #2844bd;
+  outline-offset: 2px;
+}
+.mm-lesson .mm-aac .aac-library button.aac-back:not(.farm-hit) {
+  min-height: 48px;
+  width: 100%;
+  margin-bottom: 0.6em;
+}
+.mm-lesson .mm-aac section div.aac-picture-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(8.2em, 42%), 1fr));
+}
+.mm-lesson .mm-aac .aac-picture-grid button:not(.farm-hit) {
+  padding: 0.55em 0.28em;
+  background: #f2f7f7;
+  min-height: 6.1em;
+}
+.mm-lesson .mm-aac .aac-picture-grid .aac-picture {
+  width: 3.1em;
+  height: 3.1em;
+}
+.mm-lesson .mm-aac .aac-library h2 {
+  margin-top: 0.58em;
+}
+@media (max-width: 500px) {
+  .mm-lesson .mm-aac .aac-tabs button:not(.farm-hit) {
+    min-height: 48px;
+  }
+  .mm-lesson .mm-aac .aac-library input {
+    width: 100%;
+    flex-basis: 100%;
+  }
+}
+
+/* Keep the complete word inside a single hit area even with all six tabs. */
+.mm-lesson .mm-aac .aac-tabs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(7.6em, 45%), 1fr));
+  gap: 0.48em;
+}
+.mm-lesson .mm-aac .aac-tabs button:not(.farm-hit) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  line-height: 1.18;
+}
+.mm-lesson .mm-aac .aac-tabs button:last-child:nth-child(odd) {
+  grid-column: auto;
+}
+@media (max-width: 480px) {
+  .mm-lesson .mm-aac .aac-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mm-lesson .mm-aac .aac-tabs button:last-child:nth-child(odd) {
+    grid-column: 1/-1;
+  }
+  .mm-lesson .mm-aac .aac-library label {
+    gap: 0.19em;
+  }
+  .mm-lesson .mm-aac .aac-library button.aac-back:not(.farm-hit) {
+    margin-bottom: 0.35em;
+  }
+  .mm-lesson .mm-aac .aac-library h2 {
+    margin-block: 0.3em;
+  }
+}
+@media (max-width: 680px) {
+  .mm-lesson .mm-aac .aac-picture-grid button:not(.farm-hit) {
+    font-size: 0.95em;
+    hyphens: auto;
+  }
+}

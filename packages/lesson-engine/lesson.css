@@ -1,6 +1,13 @@
 .mm-lesson * {
   box-sizing: border-box;
 }
+.mm-lesson button[data-example='true']:not(:focus-visible) {
+  outline: 0.16em dashed currentColor;
+  outline-offset: -0.22em;
+}
+.mm-lesson > .mm-bar:first-child {
+  flex-wrap: wrap;
+}
 .mm-lesson {
   --ink: #153c57;
   --sea: #096e69;

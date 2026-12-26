@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, CircleUserRound, KeyRound, LogOut, X } from 'luc
 import { QRCodeSVG } from 'qrcode.react'
 import { roles, type SchoolSession } from '../../packages/contracts'
 import './school.css'
+import { OfflineTools } from './Mobile'
 import { WelcomeArt } from './Studio'
 
 type Mode = 'login' | 'activate' | 'reset' | 'change'
@@ -454,6 +455,16 @@ export function School({ children }: { children: (actions: SchoolActions) => Rea
           )}
         </section>
       </div>
+      <button
+        className="back practice-without-login"
+        onClick={() => {
+          location.hash = 'practice'
+          location.reload()
+        }}
+      >
+        Заниматься без входа
+      </button>
+      <OfflineTools />
       <footer>Используйте только тестовые профили и отдельный пароль для этой версии.</footer>
     </main>
   )

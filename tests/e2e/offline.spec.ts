@@ -17,7 +17,7 @@ test('повторение без сети в собранном приложе�
   await expect(page.locator('canvas')).toHaveCount(0)
   await page.getByRole('button', { name: 'Выйти из урока' }).click()
   await page.getByRole('button', { name: 'Остров приключений' }).click()
-  await page.getByRole('button', { name: 'Домик букв' }).click()
+  await page.getByRole('button', { name: 'Королевство букв' }).click()
   await page.getByRole('button', { name: 'Звуки и буквы' }).click()
   await page.getByRole('button', { name: 'Буква М' }).click()
   await page.getByRole('button', { name: 'Пауза и настройки' }).click()

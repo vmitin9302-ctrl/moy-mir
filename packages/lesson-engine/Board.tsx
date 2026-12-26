@@ -43,7 +43,7 @@ export default function Board({ enabled, change, left, changeLeft }: Props) {
       if (!(e.target instanceof Element)) return
       const button = e.target.closest('button')
       if (!button || button.closest('dialog')) return
-      if (!button.matches('.mm-paper button, .mm-bottom .mm-primary, .farm-hit')) return
+      if (!button.matches('.mm-paper button, .pi-card button, .mm-bottom .mm-primary, .farm-hit')) return
       if (repeated(button, e as PointerEvent)) {
         e.preventDefault()
         e.stopPropagation()

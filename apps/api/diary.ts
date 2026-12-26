@@ -30,7 +30,12 @@ export type Identity = {
   password_hash: string | null
 }
 
-export async function diary(c: PoolClient, user: Identity, action?: Omit<Action, 'role'>) {
+export async function diary(
+  c: PoolClient,
+  user: Identity,
+  action?: Omit<Action, 'role'>,
+  batch = false,
+): Promise<{ status: number; value?: unknown[] }> {
   if (!allowed[user.role]?.length) return { status: 403 }
   await c.query("SELECT set_config('mm.account',$1,true)", [String(user.id)])
   if (action !== undefined) {
@@ -45,6 +50,46 @@ export async function diary(c: PoolClient, user: Identity, action?: Omit<Action,
     )
       return { status: 403 }
     const { child, kind, body, assignment, replyTo, editId } = action
+    if (action.classTask !== undefined) {
+      if (
+        user.role !== 'teacher' ||
+        action.classTask !== true ||
+        kind !== 'task' ||
+        batch ||
+        replyTo ||
+        editId ||
+        action.attachments
+      )
+        return { status: 403 }
+      // Resolve by the actual pupil and school. Neither class ids nor a recipient list come from the client.
+      const { rows } = await c.query(
+        `SELECT p.child FROM pupils p JOIN classes g ON g.id=p.class_id AND g.school=p.school
+       WHERE p.school=$1 AND NOT p.archived AND NOT g.archived AND p.class_id=(SELECT class_id FROM pupils WHERE school=$1 AND child=$2 AND NOT archived)
+       ORDER BY p.child FOR SHARE OF p,g`,
+        [user.school, child],
+      )
+      if (!rows.length || !rows.every((r) => user.children.includes(r.child))) return { status: 403 }
+      const visible = await c.query(
+        'SELECT child FROM membership WHERE school=$1 AND account=$2 AND child=ANY($3::integer[]) AND active ORDER BY child FOR SHARE',
+        [user.school, user.id, rows.map((r) => r.child)],
+      )
+      if (visible.rowCount !== rows.length) return { status: 403 }
+      await c.query('SAVEPOINT class_assignment')
+      for (const pupil of rows) {
+        const issued = await diary(
+          c,
+          user,
+          { ...action, classTask: undefined, child: pupil.child },
+          true,
+        )
+        if (issued.status !== 200) {
+          await c.query('ROLLBACK TO SAVEPOINT class_assignment')
+          return issued
+        }
+      }
+      await c.query('RELEASE SAVEPOINT class_assignment')
+      return diary(c, user)
+    }
     if (typeof body !== 'string' || !body.trim() || body.length > 1000 || body.includes('\0'))
       return { status: 400 }
     let category =
@@ -158,6 +203,7 @@ export async function diary(c: PoolClient, user: Identity, action?: Omit<Action,
       await c.query('INSERT INTO audit(account,event) VALUES($1,$2)', [user.id, 'journal.' + kind])
     }
   }
+  if (batch) return { status: 200 }
   const { rows } = await c.query(
     `SELECT e.id,e.child,e.lesson,CASE WHEN e.kind='task' AND NOT EXISTS(SELECT 1 FROM entries r WHERE r.school=e.school AND r.child=e.child AND r.assignment=e.id) THEN e.custom END AS custom,e.kind,e.body,e.assignment,a.role, e.category,e.visibility,e.reply_to AS "replyTo", e.author=$3 AS mine,
   ARRAY(SELECT json_build_object('id',f.id,'name',f.name,'mime',f.mime,'size',octet_length(f.content))

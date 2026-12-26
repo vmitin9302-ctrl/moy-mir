@@ -5,7 +5,18 @@ import { AnimationMixer, LoopOnce, Vector3 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 
-for (const id of ['luchik', 'tosha']) {
+for (const id of [
+  'luchik',
+  'tosha',
+  'sonya',
+  'plyusha',
+  'pryg',
+  'bip',
+  'murchik',
+  'shurshik',
+  'iskorka',
+  'ponya',
+]) {
   const url = new URL('../../art/characters/' + id + '/' + id + '.web.glb', import.meta.url)
   const raw = await readFile(url)
   assert.ok(!/[a-z]:[\\/]Users[\\/]|\/home\/|\/Users\//i.test(raw.toString('latin1')))
@@ -95,7 +106,9 @@ for (const id of ['luchik', 'tosha']) {
   } else {
     const feet = [skin('foot1'), skin('foot-1')]
     const floor = feet[0].bottom()
-    for (const name of ['happy', 'celebrate', 'walk', 'run', 'sit', 'stand_up']) {
+    for (const name of id === 'luchik'
+      ? ['happy', 'celebrate', 'walk', 'run', 'sit', 'stand_up']
+      : ['happy', 'celebrate', 'give_hint', 'wave', 'goodbye']) {
       let error = 0
       sample(name, () => {
         const y = feet.map((foot) => foot.bottom())

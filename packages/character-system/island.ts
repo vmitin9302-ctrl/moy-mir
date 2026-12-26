@@ -144,6 +144,62 @@ function landmark(b: Kit, i: number) {
           0.426,
           j * 0.097,
         )
+      break
+    case 8:
+      put('puff', 0x3bbfc9, 0, 0.08, 0, 2, 0.205, 1.7)
+      for (const a of [-1, 1]) {
+        put('puff', 0x259d89, a * 1.42, 0.54, -0.6, 0.28, 0.62, 0.29, a * 0.32)
+        put('puff', 0x97bf44, a * 1.67, 0.74, -0.45, 0.17, 0.92, 0.15, -a * 0.26)
+      }
+      put('puff', 0xf88e34, 0.04, 1.53, 0.08, 1.1, 0.89, 0.76)
+      put('puff', coral, -0.15, 2.28, 0, 0.48, 0.29, 0.11, -0.18)
+      for (const a of [-1, 1]) put('puff', coral, -1.13, 1.5 + a * 0.31, 0, 0.5, 0.275, 0.29, a * -0.57)
+      put('puff', ivory, 0.58, 1.72, 0.665, 0.264, 0.292, 0.13)
+      put('puff', 0x32325b, 0.61, 1.74, 0.788, 0.14, 0.165, 0.07)
+      put('puff', coral, -0.18, 1.27, 0.768, 0.48, 0.25, 0.13, 0.36)
+      for (const [x, y, r] of [
+        [1.18, 2.17, 0.12],
+        [1.49, 2.49, 0.17],
+        [1.36, 2.91, 0.23],
+      ])
+        put('ring', ivory, x, y, 0, r, r, 1)
+      break
+    case 9:
+      put('block', 0x64b6b8, 0, 1, 0, 1.46, 1, 0.78)
+      for (const a of [-1, 1]) {
+        put('block', 0xaccff0, a * 0.68, 0.77, 0.81, 0.49, 0.69, 0.07)
+        put('block', ivory, a * 0.98, 0.79, 0.89, 0.045, 0.7, 0.04)
+      }
+      for (let j = -4; j <= 4; j++) {
+        put('block', j % 2 ? ivory : coral, j * 0.36, 1.96, 0.48, 0.184, 0.11, 0.97, 0, 0, 0.31)
+        put('puff', j % 2 ? ivory : coral, j * 0.36, 1.61, 1.39, 0.197, 0.192, 0.115)
+      }
+      put('post', bark, 0, 2.57, 0, 0.084, 0.35, 0.084)
+      put('puff', 0xea9d42, 0, 2.97, 0, 0.87, 0.48, 0.26)
+      for (let j = -1; j <= 1; j++) put('block', ivory, j * 0.32, 3, 0.24, 0.049, 0.22, 0.046, -0.44)
+      break
+    case 10:
+      cottage(b, 0, 0, 1.25, 0xe07352, sea)
+      put('block', bark, 0.74, 2.49, -0.33, 0.21, 0.62, 0.28)
+      for (let j = 0; j < 3; j++)
+        put('puff', ivory, 0.74 + j * 0.23, 3.13 + j * 0.275, -0.36, 0.21 + j * 0.064, 0.217, 0.208)
+      for (let j = -4; j <= 4; j++)
+        if (Math.abs(j) > 1) put('block', ivory, 0.39 * j, 0.23, 1.32, 0.129, 0.33, 0.079)
+      break
+    case 11:
+      put('block', sun, -0.25, 1.13, 0, 1.31, 0.801, 0.758)
+      for (const j of [-1, 0, 1])
+        put('block', 0x4585a7, -0.25 + j * 0.82, 1.41, 0.75, 0.36, 0.356, 0.078)
+      put('block', ivory, -0.24, 1.95, 0, 1.3, 0.107, 0.735)
+      for (const j of [-1, 1]) {
+        put('post', 0x30304c, -0.25 + j * 0.79, 0.484, 0.69, 0.362, 0.22, 0.36, 0, 0, 1.57)
+        put('puff', ivory, -0.25 + j * 0.79, 0.484, 0.91, 0.164, 0.165, 0.07)
+      }
+      put('post', bark, 1.52, 1.34, -0.2, 0.076, 1.33, 0.071)
+      put('block', 0x30304c, 1.52, 2.14, -0.19, 0.28, 0.78, 0.269)
+      for (const j of [-1, 0, 1])
+        put('puff', [0x55e6a5, sun, coral][j + 1], 1.52, 2.14 + j * 0.49, 0.086, 0.186, 0.19, 0.09)
+      break
   }
 }
 export function mountIsland(
@@ -166,7 +222,7 @@ export function mountIsland(
   const main = new T.Group(),
     wave = new T.Group()
   scene.add(main, wave)
-  const places = Array.from({ length: 8 }, (_, i) => {
+  const places = Array.from({ length: 12 }, (_, i) => {
     const place = new T.Group(),
       builder = factory.batch(place)
     landmark(builder, i)
@@ -182,7 +238,7 @@ export function mountIsland(
     const w = canvas.clientWidth,
       h = canvas.clientHeight
     const small = w < 800
-    const H = small ? 22 : 11,
+    const H = small ? 33 : 16.5,
       W = (H * w) / Math.max(1, h)
     Object.assign(cam, { left: -W * 0.5, right: W * 0.5, top: H * 0.5, bottom: -H * 0.5 })
     cam.updateProjectionMatrix()
@@ -194,23 +250,34 @@ export function mountIsland(
     const rng = stream(723)
     const n = small ? 2 : 4
     const dx = W * (small ? 0.452 : 0.222),
-      dz = (H * (small ? 0.236 : 0.421)) / Math.sin(tilt)
-    scale = Math.min(dx / 5.12, small ? 0.92 : 0.993)
-    const z0 = small ? 0.54 : 0.91
+      dz = (H * (small ? 0.157 : 0.281)) / Math.sin(tilt)
+    scale = Math.min(dx / 5.12, small ? 0.88 : 0.922)
+    const z0 = small ? 0.54 : 0.64
     const path = 0xffdc91
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 12; i++) {
       const x = ((i % n) - (n - 1) * 0.5) * dx,
-        z = (Math.floor(i / n) - (8 / n - 1) * 0.5) * dz + z0
+        z = (Math.floor(i / n) - (12 / n - 1) * 0.5) * dz + z0
       const group = places[i].place
       group.position.set(x, 0, z)
       group.scale.setScalar(scale)
-      const r = dx * (0.471 + 0.047 * rng()),
-        d = dz * (0.468 + 0.047 * rng())
+      const r = dx * (0.412 + 0.034 * rng()),
+        d = dz * (0.41 + 0.031 * rng())
       for (const [dy, bump, c] of [
         [-0.64, 0.66, 0x60dbd4],
         [-0.61, 0.49, 0xffecc8],
-        [-0.411, 0.23, 0x8ec53e],
-        [-0.388, 0.032, i % 2 === 0 ? 0xa6d74a : 0xa7dc58],
+        [-0.411, 0.23, 0x72ad5b],
+        [
+          -0.388,
+          0.032,
+          i === 8
+            ? 0x59cdcf
+            : i === 7
+              ? 0xffd785
+              : [
+                  0x8acb62, 0xacd361, 0xf2c374, 0xa0cf6d, 0xb9b0e3, 0xf7cb7b, 0x99d6ad, 0xffcf9e,
+                  0x96dbbd, 0x90ce80, 0xafd96b, 0xb2d691,
+                ][i],
+        ],
       ]) {
         put('puff', c, x, dy, z, r + bump, 0.442, d + bump)
       }
@@ -229,7 +296,7 @@ export function mountIsland(
           )
         }
       }
-      if (i + n < 8) {
+      if (i + n < 12) {
         for (let k = 0; k < 10; k++)
           put(
             'block',
@@ -295,7 +362,7 @@ export function mountIsland(
       const hot = k === hover.current
       const f = hot ? 1.09 : 1
       place.scale.setScalar(T.MathUtils.lerp(place.scale.x, f * scale, 0.15))
-      place.rotation.y = 0.13 * Math.sin(k * 1.72) + (hot ? 0.061 * Math.sin(t * 0.003) : 0)
+      place.rotation.y = 0.247 * Math.sin(k * 1.72) + (hot ? 0.061 * Math.sin(t * 0.003) : 0)
     })
     renderer.render(scene, cam)
   }

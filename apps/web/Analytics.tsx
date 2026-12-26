@@ -104,7 +104,12 @@ function Results({ data }: { data: Report }) {
                   ? date(point.start)
                   : date(point.start) + ' — ' + date(point.end)
               return (
-                <li key={point.start} title={span}>
+                <li
+                  key={point.start}
+                  title={span}
+                  tabIndex={0}
+                  aria-label={span + ' · ' + (score ? 'Средний балл ' : 'Посещаемость ') + show(value)}
+                >
                   <b>{show(value)}</b>
                   <div aria-hidden="true">
                     <i style={{ height: ((value ?? 0) * 100) / (score ? 5 : 100) + '%' }} />

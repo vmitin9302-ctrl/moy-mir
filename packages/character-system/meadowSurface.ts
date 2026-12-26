@@ -72,22 +72,47 @@ function blades(width: number) {
     if (Math.abs(x - center) < radius - 0.03 || Math.abs(x) > width * 0.51) continue
     if (z > 13 && z < 20 && Math.abs(x) < 0.43 * width && Math.abs(x) > 0.14 * width) continue
     const h = (0.035 + random() * 0.094) * (z < 4 ? 0.65 : 1),
-      w = 0.19 * h
+      w = 0.163 * h
     tone.setHex([0x7bc646, 0xb9dd64, 0x81c143, 0xaada61, 0x67b646][i % 5])
     for (let j = -1; j <= 1; j++) {
       const x0 = x + j * w
+      const lean = (j * 0.61 + random() * 0.31) * h
+      const left = x0 - w,
+        right = x0 + w,
+        middle = x0 + lean * 0.24
+      const apex = h * (1.17 - 0.26 * Math.abs(j))
+      // Leaf blades bend outward from a dark crease at the base.
       positions.push(
-        x0 - w,
+        left,
         0.002,
         z,
-        x0 + w,
+        right,
         0.002,
         z,
-        x0 + (j * 0.55 + random() * 0.35) * h,
-        h * (1.16 - 0.28 * Math.abs(j)),
-        z + 0.02,
+        middle + 0.76 * w,
+        0.61 * apex,
+        z + 0.014,
+        middle + 0.76 * w,
+        0.61 * apex,
+        z + 0.014,
+        middle - 0.76 * w,
+        0.61 * apex,
+        z + 0.014,
+        left,
+        0.002,
+        z,
+        middle - 0.76 * w,
+        0.61 * apex,
+        z + 0.014,
+        middle + 0.76 * w,
+        0.61 * apex,
+        z + 0.014,
+        x0 + lean,
+        apex,
+        z + 0.037,
       )
-      for (const f of [0.67, 0.67, 1.25]) colors.push(tone.r * f, tone.g * f, tone.b * f)
+      for (const f of [0.54, 0.61, 1.06, 1.06, 0.88, 0.54, 0.88, 1.06, 1.33])
+        colors.push(tone.r * f, tone.g * f, tone.b * f)
     }
   }
   const g = new T.BufferGeometry()
@@ -103,6 +128,14 @@ export function lawn(scene: T.Scene, width: number, lite: boolean) {
   const meadow = (x: number, z: number) => {
     const c = new T.Color(0xc9e472).lerp(new T.Color(0x51b556), Math.min(1, (z + 10) / 34))
     c.multiplyScalar(0.94 + 0.058 * Math.sin(z * 0.67 + x * 0.32) + 0.05 * Math.sin(z * 1.4 + x * 0.4))
+    const distance = Math.abs(x) / Math.max(1, width)
+    const shade = T.MathUtils.smoothstep(distance, 0.26, 0.54)
+    const canopy = Math.max(
+      0,
+      Math.sin(x * 1.07 + Math.cos(z * 0.88)) * 0.4 + Math.cos(z * 0.63 + x * 0.17) * 0.47 + 0.32,
+    )
+    c.lerp(new T.Color(0x2a965d), Math.min(0.43, (0.19 + 0.24 * canopy) * shade))
+    c.multiplyScalar(1 - 0.19 * canopy * shade)
     return c
   }
   for (let i = 0; i < plane.attributes.position.count; i++) {
@@ -114,7 +147,15 @@ export function lawn(scene: T.Scene, width: number, lite: boolean) {
     colors.push(c.r, c.g, c.b)
   }
   plane.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-  const grass = new T.Mesh(plane, new T.MeshStandardMaterial({ vertexColors: true, map, roughness: 1 }))
+  const grass = new T.Mesh(
+    plane,
+    new T.MeshStandardMaterial({ vertexColors: true, map, roughness: 0.97 }),
+  )
+  // Reuse the seeded height texture for tiny, mip-filtered roughness variation.
+  if (map) {
+    grass.material.bumpMap = map
+    grass.material.bumpScale = 0.086
+  }
   grass.position.z = 10
   grass.receiveShadow = true
   const sand = new T.PlaneGeometry(1, 1, 24, 150).rotateX(-Math.PI / 2)
@@ -129,7 +170,7 @@ export function lawn(scene: T.Scene, width: number, lite: boolean) {
     const edge = T.MathUtils.smoothstep(Math.abs(u), 0.895, 1)
     // Muted ruts blend into the grass verge.
     const groove = Math.exp(-Math.pow((Math.abs(u) - 0.6) * 7.5, 2))
-    const clay = new T.Color(0xffbd76).lerp(meadow(x, z), edge * 0.86)
+    const clay = new T.Color(0xffc482).lerp(meadow(x, z), edge * 0.86)
     clay.multiplyScalar(1 - 0.115 * groove - 0.074 * edge + 0.065 * (random() - 0.5))
     tracks.push(clay.r, clay.g, clay.b)
     sand.attributes.uv.setXY(i, x * 0.242, z * 0.242)
@@ -137,6 +178,11 @@ export function lawn(scene: T.Scene, width: number, lite: boolean) {
   }
   sand.setAttribute('color', new T.Float32BufferAttribute(tracks, 3))
   const path = new T.Mesh(sand, new T.MeshStandardMaterial({ vertexColors: true, map, roughness: 1 }))
+  if (map) {
+    path.material.bumpMap = map
+    path.material.bumpScale = 0.048
+    path.material.roughness = 0.891
+  }
   path.receiveShadow = true
   const parts = [grass, path, ...(lite ? [] : [blades(width)])]
   scene.add(...parts)

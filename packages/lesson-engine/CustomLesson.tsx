@@ -1,15 +1,14 @@
+import type { SpeechWord } from '../character-system/expression'
 import { useNarration, NarrationSettings } from './Narration'
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import luchik from '../../art/characters/luchik/quiet.webp'
-import tosha from '../../art/characters/tosha/quiet.webp'
-import forest from './workshop/habitats.webp'
-import sea from './workshop/reef.webp'
-import space from './workshop/shapes.webp'
+import PilotWorld from '../character-system/PilotWorld'
+import { actorId, toys } from '../contracts/scenery'
+import { worldPics as backgrounds } from '../character-system/worlds'
 import bird from './workshop/bird.webp'
 import rabbit from './workshop/rabbit0.webp'
 import fish from './workshop/fish.webp'
 import carrot from './workshop/carrot.webp'
-import { Fox, Tractor } from '../character-system/Meadow'
+
 import { ArrowRight, Check, Lightbulb, Maximize, Pause, Play, RotateCcw, Volume2, X } from 'lucide-react'
 import {
   loadPreferences,
@@ -19,7 +18,7 @@ import {
   type Preferences,
 } from './preferences'
 import { nextScene, type Created } from '../contracts/builder'
-import AAC from './AAC'
+import AAC, { Help } from './AAC'
 import Graphics from './Graphics'
 import Board from './Board'
 import { photoUrl } from './personal'
@@ -28,7 +27,7 @@ import './lesson.css'
 import './custom-lesson.css'
 
 const richArt = createContext(false)
-const backgrounds = { forest, sea, space }
+
 const art = import.meta.glob<string>('./custom-art/*.webp', {
   eager: true,
   query: '?url',
@@ -205,8 +204,13 @@ function Player({
     } else dialog.current?.close()
   }, [paused])
 
+  const [recordedWord, setRecordedWord] = useState<SpeechWord | null>(null)
   const audio = useNarration(
-    done ? praise : scene.question + (feedback ? ' ' + feedback : prefs.simple ? ' ' + hint : ''),
+    done
+      ? praise
+      : (scene.line ? scene.line + '. ' : '') +
+          scene.question +
+          (feedback ? ' ' + feedback : prefs.simple ? ' ' + hint : ''),
     paused,
     prefs,
     lesson.hero === 'tractor' ? 'tractor' : 'fox',
@@ -304,6 +308,7 @@ function Player({
           <Pause />
           <span>Пауза</span>
         </button>
+        <Help rate={prefs.rate} volume={prefs.volume} voice={prefs.voice} pause={() => pause(true)} />
         <div
           className="mm-track"
           role="progressbar"
@@ -374,27 +379,43 @@ function Player({
             <small>
               <PictureText text={lesson.title} />
             </small>
+            {scene.line && <p className="custom-line">{scene.line}</p>}
             <h1 ref={heading} tabIndex={-1} aria-label={scene.question}>
               <PictureText text={scene.question} />
             </h1>
-            {(scene.photo || scene.pcm || (lesson.hero && lesson.hero !== 'none')) && (
+            {(scene.prop || (lesson.hero && lesson.hero !== 'none')) && (
+              <div
+                key={'stage-' + index}
+                className="script-stage"
+                role={scene.prop ? 'img' : undefined}
+                aria-label={scene.prop ? toys[scene.prop.toy] : undefined}
+              >
+                <PilotWorld
+                  world={lesson.world ?? 'forest'}
+                  hero={actorId(lesson.hero)}
+                  paused={paused}
+                  reduced={reduce || prefs.gentle || !rich}
+                  action={done ? 'success' : feedback ? 'hint' : 'idle'}
+                  gesture={
+                    done || feedback
+                      ? undefined
+                      : scene.action === 'still'
+                        ? 'idle'
+                        : scene.action === 'jump'
+                          ? 'happy'
+                          : scene.action
+                  }
+                  jump={scene.action === 'jump'}
+                  speaking={!!recordedWord || audio.speaking}
+                  speechWord={recordedWord ?? audio.word}
+                  prefs={prefs}
+                  object={scene.prop?.toy}
+                  placement={scene.prop}
+                />
+              </div>
+            )}
+            {(scene.photo || scene.pcm) && (
               <div className="custom-illustration">
-                {!scene.photo && lesson.hero && lesson.hero !== 'none' && (
-                  <div key={index} className="custom-hero" data-action={scene.action} aria-hidden>
-                    {rich ? (
-                      <img
-                        src={lesson.hero === 'tractor' ? tosha : luchik}
-                        onError={() => setFallback(true)}
-                        alt=""
-                        draggable={false}
-                      />
-                    ) : lesson.hero === 'tractor' ? (
-                      <Tractor />
-                    ) : (
-                      <Fox />
-                    )}
-                  </div>
-                )}
                 {scene.photo && (
                   <img className="custom-photo" src={photoUrl(scene.photo)} alt={scene.alt} />
                 )}
@@ -407,6 +428,7 @@ function Player({
                       volume={prefs.volume}
                       paused={paused}
                       onPlay={audio.stop}
+                      onWord={setRecordedWord}
                     />
                   </div>
                 )}

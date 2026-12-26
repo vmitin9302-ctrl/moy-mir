@@ -1,5 +1,15 @@
-import { PersonalCards, photoUrl, wave } from './personal'
+import { PersonalCards, photoUrl, wave, packagedSets, demoSets } from './personal'
+import {
+  byId,
+  dictionary,
+  findCards,
+  groupNames,
+  vocabulary,
+  type Picture,
+} from '../contracts/communication'
+import { AACPicture } from './AACPicture'
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { createPortal, flushSync } from 'react-dom'
 import {
   BookOpen,
   Pencil,
@@ -127,7 +137,8 @@ const starts: Card[] = [
   ['Я не хочу', ThumbsDown],
 ]
 type Props = { rate?: number; volume?: number; voice?: string; onOpen?: () => void }
-type Mode = 'personal' | 'quick' | 'build' | 'saved'
+type Mode = 'personal' | 'quick' | 'build' | 'saved' | 'dictionary' | 'sets'
+const cardByText = new Map<string, Picture>(vocabulary.map((card) => [card.text, card]))
 
 // Share only display and sound flags between screens for the current pupil.
 // Phrases, favorites and recordings stay in the active panel.
@@ -152,8 +163,78 @@ export default function AAC(props: Props) {
   return <Cards key={profile} {...props} storage={profile ? profile + ':aac' : ''} />
 }
 
+// Put the request above (and outside) the lesson's own pause dialog. Nothing is
+// sent over the network; the learner shows the card to the adult beside them.
+export function Help({ pause, rate = 0.9, volume = 0.7, voice }: Props & { pause?: () => void }) {
+  const panel = useRef<HTMLDialogElement>(null)
+  const profile = useContext(AACProfile)
+  const speech = useRef<SpeechSynthesisUtterance | null>(null)
+  function stop() {
+    if (speech.current) {
+      window.speechSynthesis?.cancel()
+      speech.current = null
+    }
+  }
+  useEffect(() => stop, [])
+  function request() {
+    if (pause) flushSync(pause)
+    panel.current?.showModal()
+    const flags = readFlags(profile ? profile + ':aac' : '')
+    if (!flags.audio) return
+    try {
+      const synth = window.speechSynthesis
+      const voices = synth?.getVoices().filter((v) => v.localService && /^ru(?:-|_|$)/i.test(v.lang))
+      const local = voices?.find((v) => v.voiceURI === voice) ?? voices?.[0]
+      if (!local) return
+      const line = new SpeechSynthesisUtterance('Помоги мне, пожалуйста.')
+      line.voice = local
+      line.lang = local.lang
+      line.rate = rate
+      line.volume = volume
+      speech.current = line
+      line.onend = line.onerror = () => {
+        if (speech.current === line) speech.current = null
+      }
+      synth.cancel()
+      synth.speak(line)
+    } catch {
+      stop()
+    }
+  }
+  return (
+    <>
+      <button
+        className="aac-help"
+        type="button"
+        aria-label="Позвать взрослого"
+        title="Позвать взрослого"
+        onClick={request}
+      >
+        <HandHelping aria-hidden />
+        <span>Помощь</span>
+      </button>
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <dialog ref={panel} className="aac-request" aria-label="Просьба о помощи" onClose={stop}>
+            <HandHelping aria-hidden />
+            <strong role="status">Помоги мне, пожалуйста</strong>
+            <p>Покажи эту карточку взрослому рядом.</p>
+            <button type="button" onClick={() => panel.current?.close()}>
+              Закрыть
+            </button>
+          </dialog>,
+          document.body,
+        )}
+    </>
+  )
+}
+
 function Cards({ rate = 0.9, volume = 0.7, voice = '', onOpen, storage }: Props & { storage: string }) {
   const personal = useContext(PersonalCards)
+  const profile = useContext(AACProfile)
+  const sets = packagedSets.get(personal) ?? demoSets.get(profile) ?? []
+  const [category, chooseCategory] = useState('')
+  const [query, search] = useState('')
   const player = useRef<HTMLAudioElement | null>(null)
   const current = useRef<number | null>(null)
   const panel = useRef<HTMLDialogElement>(null)
@@ -240,10 +321,29 @@ function Cards({ rate = 0.9, volume = 0.7, voice = '', onOpen, storage }: Props 
     select('')
     setStart('')
     setTopic(topics[0])
+    chooseCategory('')
+    search('')
     if (panel.current) panel.current.scrollTop = 0
   }
   const saved = favorites.includes(phrase)
   const partial = !!start && start === phrase
+  function pictures(items: Picture[]) {
+    return (
+      <div className="aac-picture-grid">
+        {items.map((card) => (
+          <button
+            type="button"
+            key={card.id}
+            onClick={() => select(card.text)}
+            aria-pressed={phrase === card.text}
+          >
+            <AACPicture card={card} />
+            {card.text}
+          </button>
+        ))}
+      </div>
+    )
+  }
   function grid(cards: Card[], prefix = false) {
     return (
       <div>
@@ -266,7 +366,11 @@ function Cards({ rate = 0.9, volume = 0.7, voice = '', onOpen, storage }: Props 
                 )
               }}
             >
-              <Icon aria-hidden="true" />
+              {cardByText.has(message) ? (
+                <AACPicture card={cardByText.get(message)!} />
+              ) : (
+                <Icon aria-hidden="true" />
+              )}
               {message}
             </button>
           )
@@ -375,6 +479,14 @@ function Cards({ rate = 0.9, volume = 0.7, voice = '', onOpen, storage }: Props 
           <button aria-pressed={mode === 'quick'} onClick={() => reset('quick')}>
             Готовые фразы
           </button>
+          <button aria-pressed={mode === 'dictionary'} onClick={() => reset('dictionary')}>
+            Словарь
+          </button>
+          {sets.some((group) => group.length > 0) && (
+            <button aria-pressed={mode === 'sets'} onClick={() => reset('sets')}>
+              Мои наборы
+            </button>
+          )}
           <button aria-pressed={mode === 'build'} onClick={() => reset('build')}>
             Составить фразу
           </button>
@@ -383,6 +495,59 @@ function Cards({ rate = 0.9, volume = 0.7, voice = '', onOpen, storage }: Props 
           </button>
         </div>
         <div className={large ? 'mm-aac-big' : ''}>
+          {mode === 'dictionary' && (
+            <section className="aac-library">
+              <h2>{dictionary.find((g) => g.id === category)?.name ?? 'Выбери тему'}</h2>
+              <label>
+                Поиск по словарю
+                <input
+                  type="search"
+                  value={query}
+                  placeholder="Найти карточку"
+                  onChange={(e) => {
+                    search(e.target.value)
+                    chooseCategory('')
+                  }}
+                />
+              </label>
+              {(category || query) && (
+                <button className="aac-back" onClick={() => reset('dictionary')}>
+                  Все темы
+                </button>
+              )}
+              {!category && !query ? (
+                <div className="aac-picture-grid">
+                  {dictionary.map((group) => (
+                    <button
+                      type="button"
+                      key={group.id}
+                      onClick={() => {
+                        chooseCategory(group.id)
+                        if (panel.current) panel.current.scrollTop = 0
+                      }}
+                    >
+                      <AACPicture card={group.cards[0]} />
+                      {group.name}
+                    </button>
+                  ))}
+                </div>
+              ) : findCards(category, query).length ? (
+                pictures(findCards(category, query))
+              ) : (
+                <p>Нет подходящих карточек. Попробуй другое слово.</p>
+              )}
+            </section>
+          )}
+          {mode === 'sets' &&
+            sets.map(
+              (group, i) =>
+                group.length > 0 && (
+                  <section key={i}>
+                    <h2>{groupNames[i]}</h2>
+                    {pictures(group.flatMap((id) => byId.get(id) ?? []))}
+                  </section>
+                ),
+            )}
           {mode === 'personal' && (
             <section>
               <h2>Мои карточки</h2>

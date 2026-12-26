@@ -1,5 +1,12 @@
 import { describe, it, expect, vi } from 'vitest'
-import { articulation, narrationClock, speechClock, speechTimeline } from './expression'
+import {
+  audioWord,
+  timedWord,
+  articulation,
+  narrationClock,
+  speechClock,
+  speechTimeline,
+} from './expression'
 import { makeMotion, type Signals } from './performance'
 
 describe('Русская артикуляция', () => {
@@ -120,4 +127,62 @@ it('не открывает рот на первой гласной, пока о
   } finally {
     now.mockRestore()
   }
+})
+
+describe('Временные метки и голос учителя', () => {
+  it('сохраняет интервалы без речи и пропускает промежутки между виземами', () => {
+    const word = timedWord(
+      [
+        { start: 0.03, end: 0.14, shape: 'closed' },
+        { start: 0.14, end: 0.28, shape: 'U' },
+        { start: 0.51, end: 0.82, shape: 'A', accent: true },
+      ],
+      1000,
+    )
+    const at = (t: number) => articulation(word.timeline!.cues, t)
+    expect(at(0.01).open).toBe(0)
+    expect(at(0.08).open).toBe(0)
+    expect(at(0.2).width).toBeLessThan(0.6)
+    expect(at(0.42).open).toBe(0)
+    expect(at(0.65).accent).toBeGreaterThan(0.9)
+    expect(at(0.82).open).toBe(0)
+    expect(() => timedWord([{ start: 0.5, end: 0.4, shape: 'A' }], 0)).toThrow(RangeError)
+    expect(() =>
+      timedWord(
+        [
+          { start: 0, end: 1, shape: 'I' },
+          { start: 0.4, end: 0.8, shape: 'A' },
+        ],
+        0,
+      ),
+    ).toThrow(RangeError)
+  })
+  it('отличает паузу записи от тихого слога и постоянного смещения', () => {
+    const samples = Float32Array.from(
+      { length: 16000 },
+      (_, i) => 0.12 + (i < 4000 || i >= 10000 ? 0 : 0.043 * Math.sin(i * 0.08)),
+    )
+    const word = audioWord(samples, 16000, 0)
+    const cues = word.timeline!.cues
+    expect(articulation(cues, 0.128).open).toBe(0)
+    expect(articulation(cues, 0.412).open).toBeGreaterThan(0.81)
+    expect(articulation(cues, 0.857).open).toBe(0)
+    expect(articulation(cues, 1).open).toBe(0)
+    expect(audioWord(new Float32Array(330), 16000, 0).timeline!.cues.every((c) => c.open === 0)).toBe(
+      true,
+    )
+  })
+  it('использует позицию плеера при пропуске кадров и после перемотки', () => {
+    const word = timedWord([{ start: 0.25, end: 0.6, shape: 'A' }], 0)
+    let position = 0.35
+    word.mediaTime = () => position
+    const s: Signals = { scene: 0, paused: false, fox: 0, tractor: 0, speechWord: word, speaking: 'fox' }
+    const motion = makeMotion(s)
+    for (let i = 0; i < 12; i++) motion.step(s, 1 / 30)
+    expect(motion.sample().foxMouth).toBeGreaterThan(0.91)
+    position = 0.76
+    expect(motion.step(s, 0.09).foxMouth).toBeLessThan(0.03)
+    position = 0.35
+    expect(motion.step(s, 0.06).foxMouth).toBeGreaterThan(0.65)
+  })
 })

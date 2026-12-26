@@ -3,6 +3,8 @@ import { bloom, cottage, sapling, stream, studio, type Kit } from './garden'
 
 type Palette = [string, string, number]
 const skies: Record<string, Palette> = {
+  fields: ['#86cef4', '#fff5ca', 0xb2d65f],
+  lagoon: ['#f09cb1', '#ffedbd', 0xf5cb89],
   shapes: ['#24265d', '#6564a4', 0x888dc2],
   reef: ['#61e0df', '#167ea6', 0xfad391],
   autumn: ['#90d1dc', '#ffe8b4', 0xe7b75a],
@@ -85,6 +87,15 @@ export function landscape(
   ctx.fillStyle = air
   ctx.fillRect(0, 0, width, 10)
   if (space) {
+    for (let k = 0; k < 6; k++) {
+      const x = ((k + 0.6) * width) / 6,
+        y = 1.3 + 1.1 * sin(k)
+      const haze = ctx.createRadialGradient(x, y, 0.2, x, y, 3.17)
+      haze.addColorStop(0, k % 2 ? '#57ace154' : '#ef98d749')
+      haze.addColorStop(1, '#ae9ffe00')
+      ctx.fillStyle = haze
+      ctx.fillRect(x - 3.2, y - 3.2, 6.4, 6.4)
+    }
     for (let i = 0; i < width * 7; i++) {
       const x = rng() * width,
         y = rng() * 6,
@@ -239,6 +250,121 @@ export function landscape(
           0.026,
           r * 0.68,
         )
+      }
+    }
+    // A different middle distance in each set. Keep the eye line and the central
+    // demonstration free of small high-contrast detail even on a portrait screen.
+    const detail = stream(357)
+    if (!space && !room && !reef) {
+      for (let j = 0; j < width * 0.9; j++) {
+        const x = (detail() - 0.5) * width
+        if (id === 'lagoon' || id === 'travel' || market) continue
+        const h = 0.45 + detail() * 0.52
+        const colour = winter ? 0x9dade0 : autumn ? 0xe2a259 : 0x71bca2
+        put('post', winter ? 0x958b94 : oak, x, h * 0.48, -14, 0.083, h * 0.48, 0.083)
+        put('puff', colour, x, h * 1.45, -14, 0.62 * h, h, 0.92 * h)
+      }
+    }
+    if (!low && !space && !room && !market && id !== 'travel' && !winter) {
+      for (const a of sides)
+        for (let j = 0; j < 34; j++) {
+          const x = a * (half - detail() * Math.min(half * 0.47, 6.1)),
+            z = 1.64 + detail() * 3.35
+          if (reef || id === 'lagoon') {
+            const r = 0.04 + detail() * 0.12
+            put('puff', j % 2 ? 0xfff6cb : 0xd68080, x, 0.078, z, r * 1.5, r * 0.5, r)
+          } else {
+            for (let blade = -1; blade <= 1; blade++)
+              put(
+                'puff',
+                autumn ? 0xeaa551 : blade ? 0x80b633 : 0x93bc3a,
+                x + 0.063 * blade,
+                0.068,
+                z,
+                0.037,
+                0.08 + 0.12 * detail(),
+                0.033,
+                -blade * 0.55,
+              )
+          }
+        }
+    }
+    if (id === 'habitats') {
+      const x = -flank * 0.83
+      sapling(b, x, -6.2, 0.83, 32, 0, true)
+      for (let j = 0; j < 13; j++) {
+        const y = j / 12
+        put(
+          'puff',
+          j % 2 ? 0xffd698 : 0xeccb8d,
+          flank * (0.11 + 0.44 * y + 0.08 * sin(j * 0.73)),
+          0.021,
+          -12 + y * 17,
+          0.59 + 0.54 * y,
+          0.045,
+          1.03,
+        )
+      }
+      for (const a of sides)
+        for (let j = 0; j < 7; j++)
+          bloom(
+            b,
+            a * (flank - 0.78 + detail() * 2.4),
+            -0.62 + detail() * 2.03,
+            0.45 + 0.45 * detail(),
+            j % 2 ? white : gold,
+          )
+    }
+    if (id === 'fields') {
+      for (const a of sides) {
+        cottage(b, a * flank, -9, 1.68, a < 0 ? red : gold, a < 0 ? 0x395889 : teal, true)
+        sapling(b, a * (flank - 2.6), -8, 1.07, 330 + a)
+        sapling(b, a * (flank + 2.55), -6, 1.36, 342 + a)
+        const x = flank * a
+        for (let j = -4; j <= 4; j++)
+          put('block', cream, x + j * 0.65, 0.51, -3.3, 0.186, 0.55, 0.124, 0.039 * j)
+        put('block', cream, x, 0.68, -3.09, 3.1, 0.104, 0.102)
+        for (let j = 0; j < 11; j++)
+          bloom(b, x - 3.33 + j * 0.636, -2.93 + rng() * 0.52, 0.68 + rng() * 0.32, j % 2 ? white : gold)
+      }
+    }
+    if (id === 'lagoon') {
+      put('block', 0x5bbebc, 0, 0.037, -11, half + 1, 0.05, 4.35)
+      for (let j = 0; j < width * 2; j++)
+        put('puff', 0xb1e5d8, (rng() - 0.5) * width, 0.1, -8 - rng() * 5, 0.72, 0.018, 0.061)
+      for (const a of sides) {
+        const x = flank * a
+        for (let j = 0; j < 9; j++)
+          put('puff', oak, x + 0.032 * a * j * j, 0.29 + j * 0.42, -5, 0.32 - j * 0.013, 0.41, 0.336)
+        for (let j = 0; j < 11; j++) {
+          const r = (2 * pi * j) / 11
+          put(
+            'puff',
+            j % 2 ? jade : leaf,
+            x + 2.1 * a + sin(r) * 1.12,
+            3.85 + sin(j) * 0.23,
+            -5 + cos(r) * 1.12,
+            0.5,
+            0.22,
+            1.57,
+            0,
+            r,
+            0.23,
+          )
+        }
+        for (let j = 0; j < 5; j++)
+          put(
+            'puff',
+            [0xb27874, 0xd4a09a, 0xd8ccbd][j % 3],
+            x - a * 0.39,
+            0.21 + j * 0.39,
+            -3,
+            1.06 - 0.165 * j,
+            0.26,
+            0.65 - 0.08 * j,
+          )
+        for (let j = 0; j < 5; j++)
+          bloom(b, x + a * (j * 0.66 - 1.4), -2.11 + rng() * 0.29, 0.52, j % 2 ? white : pink)
       }
     }
     if (season || id === 'habitats') {
@@ -605,6 +731,52 @@ export function landscape(
       put('block', cream, 0, 0.22, -13.08, half + 3, 0.222, 0.15)
       put('block', cream, 0, 1.32, -13.08, half + 3, 0.062, 0.09)
       for (let x = -half; x <= half; x += 1.16) put('block', cream, x, 0.86, -13.12, 0.032, 0.45, 0.043)
+      // Wooden wall clock, framed picture and asymmetrical reading lights.
+      for (const a of sides) {
+        const x = a * width * 0.238
+        if (width < 15 && a === -1) continue
+        if (a < 0) {
+          put('puff', oak, x, 3.86, -12.95, 0.96, 0.96, 0.13)
+          put('puff', cream, x, 3.86, -12.81, 0.83, 0.83, 0.096)
+          for (let j = 0; j < 12; j++) {
+            const t = (j * pi) / 6
+            put(
+              'bead',
+              j % 3 === 0 ? red : wood,
+              x + sin(t) * 0.69,
+              3.86 + cos(t) * 0.69,
+              -12.72,
+              0.044,
+              0.044,
+              0.046,
+            )
+          }
+          put('block', ink, x - 0.16, 4.01, -12.69, 0.046, 0.28, 0.03, 0.82)
+          put('block', ink, x + 0.14, 4.12, -12.67, 0.036, 0.34, 0.029, -0.52)
+          put('bead', red, x, 3.86, -12.61, 0.084, 0.086, 0.04)
+        } else {
+          put('block', white, x, 3.76, -12.86, 1.12, 0.966, 0.096, 0.09)
+          put('block', 0x91ced6, x, 3.76, -12.73, 0.966, 0.78, 0.046, 0.09)
+          put('puff', gold, x + 0.38, 4.01, -12.65, 0.34, 0.34, 0.027)
+          put('puff', jade, x + 0.13, 3.32, -12.63, 0.77, 0.283, 0.025)
+          put('puff', leaf, x - 0.28, 3.26, -12.56, 0.65, 0.28, 0.021)
+        }
+      }
+      if (width > 15) {
+        const x = width * 0.13
+        put('block', wood, x, 6.39, -11, 0.028, 1.04, 0.027)
+        put(
+          'peak',
+          id === 'letters' ? grape : id === 'routine' ? teal : peach,
+          x,
+          5.05,
+          -11,
+          0.83,
+          0.62,
+          0.82,
+        )
+        put('puff', 0xffe7a5, x, 4.39, -11, 0.39, 0.22, 0.37)
+      }
       // Painted dots are quiet near the central task area.
       if (!low)
         for (const a of sides)

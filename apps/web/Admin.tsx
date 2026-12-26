@@ -1,7 +1,8 @@
 import Catalog from './Catalog'
 import { DeskArt } from './Studio'
 import SchoolCalendar from './SchoolCalendar'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react'
+const SpecialistDesk = lazy(() => import('./SpecialistDesk'))
 import {
   Archive,
   CalendarDays,
@@ -125,7 +126,7 @@ function command(form: FormData, section: Section, data: AdminState, edit: Edito
 export default function Admin({ session, logout, account, expire }: SchoolActions) {
   const platform = session.profile.role === 'admin'
   const tabs: Section[] = platform ? ['school', 'director'] : ['class', 'pupil', 'user']
-  const [calendar, showCalendar] = useState<boolean | 'reviews'>(false)
+  const [calendar, showCalendar] = useState<boolean | 'reviews' | 'support'>(false)
   const [revision, refreshCalendar] = useState(0)
   const [section, select] = useState<Section>(tabs[0])
   const [data, setData] = useState<AdminState>()
@@ -303,7 +304,24 @@ export default function Admin({ session, logout, account, expire }: SchoolAction
             Проверка уроков
           </button>
         )}
+        {!platform && (
+          <button
+            disabled={busy}
+            aria-pressed={calendar === 'support'}
+            onClick={() => {
+              open()
+              showCalendar('support')
+            }}
+          >
+            Проверка упражнений
+          </button>
+        )}
       </nav>
+      {calendar === 'support' && (
+        <Suspense fallback="Открываем упражнения…">
+          <SpecialistDesk key={revision} session={session} expire={expire} />
+        </Suspense>
+      )}
       {calendar === 'reviews' && <Catalog key={revision} session={session} expire={expire} />}
       {calendar === true && <SchoolCalendar key={revision} session={session} expire={expire} />}
       {error && !editor && !invite && <p role="alert">{error}</p>}

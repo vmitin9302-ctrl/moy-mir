@@ -7,6 +7,7 @@ export type SpeechWord = {
   offset?: number
   pace?: number
   pauseUntil?: number
+  mediaTime?: () => number
 }
 
 type Mouth = { open: number; width: number }
@@ -138,6 +139,94 @@ export function speechClock(line: string, rate: number, timings?: Timings) {
       pauseUntil,
     }
   }
+}
+
+// Optional alignment supplied by a recording tool. Times use seconds from
+// playback start. These are mouth shapes, not a claim of phoneme recognition.
+const shapes = {
+  rest,
+  closed: rest,
+  lipTeeth: { open: 0.12, width: 1.12 },
+  hush: { open: 0.29, width: 0.75 },
+  hiss: { open: 0.16, width: 1.19 },
+  tongue: { open: 0.28, width: 1.04 },
+  back: { open: 0.36, width: 0.94 },
+  A: { open: 1, width: 1.03 },
+  O: { open: 0.88, width: 0.64 },
+  U: { open: 0.64, width: 0.5 },
+  I: { open: 0.47, width: 1.29 },
+  E: { open: 0.67, width: 1.19 },
+}
+export type VisemeMark = { start: number; end: number; shape: keyof typeof shapes; accent?: boolean }
+export function timedWord(marks: readonly VisemeMark[], started: number, rate = 1): SpeechWord {
+  const cues: Cue[] = []
+  let end = 0
+  for (const mark of marks) {
+    if (
+      !Number.isFinite(mark.end) ||
+      !Number.isFinite(mark.start) ||
+      mark.start < end ||
+      mark.end <= mark.start ||
+      !Object.hasOwn(shapes, mark.shape)
+    )
+      throw new RangeError('Некорректная метка виземы')
+    if (mark.start > end) cues.push({ ...rest, at: end, duration: mark.start - end, accent: false })
+    cues.push({
+      ...shapes[mark.shape],
+      at: mark.start,
+      duration: mark.end - mark.start,
+      accent: !!mark.accent,
+    })
+    end = mark.end
+  }
+  return { index: 0, text: '', timeline: { cues, words: [] }, started, pace: rate }
+}
+
+// Estimate a syllable envelope on-device, including actual pauses in the
+// teacher's recording. Each frame excludes its DC offset. The upper quantile
+// resists a single clipped sample, while the floor rejects room noise.
+export function audioWord(
+  samples: Float32Array,
+  sampleRate: number,
+  started: number,
+  rate = 1,
+): SpeechWord {
+  if (!Number.isFinite(sampleRate) || sampleRate <= 0)
+    throw new RangeError('Некорректная частота записи')
+  const step = Math.max(1, Math.round(sampleRate * 0.032))
+  const levels: number[] = []
+  for (let i = 0; i < samples.length; i += step) {
+    const length = Math.min(step, samples.length - i)
+    let sum = 0,
+      square = 0
+    for (let j = 0; j < length; j++) {
+      const v = samples[i + j]
+      sum += v
+      square += v * v
+    }
+    levels.push(Math.sqrt(Math.max(0, square / length - (sum / length) ** 2)))
+  }
+  const sorted = [...levels].sort((a, b) => a - b)
+  const peak = Math.max(0.02, sorted[Math.floor(0.94 * sorted.length)] ?? 0, (sorted.at(-1) ?? 0) * 0.36)
+  const floor = Math.max(
+    0.003,
+    Math.min(0.21 * peak, 1.58 * (sorted[Math.floor(0.11 * sorted.length)] ?? 0)),
+  )
+  let lastBeat = -10
+  const cues: Cue[] = levels.map((level, i) => {
+    const at = (i * step) / sampleRate
+    const open = Math.min(1, Math.max(0, (level - floor) / (peak - floor))) ** 0.65
+    const accent = open > 0.55 && at - lastBeat > 0.183 && level > (levels[i - 1] ?? 0) * 1.19
+    if (accent) lastBeat = at
+    return {
+      at,
+      duration: Math.min(step, samples.length - i * step) / sampleRate,
+      accent,
+      open,
+      width: open < 0.05 ? 1 : 0.806 + 0.312 * open,
+    }
+  })
+  return { index: 0, text: '', timeline: { cues, words: [] }, started, pace: rate }
 }
 
 export function articulation(cues: Cue[], age: number) {

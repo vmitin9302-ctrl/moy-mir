@@ -28,7 +28,22 @@ function cloud(b: Kit, x: number, y: number, s: number) {
 function backdrop(b: Kit, color: number, light: number, sunX = 1.62) {
   b.put('block', color, 0, 0, -0.771, 2.207, 0.975, 0.191)
   b.put('puff', light, sunX, 0.608, -0.468, 0.214, 0.214, 0.108)
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4
+    b.put(
+      'puff',
+      light,
+      sunX + 0.286 * Math.cos(a),
+      0.608 + 0.286 * Math.sin(a),
+      -0.481,
+      0.055,
+      0.016,
+      0.021,
+      a,
+    )
+  }
   cloud(b, -1.621, 0.648, 0.431)
+  cloud(b, -0.807, 0.736, 0.187)
 }
 
 // A single unchanging trunk makes the seasonal differences easier to compare.
@@ -86,7 +101,14 @@ export function grove(b: Kit, season: string, look: boolean) {
     put('puff', snow, x, 0.003, 0.411, 0.25, 0.239, 0.23)
     put('post', red, x, -0.188, 0.427, 0.257, 0.047, 0.258)
     put('block', red, x + 0.137, -0.295, 0.671, 0.056, 0.137, 0.036, 0.27)
-    for (const s of sides) bead(b, x + s * 0.091, 0.051, 0.628, 0.031, ink)
+    for (const s of sides) {
+      bead(b, x + s * 0.091, 0.051, 0.628, 0.031, ink)
+      bead(b, x + s * 0.137, -0.038, 0.609, 0.042, 0xfaadaa)
+      put('post', wood, x + s * 0.359, -0.315, 0.517, 0.023, 0.175, 0.024, -s * 0.966)
+    }
+    put('puff', 0x349692, x, 0.181, 0.429, 0.236, 0.125, 0.239)
+    put('post', 0x1f667a, x, 0.133, 0.429, 0.257, 0.042, 0.258)
+    bead(b, x, 0.296, 0.446, 0.068, snow)
     put('peak', peach, x + 0.077, -0.033, 0.687, 0.047, 0.127, 0.047, -1.654, 0, 0.374)
     for (let i = 0; i < 2; i++) bead(b, x, -0.423 - i * 0.133, 0.698, 0.032, ink)
   } else {
@@ -264,6 +286,10 @@ export function road(b: Kit, way: string) {
           0.153,
         )
     }
+    for (let j = 0; j < 4; j++) {
+      put('puff', 0x328759, -1.77 + 1.08 * j, -0.725, -0.19, 0.61, 0.198, 0.13)
+      put('puff', 0x8fce6c, -1.39 + 1.07 * j, -0.747, -0.08, 0.61, 0.156, 0.14)
+    }
     put('block', 0x368c7a, 0, -0.865, 0.045, 2.102, 0.091, 0.281)
   } else if (sea) {
     put('block', 0x249acb, 0, -0.621, -0.036, 2.178, 0.342, 0.366)
@@ -309,8 +335,19 @@ export function road(b: Kit, way: string) {
         put('block', j ? 0xf7906a : 0xffc156, x, h - 0.37, -0.133, 0.236, h, 0.186)
         put('block', snow, x, h * 2 - 0.37, -0.115, 0.262, 0.051, 0.221)
         for (const a of sides)
-          for (let k = 0; k < 2 + j; k++)
+          for (let k = 0; k < 2 + j; k++) {
             put('block', snow, x + 0.098 * a, -0.194 + 0.204 * k, 0.065, 0.057, 0.071, 0.041)
+            put(
+              'block',
+              k === 1 && a === side ? 0xffd684 : 0x4885a6,
+              x + 0.098 * a,
+              -0.194 + 0.204 * k,
+              0.114,
+              0.044,
+              0.057,
+              0.018,
+            )
+          }
       }
     }
     put('block', rail ? 0xc0ab92 : 0x5a7086, 0, -0.661, 0.161, 2.186, 0.287, 0.273)

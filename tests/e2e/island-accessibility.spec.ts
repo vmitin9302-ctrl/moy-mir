@@ -32,7 +32,7 @@ test('Крупные картинки и контраст острова раб�
   await expect
     .poll(() => icon.evaluate((el) => el.getBoundingClientRect().width))
     .toBeGreaterThan(initialSize)
-  await expect(page.locator('.arch-list .arch-place')).toHaveCount(8)
+  await expect(page.locator('.arch-list .arch-place')).toHaveCount(12)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
 })
 
@@ -40,7 +40,7 @@ test('Карточки общения на острове и в театре х�
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
   await button(page, 'Остров приключений').click()
-  await button(page, 'Остров отдыха').click({ timeout: 20000 })
+  await button(page, 'Остров спокойствия').click({ timeout: 20000 })
   await button(page, 'Карточки общения').click()
   const audio = button(page, 'Озвучивать карточки')
   const large = button(page, 'Крупнее')

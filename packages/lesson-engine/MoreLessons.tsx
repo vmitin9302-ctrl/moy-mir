@@ -10,7 +10,8 @@ import { qualityLevel } from './preferences'
 import Graphics from './Graphics'
 import Board from './Board'
 import World from '../character-system/World'
-import AAC from './AAC'
+import AAC, { Help } from './AAC'
+import Difficulty, { useDifficulty } from './Difficulty'
 import './lesson.css'
 import './adventures.css'
 
@@ -75,6 +76,7 @@ function Journey({
   const [error, warn] = useState(false)
   const [paused, pause] = useState(false)
   const profile = preferencesStorageKey(home, preferencesKey)
+  const difficulty = useDifficulty(profile)
   const [prefs, update] = useState(() => loadPreferences(profile))
   const [media] = useState(() => matchMedia('(prefers-reduced-motion: reduce)'))
   const [reduce, setReduce] = useState(media.matches)
@@ -162,7 +164,8 @@ function Journey({
   )
   function select(item: Picture, source: HTMLButtonElement) {
     const result = choose(scene, p, item)
-    if (result === p) tell('Попробуем ещё раз. ' + scene.hint)
+    if (result === p)
+      tell('Попробуем ещё раз. ' + (difficulty.level === 'challenge' && !prefs.simple ? '' : scene.hint))
     else {
       if (live && space && scene.part && !quiet)
         stage.current?.dispatchEvent(new CustomEvent('fit-part', { detail: { item, source } }))
@@ -240,6 +243,7 @@ function Journey({
           <Pause />
           <span>Пауза</span>
         </button>
+        <Help pause={() => pause(true)} rate={prefs.rate} volume={prefs.volume} voice={prefs.voice} />
         <div
           className="mm-track"
           role="progressbar"
@@ -347,6 +351,7 @@ function Journey({
                 <button
                   key={item}
                   className="mm-tile"
+                  data-example={!done && difficulty.level === 'guided' && choose(scene, p, item) !== p}
                   aria-label={symbols[item]}
                   disabled={done}
                   onClick={(event) => select(item, event.currentTarget)}
@@ -359,7 +364,9 @@ function Journey({
                 </button>
               ))}
             </div>
-            {prefs.simple && !done && !feedback && <small>{scene.hint}</small>}
+            {(prefs.simple || difficulty.level === 'guided') && !done && !feedback && (
+              <small>{scene.hint}</small>
+            )}
           </div>
         </Workshop.Provider>
       </div>
@@ -392,6 +399,7 @@ function Journey({
       <dialog aria-label="Пауза" ref={dialog} onCancel={() => pause(false)}>
         <div className="mm-menu">
           <strong>Пауза</strong>
+          <Difficulty {...difficulty} />
           <NarrationSettings
             farm={id === 'travel' || id === 'market' || id === 'shapes'}
             audio={audio}

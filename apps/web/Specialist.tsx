@@ -13,12 +13,14 @@ import {
 import type { Pupil, SchoolSession } from '../../packages/contracts'
 import {
   programs,
+  domains,
   browse,
   levels,
   type Discipline,
   type Observation,
 } from '../../packages/contracts/specialist'
 import './specialist.css'
+import { useSupport, Guide, Plans, Report, Assign } from './SpecialistDesk'
 
 type Props = {
   session: SchoolSession
@@ -30,10 +32,7 @@ const icons = { expert: Puzzle, speech: MessageCircle, psychologist: Sprout, tut
 
 export default function Specialist(props: Props) {
   const { session, pupil } = props
-  if (
-    !Object.hasOwn(programs, session.profile.role) ||
-    !session.profile.children.includes(pupil.child)
-  )
+  if (!Object.hasOwn(programs, session.profile.role) || !session.profile.children.includes(pupil.child))
     return null
   // Discard unfinished private notes when switching pupil or account.
   return <Workspace key={session.context + ':' + pupil.child} {...props} />
@@ -42,14 +41,23 @@ export default function Specialist(props: Props) {
 function Library({
   role,
   pick,
+  support,
 }: {
   role: Discipline
   pick: (skill: string, exercise: string) => void
+  support: ReturnType<typeof useSupport>
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [query, search] = useState('')
   const [skillFilter, narrow] = useState('')
-  const matches = browse(role, query, skillFilter)
+  const [domain, chooseDomain] = useState('')
+  const [approved, verified] = useState(false)
+  const [page, go] = useState(0)
+  const matches = browse(role, query, skillFilter, domain).filter(
+    ({ item }) => !approved || support.reviews.get(item.id)?.approved,
+  )
+  const total = Math.ceil(matches.length / 16)
+  const sheet = Math.max(0, Math.min(page, total - 1))
   const Icon = icons[role]
   return (
     <>
@@ -76,12 +84,18 @@ function Library({
               aria-label="Поиск упражнений"
               placeholder="Название или ключевые слова"
               value={query}
-              onChange={(e) => search(e.target.value)}
+              onChange={(e) => {
+                go(0)
+                search(e.target.value)
+              }}
             />
             <select
               aria-label="Фильтр по навыку"
               value={skillFilter}
-              onChange={(e) => narrow(e.target.value)}
+              onChange={(e) => {
+                go(0)
+                narrow(e.target.value)
+              }}
             >
               <option value="">Все навыки</option>
               {programs[role].map((topic) => (
@@ -90,18 +104,50 @@ function Library({
                 </option>
               ))}
             </select>
+            <select
+              aria-label="Направление"
+              value={domain}
+              onChange={(e) => {
+                go(0)
+                chooseDomain(e.target.value)
+                narrow('')
+              }}
+            >
+              <option value="">Все направления</option>
+              {Object.entries(domains)
+                .filter(([k]) => browse(role, '', '', k).length)
+                .map(([k, v]) => (
+                  <option value={k} key={k}>
+                    {v}
+                  </option>
+                ))}
+            </select>
+            <label className="support-check">
+              <input
+                type="checkbox"
+                checked={approved}
+                onChange={(e) => {
+                  verified(e.target.checked)
+                  go(0)
+                }}
+              />
+              Только с допуском
+            </label>
           </div>
           <div className="row">
             <small role="status">
               {matches.length ? 'Найдено упражнений · ' + matches.length : 'Упражнений не найдено'}
             </small>
-            {(query || skillFilter) && (
+            {(query || skillFilter || domain || approved) && (
               <button
                 type="button"
                 className="back"
                 onClick={() => {
                   search('')
                   narrow('')
+                  chooseDomain('')
+                  verified(false)
+                  go(0)
                 }}
               >
                 Сбросить
@@ -109,8 +155,8 @@ function Library({
             )}
           </div>
         </div>
-        <div className="sp-catalog" key={query + ':' + skillFilter}>
-          {matches.map(({ skill, item }) => (
+        <div className="sp-catalog" key={query + ':' + skillFilter + ':' + sheet + ':' + domain}>
+          {matches.slice(16 * sheet, 16 * (sheet + 1)).map(({ skill, item }) => (
             <button
               key={skill.id + ':' + item.id}
               type="button"
@@ -122,7 +168,7 @@ function Library({
             >
               <span className="sp-tag">
                 <Icon size={17} />
-                {skill.title}
+                {skill.title} · {support.reviews.get(item.id)?.approved ? 'Допущено' : 'Черновик'}
               </span>
               <strong>{item.name}</strong>
               <span>{item.focus}</span>
@@ -132,6 +178,24 @@ function Library({
             </button>
           ))}
         </div>
+        {total > 1 && (
+          <div className="support-pages">
+            <button className="back" type="button" onClick={() => go(sheet - 1)} disabled={!sheet}>
+              Назад
+            </button>
+            <span>
+              {sheet + 1} из {total}
+            </span>
+            <button
+              className="back"
+              type="button"
+              onClick={() => go(sheet + 1)}
+              disabled={sheet >= total - 1}
+            >
+              Дальше
+            </button>
+          </div>
+        )}
       </dialog>
     </>
   )
@@ -139,12 +203,14 @@ function Library({
 
 function Workspace({ session, pupil, expire, recommend }: Props) {
   const role = session.profile.role as Discipline
+  const support = useSupport({ session, pupil, expire })
   const skills = programs[role]
   const Icon = icons[role]
   const [skillId, chooseSkill] = useState(skills[0].id)
   const skill = skills.find((item) => item.id === skillId)!
   const [exerciseId, chooseTask] = useState(skill.exercises[0].id)
   const task = skill.exercises.find((item) => item.id === exerciseId)!
+  const approved = support.reviews.get(task.id)?.approved
   const [level, rate] = useState<Observation['level']>('together')
   const [note, write] = useState('')
   const [rows, show] = useState<Observation[]>([])
@@ -205,6 +271,27 @@ function Workspace({ session, pupil, expire, recommend }: Props) {
     if (note.trim() && !busy) void sync(true)
   }
 
+  async function prepare() {
+    const review = support.reviews.get(task.id)
+    if (!review?.approved || busy || note.trim() || support.busy) return
+    lock(true)
+    try {
+      // A director can withdraw an approval while this page is open.
+      const next = await support.refresh()
+      if (!next) return
+      if (
+        next.edition !== support.state?.edition ||
+        !next.reviews.some((r) => r.id === review.id && r.approved && r.exercise === task.id)
+      ) {
+        fail('Допуск или редакция изменились. Проверьте методику и решение школы.')
+        return
+      }
+      recommend(task.family)
+    } finally {
+      lock(false)
+    }
+  }
+
   return (
     <section className="sp-work" aria-label="Рабочие записи">
       <div className="row">
@@ -212,14 +299,14 @@ function Workspace({ session, pupil, expire, recommend }: Props) {
           <LockKeyhole size={22} />
           Рабочие записи
         </h2>
+        <Report unavailable={busy || !!error} support={support} pupil={pupil} rows={rows} role={role} />
         <button className="back" disabled={busy} onClick={() => void sync(false)}>
           <RefreshCw size={17} />
           Обновить наблюдения
         </button>
       </div>
       <p>
-        Наблюдения за занятиями видны только вам. Для семьи можно подготовить отдельную
-        рекомендацию.
+        Наблюдения за занятиями видны только вам. Для семьи можно подготовить отдельную рекомендацию.
       </p>
       {error && <p role="alert">{error}</p>}
       <div className="desk">
@@ -231,6 +318,7 @@ function Workspace({ session, pupil, expire, recommend }: Props) {
             <fieldset disabled={busy || !!note.trim()} className="sp-open">
               <Library
                 role={role}
+                support={support}
                 pick={(topic, exercise) => {
                   chooseSkill(topic)
                   chooseTask(exercise)
@@ -242,7 +330,7 @@ function Workspace({ session, pupil, expire, recommend }: Props) {
               Навык
               <select
                 aria-label="Навык"
-                disabled={busy}
+                disabled={busy || !!note.trim()}
                 value={skillId}
                 onChange={(e) => {
                   chooseSkill(e.target.value)
@@ -261,7 +349,7 @@ function Workspace({ session, pupil, expire, recommend }: Props) {
               Упражнение
               <select
                 aria-label="Упражнение"
-                disabled={busy}
+                disabled={busy || !!note.trim()}
                 value={exerciseId}
                 onChange={(e) => {
                   chooseTask(e.target.value)
@@ -279,6 +367,10 @@ function Workspace({ session, pupil, expire, recommend }: Props) {
               <Icon size={24} />
               {task.focus}
             </div>
+            <details className="support-method" key={task.id}>
+              <summary>Методика · {approved ? 'допущено школой' : 'черновик до экспертизы'}</summary>
+              <Guide item={task} approved={approved} />
+            </details>
             <label>
               Как получилось
               <select
@@ -327,19 +419,26 @@ function Workspace({ session, pupil, expire, recommend }: Props) {
             <strong>Для семьи · {task.name}</strong>
             <p>{task.family}</p>
             <button
-              disabled={busy || !!note.trim()}
+              disabled={busy || support.busy || !!note.trim() || !approved}
               className="back"
-              onClick={() => recommend(task.family)}
+              onClick={prepare}
             >
               Подготовить рекомендацию
               <ArrowRight size={19} />
             </button>
+            {!approved && (
+              <small>
+                До экспертизы материал доступен только для ознакомления. Назначение и подготовка
+                рекомендации заблокированы.
+              </small>
+            )}
             <small>
               {note.trim()
                 ? 'Сохраните или очистите наблюдение перед переходом.'
                 : 'Перед публикацией вы сможете изменить текст в дневнике.'}
             </small>
           </div>
+          <Assign key={task.id} support={support} item={task} pupil={pupil} />
           <div className="panel sp-log" aria-busy={busy}>
             <strong>Динамика навыка · {skill.title}</strong>
             {history.length ? (
@@ -387,6 +486,7 @@ function Workspace({ session, pupil, expire, recommend }: Props) {
           </div>
         </div>
       </div>
+      <Plans support={support} pupil={pupil} />
     </section>
   )
 }

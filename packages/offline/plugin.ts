@@ -11,6 +11,10 @@ export function offline(): Plugin {
       const urls = [
         '/',
         '/mark.svg',
+        '/manifest.webmanifest',
+        '/apple-touch-icon.png',
+        '/icon-192.png',
+        '/icon-512.png',
         '/meadow.svg',
         ...Object.keys(bundle)
           .filter((x) => x.startsWith('assets/'))

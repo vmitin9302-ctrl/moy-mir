@@ -27,6 +27,7 @@ export type DiaryUpload = {
 }
 export type DiaryFile = Omit<DiaryUpload, 'base64'> & { id: number; size: number }
 export type DiaryOptions = {
+  classTask?: boolean
   attachments?: DiaryUpload[]
   category?: Category
   visibility?: 'family' | 'staff'
@@ -36,21 +37,8 @@ export type DiaryOptions = {
 export type Role = keyof typeof roles
 export const children = ['Аня', 'Миша']
 export type Kind = 'school' | 'task' | 'result' | 'note' | 'tip' | 'reply'
-export const lessonIds = [
-  'harvest',
-  'shapes',
-  'habitats',
-  'letters',
-  'counting',
-  'emotions',
-  'routine',
-  'compare',
-  'travel',
-  'market',
-  'seasons',
-  'palette',
-  'reef',
-] as const
+import { library } from '../../content/lessons/library.ts'
+export const lessonIds = library.map((item) => item.id)
 export type Entry = {
   lesson?: string | null
   custom?: import('./builder').Created | null

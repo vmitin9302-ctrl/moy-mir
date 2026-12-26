@@ -1,3 +1,4 @@
+import type { GuideId } from './guideData'
 import * as T from 'three'
 
 // A warm rectangular key light, a cool skylight and a narrow rim light.
@@ -88,15 +89,23 @@ function textile(mat: T.MeshStandardMaterial, woven: boolean) {
       )
   }
 }
-export function finishActor(group: T.Group, fox: boolean) {
+export function finishActor(group: T.Group, fox: boolean, id?: GuideId) {
   group.traverse((node) => {
     if (!(node instanceof T.Mesh)) return
     for (const mat of [node.material].flat()) {
       if (!(mat instanceof T.MeshStandardMaterial)) continue
+      if (
+        id &&
+        id !== 'tosha' &&
+        id !== 'luchik' &&
+        id !== 'bip' &&
+        !['22213c', 'fffdfa', 'ffbd32', '79cddc', 'ff9981', '768b9d'].includes(mat.name)
+      )
+        textile(mat, ['0cb6a4', 'ec6961', '5887c5', '9579ce'].includes(mat.name))
       if (fox && ['f97824', 'fff0ce', '74392b', 'ad5027', '0cb6a4'].includes(mat.name))
         textile(mat, mat.name === '0cb6a4')
       if (mat.name === '22213c') mat.roughness = 0.153
-      if (!fox && mat.name === '0cb6a4') mat.roughness = 0.27
+      if (!fox && (!id || id === 'tosha' || id === 'bip') && mat.name === '0cb6a4') mat.roughness = 0.27
     }
   })
 }
@@ -123,7 +132,7 @@ export function wax(material: T.MeshStandardMaterial) {
      float blush=fleck(vCloth*vec3(8.,3.,8.));
      float speck=detail*smoothstep(.307,.41,flecks);
      diffuseColor.rgb*=1.+.194*blush+.11*flecks*detail;
-     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95,.66,.28),speck*.34);
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95,.66,.28),speck*.21);
      roughnessFactor=clamp(.29+.101*blush+.12*detail*flecks,.19,.39);
    `,
         )
@@ -135,5 +144,99 @@ export function wax(material: T.MeshStandardMaterial) {
      #include <opaque_fragment>
    `,
         )
+  }
+}
+
+// The GLB finish is shared by all clones of a teaching piece. Never decorate
+// the instanced scenery here: its geometry and shader belong to the world.
+const finished = new WeakSet<T.Material>()
+export function finishLessonPiece(group: T.Object3D) {
+  group.traverse((node) => {
+    if (!(node instanceof T.Mesh) || node instanceof T.InstancedMesh) return
+    const material = node.material
+    if (!(material instanceof T.MeshStandardMaterial) || finished.has(material)) return
+    finished.add(material)
+    if (material.name === 'Felt') return textile(material, false)
+    if (material.name === 'Fruit') return wax(material)
+    const grain = material.name === 'Carved' || material.name === 'Matte'
+    const brush = material.name === 'Brass'
+    material.customProgramCacheKey = () => (grain ? 'carving-1' : brush ? 'medal-1' : 'toy-1')
+    material.onBeforeCompile = (shader) => {
+      shader.vertexShader =
+        'varying vec3 vCloth;\n' +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\nvCloth=position;',
+        )
+      shader.fragmentShader =
+        fibers +
+        '\n' +
+        shader.fragmentShader
+          .replace(
+            '#include <roughnessmap_fragment>',
+            `
+        #include <roughnessmap_fragment>
+        float fineCoverage=1.-smoothstep(.028,.126,length(fwidth(vCloth)));
+        ${
+          grain
+            ? `
+          float veins=sin(vCloth.y*63.+3.*sin(vCloth.x*3.9+vCloth.z*7.)+5.*fleck(vCloth*vec3(3.,9.,4.)));
+          diffuseColor.rgb*=1.+.071*fineCoverage*veins+.13*fleck(vCloth*vec3(4.,10.,5.));
+          roughnessFactor+=.064*veins*fineCoverage;`
+            : brush
+              ? `
+          roughnessFactor+=.06*fineCoverage*sin(121.*length(vCloth.xy));
+          diffuseColor.rgb*=1.+.035*fineCoverage*sin(49.*vCloth.x+37.*vCloth.y);`
+              : `
+          roughnessFactor+=.047*fineCoverage*fleck(vCloth*19.);
+        `
+        }
+      `,
+          )
+          .replace(
+            '#include <opaque_fragment>',
+            `
+        // Broad warm reflection above a cool ground bounce, with a thin
+        // secondary highlight along the rounded edges of the toys.
+        vec3 reflected=reflect(-geometryViewDir,normal);
+        float rimLight=pow(1.-clamp(dot(normal,geometryViewDir),0.,1.),2.8);
+        float enamel=1.-smoothstep(.2,.66,roughnessFactor);
+        float ribbon=smoothstep(.63,.72,reflected.y)*(1.-smoothstep(.83,.91,reflected.y))*smoothstep(.1,.8,reflected.z);
+        outgoingLight+=rimLight*vec3(.184,.126,.068)*(.47+.53*normal.y)
+          +enamel*ribbon*vec3(.116,.116,.097);
+        outgoingLight+=vec3(.036,.049,.062)*max(0.,-normal.y)*enamel;
+        #include <opaque_fragment>
+      `,
+          )
+    }
+  })
+}
+
+// Rounded edge, fine inset and warm underside. The object-space distance field
+// follows the native button, so the outline scales with the answer card.
+export function panelGlaze(material: T.MeshStandardMaterial) {
+  material.customProgramCacheKey = () => 'lesson-enamel-2'
+  material.roughness = 0.52
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      'varying vec3 vPanel;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvPanel=position;')
+    shader.fragmentShader =
+      'varying vec3 vPanel;\n' +
+      shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `
+      #include <color_fragment>
+      vec2 edge=abs(vPanel.xy)-vec2(.745);
+      float distanceToEdge=.255-length(max(vec2(0.),edge))-min(max(edge.x,edge.y),0.);
+      float filterWidth=max(.002,fwidth(distanceToEdge));
+      float trim=1.-smoothstep(.008,.012+filterWidth,abs(distanceToEdge-.091));
+      float outer=1.-smoothstep(.001,.068,distanceToEdge);
+      float crest=smoothstep(.014,.068,distanceToEdge)*(1.-smoothstep(.072,.181,distanceToEdge));
+      diffuseColor.rgb*=1.+.047*vPanel.y;
+      diffuseColor.rgb*=1.-vec3(.035,.17,.28)*trim-.19*outer;
+      diffuseColor.rgb+=vec3(.104,.082,.069)*crest;
+    `,
+      )
   }
 }

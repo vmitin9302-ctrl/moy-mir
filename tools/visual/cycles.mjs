@@ -1,19 +1,9 @@
 import { strict as assert } from 'node:assert'
-import { library } from '../../content/lessons/library.ts'
+import { classic as library, worlds } from '../../content/lessons/library.ts'
 import { withDemo } from './demo.mjs'
 
 // Exercise real touch targets without reloading the page or keeping references
 // to old canvases in the probe. Collect garbage only between complete tours.
-const places = {
-  'Весёлая ферма': ['harvest'],
-  'Космическая станция': ['shapes'],
-  'Волшебный лес': ['seasons', 'habitats', 'compare'],
-  'Домик букв': ['letters'],
-  'Город цифр': ['counting', 'market', 'travel'],
-  'Мастерская творчества': ['palette'],
-  'Домик эмоций': ['emotions', 'routine'],
-  'Остров отдыха': ['reef'],
-}
 await withDemo(async (browser, url) => {
   const page = await browser.newPage({
     viewport: { width: 390, height: 844 },
@@ -58,8 +48,8 @@ await withDemo(async (browser, url) => {
   await check('.arch-map canvas')
   let baseline
   for (let round = 1; round <= 4; round++) {
-    for (const { id, title } of library) {
-      const place = Object.keys(places).find((p) => places[p].includes(id))
+    for (const { id, title, worldId } of library) {
+      const place = worlds[worldId]
       assert.ok(place, id)
       await tap(place)
       await tap(title)

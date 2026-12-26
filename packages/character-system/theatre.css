@@ -382,3 +382,58 @@
     padding: 0.38em;
   }
 }
+.theatre-cast {
+  flex: 1 1 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 0.3em;
+  gap: 0.4em;
+  scroll-snap-type: x proximity;
+  scrollbar-color: #4c9f98 #edf7f7;
+}
+.theatre-cast button {
+  flex: 1 0 auto;
+  padding: 0.25em 0.48em;
+  font-size: 0.93em;
+  scroll-snap-align: start;
+}
+.theatre-cast img {
+  width: 2.5em;
+}
+@media (min-width: 901px) {
+  .theatre-layout {
+    height: max(30em, calc(100dvh - 10.2em));
+  }
+}
+@media (max-width: 650px) {
+  .theatre-cast {
+    order: 2;
+  }
+  .theatre-cast button {
+    flex-direction: column;
+    gap: 0;
+    padding: 0.3em 0.64em;
+  }
+}
+.theatre-roster {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.25em;
+  order: 2;
+}
+.theatre-roster > button {
+  display: none;
+  padding: 0.38em;
+}
+.theatre-roster .theatre-cast {
+  min-width: 0;
+  order: 0;
+}
+@media (max-width: 1319px) {
+  .theatre-roster > button {
+    display: inline-flex;
+    min-width: 48px;
+  }
+}

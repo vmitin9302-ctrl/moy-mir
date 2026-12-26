@@ -5,7 +5,7 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 async function openTheatre(page: Page) {
   await page.goto('/')
   await button(page, 'Остров приключений').click()
-  const rest = button(page, 'Остров отдыха')
+  const rest = button(page, 'Остров спокойствия')
   await expect(rest).toBeVisible({ timeout: 20000 })
   await rest.click()
   await button(page, 'Театр героев').click()
@@ -45,16 +45,25 @@ test('Театр · два персонажа, пауза, выбор кадра
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   await tap('Назад')
   await expect(page.locator('.theatre canvas')).toHaveCount(0)
-  await expect(button(page, 'Остров отдыха')).toBeVisible({ timeout: 15000 })
+  await expect(button(page, 'Остров спокойствия')).toBeVisible({ timeout: 15000 })
   expect(errors).toEqual([])
 })
 
-test('Театр · все 33 позы в спокойном режиме', async ({ page }) => {
+test('Театр · все 169 поз в спокойном режиме', async ({ page }) => {
+  test.setTimeout(150000)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await openTheatre(page)
   for (const [hero, total] of [
     ['Лучик', 23],
     ['Тоша', 10],
+    ['Соня', 17],
+    ['Плюша', 17],
+    ['Прыг', 17],
+    ['Бип', 17],
+    ['Мурчик', 17],
+    ['Шуршик', 17],
+    ['Искорка', 17],
+    ['Поня', 17],
   ] as const) {
     await button(page, hero).click()
     await expect(page.locator('.theatre-canvas[data-ready=true]')).toBeVisible({ timeout: 20000 })

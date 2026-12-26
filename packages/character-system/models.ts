@@ -1,3 +1,4 @@
+import type { GuideId } from './guideData'
 import { finishActor } from './surfaces'
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
@@ -11,7 +12,7 @@ const available = MeshoptDecoder.supported
       () => false,
     )
   : Promise.resolve(false)
-export function loadActor(url: string, render: (asset: GLTF) => void, fail: () => void) {
+export function loadActor(url: string, render: (asset: GLTF) => void, fail: () => void, id?: GuideId) {
   void available.then((ready) => {
     if (!ready) {
       fail()
@@ -20,7 +21,7 @@ export function loadActor(url: string, render: (asset: GLTF) => void, fail: () =
     new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(
       url,
       (asset) => {
-        finishActor(asset.scene, url === luchik)
+        finishActor(asset.scene, url === luchik, id)
         render(asset)
       },
       undefined,

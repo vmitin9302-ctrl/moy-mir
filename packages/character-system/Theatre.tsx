@@ -1,19 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ChevronLeft, ChevronRight, Pause, Play, RotateCcw, Star } from 'lucide-react'
 import * as T from 'three'
-import { loadActor, luchik as foxModel, tosha as tractorModel } from './models'
+import { loadGuide, guideIds, guidePics, guideNames, type GuideId as Actor } from './cast'
 import { lightRig, studio } from './garden'
-import foxPhoto from '../../art/characters/luchik/quiet.webp'
-import tractorPhoto from '../../art/characters/tosha/quiet.webp'
 import './theatre.css'
-import AAC from '../lesson-engine/AAC'
+import AAC, { Help } from '../lesson-engine/AAC'
 import type { Preferences } from '../lesson-engine/preferences'
 
-type Actor = 'luchik' | 'tosha'
-const actors = {
-  luchik: { name: 'Лучик', image: foxPhoto, url: foxModel },
-  tosha: { name: 'Тоша', image: tractorPhoto, url: tractorModel },
-}
 const labels = {
   wave: 'Привет',
   clap: 'Хлопки',
@@ -41,7 +34,15 @@ const labels = {
   give_hint: 'Подсказка',
 }
 type Clip = keyof typeof labels
-const groups: Record<Actor, [string, Clip[]][]> = {
+const other: [string, Clip[]][] = [
+  ['Жесты', ['wave', 'celebrate', 'goodbye', 'give_hint', 'point_left', 'point_right', 'point_down']],
+  [
+    'Выражение лица',
+    ['smile', 'happy', 'surprise', 'think', 'blink', 'talk', 'look_left', 'look_right'],
+  ],
+  ['Движения', ['idle', 'breathing']],
+]
+const groups: Partial<Record<Actor, [string, Clip[]][]>> = {
   luchik: [
     [
       'Жесты',
@@ -91,7 +92,7 @@ function stage(host: HTMLElement, actor: Actor, ready: (p: Player) => void, fail
   const renderer = new T.WebGLRenderer({ canvas, context: gl, alpha: true, antialias: true })
   const scene = new T.Scene()
   const camera = new T.OrthographicCamera(-4, 4, 3, -3, 0.1, 60)
-  const fox = actor === 'luchik',
+  const fox = actor !== 'tosha',
     center = fox ? 1.61 : 1.2
   camera.position.set(0, center + 4, 20)
   camera.lookAt(0, center, 0)
@@ -162,8 +163,8 @@ function stage(host: HTMLElement, actor: Actor, ready: (p: Player) => void, fail
   const observer = new ResizeObserver(size)
   observer.observe(host)
   size()
-  loadActor(
-    actors[actor].url,
+  loadGuide(
+    actor,
     ({ scene: model, animations }) => {
       const mixer = new T.AnimationMixer(model)
       const dispose = () => {
@@ -282,7 +283,7 @@ export default function Theatre({
     list = useRef<HTMLDivElement>(null)
   const player = useRef<Player | null>(null)
   const time = useRef(0)
-  const selected = actors[actor]
+  const selected = { name: guideNames[actor], image: guidePics[actor] }
   function seek(t: number, id = clip) {
     time.current = t
     setFrame(Math.round(t * 24))
@@ -293,6 +294,28 @@ export default function Theatre({
     pick(null)
     seek(0, null)
   }
+  const strip = useRef<HTMLDivElement>(null)
+  function chooseActor(key: Actor) {
+    if (key === actor) return
+    reset()
+    load(false)
+    choose(key)
+    setView('front')
+    list.current?.scrollTo(0, 0)
+  }
+  function stepActor(direction: number) {
+    const index = (guideIds.indexOf(actor) + direction + guideIds.length) % guideIds.length
+    chooseActor(guideIds[index])
+  }
+  useEffect(() => {
+    const row = strip.current
+    const active = row?.querySelector<HTMLElement>('[aria-pressed=true]')
+    if (!active || !row) return
+    const outer = row.getBoundingClientRect(),
+      inner = active.getBoundingClientRect()
+    if (inner.left < outer.left || inner.right > outer.right)
+      row.scrollLeft += (inner.left + inner.right - outer.left - outer.right) / 2
+  }, [actor])
   function select(id: Clip) {
     pick(id)
     seek(still ? (id === 'clap' ? 2 / 3 : id === 'talk' ? 0.5 : id === 'sit' ? 2 : 1) : 0, id)
@@ -369,26 +392,24 @@ export default function Theatre({
         </button>
         <h1>Театр героев</h1>
         <div className="mm-lesson theatre-aac" data-theme={prefs.theme}>
+          <Help rate={prefs.rate} volume={prefs.volume} voice={prefs.voice} pause={() => play(false)} />
           <AAC rate={prefs.rate} volume={prefs.volume} voice={prefs.voice} onOpen={() => play(false)} />
         </div>
-        <div className="theatre-cast" role="group" aria-label="Выбери героя">
-          {(['luchik', 'tosha'] as const).map((key) => (
-            <button
-              key={key}
-              aria-pressed={actor === key}
-              onClick={() => {
-                if (key === actor) return
-                reset()
-                load(false)
-                choose(key)
-                setView('front')
-                list.current?.scrollTo(0, 0)
-              }}
-            >
-              <img src={actors[key].image} alt="" />
-              {actors[key].name}
-            </button>
-          ))}
+        <div className="theatre-roster">
+          <button aria-label="Предыдущий герой" onClick={() => stepActor(-1)}>
+            <ChevronLeft />
+          </button>
+          <div ref={strip} className="theatre-cast" role="group" aria-label="Выбери героя">
+            {guideIds.map((key) => (
+              <button key={key} aria-pressed={actor === key} onClick={() => chooseActor(key)}>
+                <img src={guidePics[key]} alt="" />
+                {guideNames[key]}
+              </button>
+            ))}
+          </div>
+          <button aria-label="Следующий герой" onClick={() => stepActor(1)}>
+            <ChevronRight />
+          </button>
         </div>
       </header>
       <div className="theatre-layout">
@@ -482,7 +503,7 @@ export default function Theatre({
               ))}
             </>
           ) : (
-            groups[actor].map(([title, items]) => (
+            (groups[actor] ?? other).map(([title, items]) => (
               <section key={title}>
                 <h2>{title}</h2>
                 <div>

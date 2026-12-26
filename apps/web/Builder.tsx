@@ -1,3 +1,5 @@
+import SetEditor from './SetEditor'
+import { actions, actors, worlds } from '../../packages/contracts/scenery'
 import { useEffect, useRef, useState, lazy, Suspense } from 'react'
 import {
   Plus,
@@ -168,12 +170,7 @@ function Preview({ draft, close }: { draft: Draft; close: () => void }) {
     dialog.current?.showModal()
   }, [])
   return (
-    <dialog
-      className="builder-preview"
-      ref={dialog}
-      aria-label="Предпросмотр урока"
-      onCancel={close}
-    >
+    <dialog className="builder-preview" ref={dialog} aria-label="Предпросмотр урока" onCancel={close}>
       <div className="row">
         <strong>Предпросмотр для учителя</strong>
         <button className="back" onClick={close}>
@@ -340,8 +337,7 @@ export default function Builder({ changedDraft, session, select, expire }: Props
   async function sync(kind: 'load' | 'save' | 'delete', item?: Created) {
     if (pending.current || mediaBusy) return
     if (kind === 'save' && !ready()) return
-    if (kind === 'delete' && !confirm('Удалить урок «' + item?.title + '» из личной библиотеки?'))
-      return
+    if (kind === 'delete' && !confirm('Удалить урок «' + item?.title + '» из личной библиотеки?')) return
     const controller = new AbortController()
     pending.current = controller
     const { signal } = controller
@@ -498,9 +494,11 @@ export default function Builder({ changedDraft, session, select, expire }: Props
                 value={draft.world ?? 'forest'}
                 onChange={(e) => change({ world: e.target.value as Draft['world'] })}
               >
-                <option value="forest">Лес</option>
-                <option value="sea">Море</option>
-                <option value="space">Космос</option>
+                {Object.entries(worlds).map(([v, name]) => (
+                  <option key={v} value={v}>
+                    {name}
+                  </option>
+                ))}
               </select>
             </label>
             <label>
@@ -509,9 +507,11 @@ export default function Builder({ changedDraft, session, select, expire }: Props
                 value={draft.hero ?? 'none'}
                 onChange={(e) => change({ hero: e.target.value as Draft['hero'] })}
               >
-                <option value="fox">Лисёнок Лучик</option>
-                <option value="tractor">Трактор Тоша</option>
-                <option value="none">Без героя</option>
+                {Object.entries(actors).map(([v, name]) => (
+                  <option key={v} value={v}>
+                    {name}
+                  </option>
+                ))}
               </select>
             </label>
           </div>
@@ -557,12 +557,15 @@ export default function Builder({ changedDraft, session, select, expire }: Props
                 value={s.action ?? 'still'}
                 onChange={(e) => scene({ action: e.target.value as Scene['action'] })}
               >
-                <option value="still">Стоит</option>
-                <option value="wave">Приветствует</option>
-                <option value="jump">Прыгает</option>
+                {Object.entries(actions).map(([v, name]) => (
+                  <option key={v} value={v}>
+                    {name}
+                  </option>
+                ))}
               </select>
             </label>
           </div>
+          <SetEditor scene={s} hero={draft.hero} world={draft.world} change={scene} key={'set-' + pos} />
           <label>
             Вопрос
             <input
@@ -681,8 +684,8 @@ export default function Builder({ changedDraft, session, select, expire }: Props
                 ))}
               </div>
               <small>
-                Вторая ветка сработает, если ребёнок ошибся или нажал «Помоги мне». Переходы
-                возможны только вперёд.
+                Вторая ветка сработает, если ребёнок ошибся или нажал «Помоги мне». Переходы возможны
+                только вперёд.
               </small>
             </div>
           )}
@@ -748,11 +751,7 @@ export default function Builder({ changedDraft, session, select, expire }: Props
                 Сохранить копию
               </button>
             )}
-            <button
-              className="primary"
-              disabled={mediaBusy}
-              onClick={() => void sync('save', editing)}
-            >
+            <button className="primary" disabled={mediaBusy} onClick={() => void sync('save', editing)}>
               <Save size={18} />
               Сохранить урок
             </button>
@@ -763,8 +762,7 @@ export default function Builder({ changedDraft, session, select, expire }: Props
             <BookOpen size={20} /> Мои уроки · {items.length}
           </strong>
           <p>
-            Выберите урок для доски или домашнего задания. Уже выданные задания сохранят свою
-            версию.
+            Выберите урок для доски или домашнего задания. Уже выданные задания сохранят свою версию.
           </p>
           <button className="back" disabled={busy || mediaBusy} onClick={() => void sync('load')}>
             Обновить список

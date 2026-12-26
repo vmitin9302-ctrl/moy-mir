@@ -1,7 +1,17 @@
+import '../../packages/offline/nativeVoice'
+import {
+  packaged,
+  publicPractice,
+  training,
+  localJournal,
+  recordCompletion,
+  syncCompletions,
+} from '../../packages/offline/client'
+import { OfflineTools, useConnectivity } from './Mobile'
 import { PersonalCards, type PersonalCard } from '../../packages/lesson-engine/personal'
 import { AACProfile } from '../../packages/lesson-engine/AAC'
 import { personalCards } from './cardMedia'
-import { Store, SunSnow, Palette, Fish } from 'lucide-react'
+import LessonPicker from './LessonPicker'
 import foxPicture from '../../art/characters/luchik/quiet.webp'
 import './island.css'
 const Island = lazy(() => import('./Island'))
@@ -9,7 +19,7 @@ const CardEditor = lazy(() => import('./CardEditor'))
 import type { Created } from '../../packages/contracts/builder'
 import Learning, { applyProfile, profileFor } from './Learning'
 import { preferencesStorageKey } from '../../packages/lesson-engine/preferences'
-import { Footprints, Bus } from 'lucide-react'
+import { Footprints } from 'lucide-react'
 const Catalog = lazy(() => import('./Catalog'))
 const Builder = lazy(() => import('./Builder'))
 const CustomLesson = lazy(() => import('../../packages/lesson-engine/CustomLesson'))
@@ -32,6 +42,7 @@ import {
 } from 'lucide-react'
 import '@fontsource-variable/nunito'
 import './style.css'
+import './pilot-ui.css'
 import { School, type SchoolActions } from './School'
 import { Diary, categoryOptions } from './Diary'
 import {
@@ -49,54 +60,17 @@ const Classbook = lazy(() => import('./Classbook'))
 const Analytics = lazy(() => import('./Analytics'))
 const Schedule = lazy(() => import('./Schedule'))
 const Routes = lazy(() => import('./Routes'))
+const SpecialistDesk = lazy(() => import('./SpecialistDesk'))
 const Specialist = lazy(() => import('./Specialist'))
 const Admin = lazy(() => import('./Admin'))
 const Lesson = lazy(() => import('../../packages/lesson-engine/Lesson'))
 import { library } from '../../content/lessons/library'
-import { Rocket, Trees, Apple, CaseUpper, Dices, Bell, X, Smile, Backpack } from 'lucide-react'
+import { Bell, X } from 'lucide-react'
 import './library.css'
 import { WelcomeArt, SectionGlyph, LessonMini, DeskArt } from './Studio'
 const MoreLessons = lazy(() => import('../../packages/lesson-engine/MoreLessons'))
 const Messages = lazy(() => import('./Messages'))
-const topics: Record<string, { icon: typeof Apple; label: string; sample: string }> = {
-  harvest: {
-    icon: Apple,
-    label: 'Урожай',
-    sample: 'Сегодня различали фрукты и овощи, искали пары и считали до трёх.',
-  },
-  shapes: {
-    icon: Rocket,
-    label: 'Фигуры',
-    sample: 'Сегодня узнавали фигуры и продолжали узор на панели ракеты.',
-  },
-  habitats: {
-    icon: Trees,
-    label: 'Животные',
-    sample: 'Сегодня искали дома для рыбки, птенца и белочки.',
-  },
-  letters: {
-    icon: CaseUpper,
-    label: 'Буквы',
-    sample: 'Сегодня находили первый звук в словах и подбирали букву.',
-  },
-  counting: { icon: Dices, label: 'Счёт', sample: 'Сегодня считали игрушки до пяти и выбирали цифру.' },
-  emotions: {
-    icon: Smile,
-    label: 'Эмоции',
-    sample: 'Сегодня распознавали эмоции и учились просить о помощи.',
-  },
-  routine: {
-    icon: Backpack,
-    label: 'Прогулка',
-    sample: 'Сегодня учились собираться на прогулку по порядку.',
-  },
-  compare: { icon: Footprints, label: 'Сравнение', sample: 'Сравнивали размеры и количество следов.' },
-  market: { icon: Store, label: 'Магазин', sample: 'Считали монеты и выбирали покупки для Плюши.' },
-  palette: { icon: Palette, label: 'Краски', sample: 'Смешивали краски и называли получившиеся цвета.' },
-  reef: { icon: Fish, label: 'Риф', sample: 'Находили рыбку и описывали, где она находится.' },
-  seasons: { icon: SunSnow, label: 'Сезоны', sample: 'Обсуждали времена года и изменения в природе.' },
-  travel: { icon: Bus, label: 'Транспорт', sample: 'Узнавали виды транспорта.' },
-}
+const PilotLesson = lazy(() => import('../../packages/lesson-engine/PilotLesson'))
 const profiles = [
   { id: 'teacher', Icon: Presentation, copy: 'Провести урок и назначить задание' },
   { id: 'parent', Icon: Heart, copy: 'Посмотреть дневник и заниматься дома' },
@@ -109,7 +83,8 @@ const templates = {
   expert: 'Предложите ребёнку разложить яблоки и морковь по двум мискам. Сначала покажите один пример.',
   parent: 'Дома повторили счёт с настоящими яблоками.',
 }
-const schoolMode = location.pathname === '/school'
+const schoolHost = location.pathname === '/school'
+const schoolMode = schoolHost && !publicPractice
 const key = schoolMode ? '' : localStorage.getItem('mm-space') || crypto.randomUUID()
 if (!schoolMode) localStorage.setItem('mm-space', key)
 function Brand() {
@@ -135,9 +110,12 @@ function App({
   change,
 }: Partial<SchoolActions> & { currentSchool?: number; change?: (school: number) => void }) {
   const profile = session?.family?.find((p) => p.schoolId === currentSchool) ?? session?.profile
+  const online = useConnectivity()
+  const [queued, setQueued] = useState(false)
   const changedDraft = useRef(false)
   const discardDraft = () =>
     !changedDraft.current || confirm('Перейти в другой раздел без сохранения урока?')
+  const [pupilQuery, findPupil] = useState('')
   const [tab, setTab] = useState('Дневник')
   const pupils = profile
     ? profile.pupils
@@ -157,6 +135,7 @@ function App({
   const [choice, choose] = useState('harvest')
   const [announce, showAlert] = useState(false)
   const [unread, countUnread] = useState(0)
+  const [classNotice, setClassNotice] = useState('')
   const [attempt, setAttempt] = useState<number>()
   const [child, pick] = useState(pupils[0]?.child ?? 0)
   const selected = pupils.find((p) => p.child === child)
@@ -216,8 +195,9 @@ function App({
   }, [session?.context, profile?.schoolId, screen, tab])
   async function sync(kind?: Kind, body?: string, current = session, options?: DiaryOptions) {
     lock(true)
+    setClassNotice('')
     try {
-      const r = await fetch(session ? '/api/journal' : '/api/demo', {
+      const request = {
         method: kind ? 'POST' : 'GET',
         headers: {
           ...(session
@@ -239,7 +219,18 @@ function App({
               assignment: kind === 'result' ? attempt : undefined,
             })
           : undefined,
-      })
+      }
+      const r = training
+        ? localJournal(request.body ? JSON.parse(request.body) : undefined)
+        : await fetch(session ? '/api/journal' : '/api/demo', request)
+      if (options?.classTask && [403, 409].includes(r.status)) {
+        setClassNotice(
+          r.status === 403
+            ? 'Нужен доступ ко всем ученикам класса. Задание никому не назначено.'
+            : 'Есть незавершённое задание или версия урока изменилась. Новое задание никому не назначено.',
+        )
+        return false
+      }
       if (session && [401, 403].includes(r.status)) {
         expire?.()
         return false
@@ -255,7 +246,11 @@ function App({
         return false
       }
       if (!r.ok) throw Error()
-      setEntries(await r.json())
+      const records: Entry[] = await r.json()
+      setEntries(
+        profile && current?.context ? await syncCompletions(profile, current.context, records) : records,
+      )
+      setQueued(false)
       fail(false)
       return true
     } catch {
@@ -279,6 +274,8 @@ function App({
   const lesson = material
     ? {
         id: 'custom',
+        draft: false,
+        sample: '',
         title: material.title,
         world: 'Авторский урок',
         topic: material.topic || 'Урок педагога',
@@ -291,7 +288,7 @@ function App({
     (practice ? 'practice' : home ? 'home-' + child : 'board-' + child)
   const storage = preferencesStorageKey(home || practice, preferenceId)
   const title = lesson.title
-  const sample = material ? 'Прошли занятие «' + material.title + '».' : topics[lesson.id].sample
+  const sample = material ? 'Прошли занятие «' + material.title + '».' : lesson.sample
   const msg = conflict ? (
     <p role="alert">
       Задание или версия урока изменились. Обновите дневник и выберите урок заново.{' '}
@@ -316,6 +313,7 @@ function App({
       show('desk')
       return
     }
+    if (completed && home && session) setQueued(recordCompletion(profile, attempt))
     finish(completed)
     show('gate')
   }
@@ -379,7 +377,7 @@ function App({
       </Suspense>
     )
   if (screen === 'lesson') {
-    const Player = lesson.id === 'harvest' ? Lesson : MoreLessons
+    const Player = lesson.id === 'harvest' ? Lesson : lesson.draft ? PilotLesson : MoreLessons
     const id = island
       ? 'island-' + islandProfile
       : practice
@@ -413,6 +411,15 @@ function App({
       <main className="mm gate">
         <Brand />
         <h1>{done ? 'Занятие завершено' : 'Перерыв'}</h1>
+        {queued && (
+          <p role="status">
+            Результат ожидает входа взрослого. При подключении к сети он появится в дневнике после входа
+            в тот же профиль.
+          </p>
+        )}
+        {!online && (
+          <p className="net-note">Нет подключения. Можно вернуться после восстановления связи.</p>
+        )}
         <p>
           {teacher
             ? 'Отключите трансляцию на доску перед входом.'
@@ -551,10 +558,21 @@ function App({
       </main>
     )
   return (
-    <main className="mm">
+    <main className="mm hub" data-role={role ?? 'start'} data-tab={tab}>
       <header>
         <Brand />
-        <span className="badge">{profile ? profile.school : 'Деморежим'}</span>
+        <span className="badge">{profile ? profile.school : training ? 'Тренировка' : 'Деморежим'}</span>
+        {publicPractice && !role && (
+          <button
+            className="back"
+            onClick={() => {
+              location.hash = ''
+              location.reload()
+            }}
+          >
+            Вход в школу
+          </button>
+        )}
         {account && (
           <button
             className="back school-account"
@@ -604,23 +622,20 @@ function App({
       )}
       {!role ? (
         <>
-          <section className="hero">
+          <section className="hero entry-art">
             <WelcomeArt />
             <div>
               <span className="over">Школа и дом</span>
               <h1>
-                Давайте учиться
-                <br />
+                Давайте учиться <br />
                 вместе!
               </h1>
-              <p>Я Лучик. Покажу, как проводить уроки и повторять их дома.</p>
+              <p>Я Лучик. На острове нас ждут 12 миров и 100 занятий для школы и дома.</p>
+              <button className="island-entry" onClick={() => explore(true)}>
+                Остров приключений <ArrowRight />
+              </button>
             </div>
           </section>
-          <button className="island-entry" onClick={() => explore(true)}>
-            <img src={foxPicture} alt="" />
-            Остров приключений
-            <ArrowRight />
-          </button>
           <h2>Выберите роль</h2>
           <section className="roles">
             {profiles.map(({ id, Icon, copy }) => (
@@ -641,6 +656,7 @@ function App({
               </button>
             ))}
           </section>
+          <OfflineTools />
           <footer>Данные вымышлены. Для демонстрации всех ролей используйте один браузер.</footer>
         </>
       ) : screen === 'detail' ? (
@@ -651,7 +667,10 @@ function App({
           <section className={'hero lesson-' + lesson.id}>
             <LessonMini id={lesson.id} large />
             <div>
-              <span className="over">{lesson.world}</span>
+              <span className="over">
+                {lesson.world}
+                {lesson.draft && ' · Черновик'}
+              </span>
               <h1>{title}</h1>
             </div>
           </section>
@@ -695,26 +714,45 @@ function App({
                         : 'Кабинет дефектолога'}
             </h1>
             <div className="switch">
-              {pupils.map(({ name, className, child: i }) => (
-                <button
-                  key={i}
-                  aria-label={name}
-                  aria-description={className ? 'Класс ' + className : undefined}
-                  disabled={busy}
-                  aria-pressed={i === child}
-                  onClick={() => {
-                    fileWarning(false)
-                    stale(false)
-                    pick(i)
-                    write('')
-                    finish(false)
-                    setHelp('Самостоятельно')
-                  }}
-                >
-                  {name}
-                  {className && <small>{className}</small>}
-                </button>
-              ))}
+              {pupils.length > 4 && (
+                <input
+                  type="search"
+                  className="pupil-search"
+                  aria-label="Поиск по ученику или классу"
+                  placeholder="Ученик или класс"
+                  value={pupilQuery}
+                  onChange={(e) => findPupil(e.target.value)}
+                />
+              )}
+              {pupils
+                .filter(
+                  (p) =>
+                    p.child === child ||
+                    [p.name, p.className]
+                      .join(' ')
+                      .toLowerCase()
+                      .includes(pupilQuery.trim().toLowerCase()),
+                )
+                .map(({ name, className, child: i }) => (
+                  <button
+                    key={i}
+                    aria-label={name}
+                    aria-description={className ? 'Класс ' + className : undefined}
+                    disabled={busy}
+                    aria-pressed={i === child}
+                    onClick={() => {
+                      fileWarning(false)
+                      stale(false)
+                      pick(i)
+                      write('')
+                      finish(false)
+                      setHelp('Самостоятельно')
+                    }}
+                  >
+                    {name}
+                    {className && <small>{className}</small>}
+                  </button>
+                ))}
             </div>
           </div>
           {session && selected && (teacher || home) && (
@@ -735,6 +773,7 @@ function App({
               <summary>Личные карточки</summary>
               <Suspense fallback="Открываем карточки…">
                 <CardEditor
+                  storage={storage}
                   key={storage}
                   pupil={selected}
                   demo={demoCards[storage] ?? []}
@@ -753,360 +792,415 @@ function App({
               refresh={refresh}
             />
           )}
-          {selected && session && (
-            <nav className="switch sections" aria-label="Разделы ученика">
-              {[
-                'Дневник',
-                ...(teacher ? ['Конструктор', 'Библиотека школы'] : []),
-                ...(teacher || home ? ['Настройки ребёнка', 'Личные карточки'] : []),
-                'Расписание',
-                'Журнал',
-                'Аналитика',
-                'Сообщения',
-                'Индивидуальный маршрут',
-                ...(!teacher && !home ? ['Практика'] : []),
-              ].map((name) => (
-                <button
-                  key={name}
-                  disabled={busy}
-                  aria-pressed={tab === name}
-                  onClick={() => {
-                    if (tab !== name) {
-                      if (!discardDraft()) return
-                      if (text && !confirm('Перейти в другой раздел и удалить черновик записи?')) return
-                      write('')
-                      setTab(name)
-                    }
-                  }}
-                >
-                  <SectionGlyph name={name} />
-                  {name}
-                  {name === 'Сообщения' && unread > 0 && (
-                    <span className="unread-pill" aria-label={'Непрочитано ' + unread}>
-                      {unread}
-                    </span>
-                  )}
-                </button>
-              ))}
-            </nav>
-          )}
-          {selected && session && announce && unread > 0 && tab !== 'Сообщения' && (
-            <div className="notice-banner" role="status">
-              <Bell aria-hidden /> <span>Есть обновления · Непрочитано {unread}</span>
-              <button
-                disabled={busy}
-                onClick={() => {
-                  if (!discardDraft()) return
-                  if (text && !confirm('Открыть сообщения и удалить черновик записи?')) return
-                  write('')
-                  setTab('Сообщения')
-                }}
-              >
-                Открыть сообщения
-              </button>
-              <button aria-label="Скрыть уведомление" onClick={() => showAlert(false)}>
-                <X />
-              </button>
-            </div>
-          )}
-          {selected && session && profile && expire && tab !== 'Дневник' && (
-            <Suspense fallback={<p>Открываем раздел…</p>}>
-              {tab === 'Конструктор' && teacher ? (
-                <Builder
-                  changedDraft={changedDraft}
-                  session={{ ...session, profile }}
-                  expire={expire}
-                  select={chooseCreated}
-                />
-              ) : tab === 'Библиотека школы' && teacher ? (
-                <Catalog session={{ ...session, profile }} expire={expire} select={chooseCreated} />
-              ) : tab === 'Личные карточки' ? (
-                <CardEditor
-                  key={storage}
-                  session={{ ...session, profile }}
-                  pupil={selected}
-                  demo={[]}
-                  saveDemo={() => {}}
-                  expire={expire}
-                />
-              ) : tab === 'Настройки ребёнка' ? (
-                <Learning
-                  key={child}
-                  session={{ ...session, profile }}
-                  pupil={selected}
-                  storage={storage}
-                  expire={expire}
-                />
-              ) : tab === 'Сообщения' ? (
-                <Messages
-                  key={child}
-                  session={{ ...session, profile }}
-                  pupil={selected}
-                  expire={expire}
-                  onUnread={countUnread}
-                />
-              ) : tab === 'Журнал' ? (
-                <Classbook
-                  key={child}
-                  session={{ ...session, profile }}
-                  pupil={selected}
-                  expire={expire}
-                />
-              ) : tab === 'Аналитика' ? (
-                <Analytics
-                  key={child}
-                  session={{ ...session, profile }}
-                  pupil={selected}
-                  expire={expire}
-                />
-              ) : tab === 'Расписание' ? (
-                <Schedule
-                  key={child}
-                  session={{ ...session, profile }}
-                  pupil={selected}
-                  expire={expire}
-                />
-              ) : tab === 'Практика' ? (
-                <Specialist
-                  key={child}
-                  session={{ ...session, profile }}
-                  pupil={selected}
-                  expire={expire}
-                  recommend={(value) => {
-                    write(value)
-                    setTab('Дневник')
-                  }}
-                />
-              ) : (
-                <Routes key={child} session={{ ...session, profile }} pupil={selected} expire={expire} />
-              )}
-            </Suspense>
-          )}
-          {!selected && <p>Нет доступных учеников. Обратитесь к директору школы.</p>}
-          {selected && done && (
-            <p className="success" role="status">
-              <CheckCircle />{' '}
-              {home
-                ? 'Домашнее занятие сохранено'
-                : 'Урок завершён. Можно назначить задание и заполнить дневник.'}
-            </p>
-          )}
-          {selected && tab === 'Дневник' && (
-            <section className="desk">
-              <div>
-                {(teacher || (home && open)) && (
-                  <>
-                    <h2>{teacher ? 'Библиотека уроков' : 'Занятие дома'}</h2>
-                    {teacher && (
-                      <div className="lesson-options" role="group" aria-label="Выбор урока">
-                        {library.map((item) => {
-                          const { label } = topics[item.id]
-                          return (
-                            <button
-                              type="button"
-                              key={item.id}
-                              aria-pressed={item.id === lesson.id}
-                              disabled={busy}
-                              onClick={() => {
-                                stale(false)
-                                choose(item.id)
-                                finish(false)
-                              }}
-                            >
-                              <LessonMini id={item.id} />
-                              {label}
-                            </button>
-                          )
-                        })}
-                      </div>
+          <div className={session && selected ? 'hub-grid' : 'demo-grid'}>
+            {selected && session && (
+              <nav className="switch sections" aria-label="Разделы ученика">
+                {[
+                  'Дневник',
+                  ...(teacher ? ['Конструктор', 'Библиотека школы'] : []),
+                  ...(teacher || home ? ['Настройки ребёнка', 'Личные карточки', 'Упражнения'] : []),
+                  'Расписание',
+                  'Журнал',
+                  'Аналитика',
+                  'Сообщения',
+                  'Индивидуальный маршрут',
+                  ...(!teacher && !home ? ['Практика'] : []),
+                ].map((name) => (
+                  <button
+                    key={name}
+                    disabled={busy}
+                    aria-pressed={tab === name}
+                    onClick={() => {
+                      if (tab !== name) {
+                        if (!discardDraft()) return
+                        if (text && !confirm('Перейти в другой раздел и удалить черновик записи?'))
+                          return
+                        write('')
+                        setTab(name)
+                      }
+                    }}
+                  >
+                    <SectionGlyph name={name} />
+                    {name}
+                    {name === 'Сообщения' && unread > 0 && (
+                      <span className="unread-pill" aria-label={'Непрочитано ' + unread}>
+                        {unread}
+                      </span>
                     )}
-                    <button
-                      className="tile"
-                      disabled={busy}
-                      onClick={() => {
-                        if (material) setCustom(material)
-                        choose(lesson.id)
-                        setAttempt(last?.id)
-                        if (teacher) show('detail')
-                        else void startLesson()
+                  </button>
+                ))}
+              </nav>
+            )}
+            <div className="hub-page" aria-busy={busy}>
+              {session && selected && (
+                <div className="hub-trail">
+                  <span>
+                    <SectionGlyph name={tab} />
+                    {tab}
+                  </span>
+                  <span>
+                    {selected.name} · {selected.className}
+                  </span>
+                  <time>
+                    {new Date().toLocaleDateString('ru-RU', {
+                      weekday: 'long',
+                      day: 'numeric',
+                      month: 'long',
+                    })}
+                  </time>
+                </div>
+              )}
+              {selected && session && announce && unread > 0 && tab !== 'Сообщения' && (
+                <div className="notice-banner" role="status">
+                  <Bell aria-hidden /> <span>Есть обновления · Непрочитано {unread}</span>
+                  <button
+                    disabled={busy}
+                    onClick={() => {
+                      if (!discardDraft()) return
+                      if (text && !confirm('Открыть сообщения и удалить черновик записи?')) return
+                      write('')
+                      setTab('Сообщения')
+                    }}
+                  >
+                    Открыть сообщения
+                  </button>
+                  <button aria-label="Скрыть уведомление" onClick={() => showAlert(false)}>
+                    <X />
+                  </button>
+                </div>
+              )}
+              {selected && session && profile && expire && tab !== 'Дневник' && (
+                <Suspense fallback={<p>Открываем раздел…</p>}>
+                  {tab === 'Конструктор' && teacher ? (
+                    <Builder
+                      changedDraft={changedDraft}
+                      session={{ ...session, profile }}
+                      expire={expire}
+                      select={chooseCreated}
+                    />
+                  ) : tab === 'Библиотека школы' && teacher ? (
+                    <Catalog session={{ ...session, profile }} expire={expire} select={chooseCreated} />
+                  ) : tab === 'Упражнения' ? (
+                    <SpecialistDesk
+                      session={{ ...session, profile }}
+                      pupil={selected}
+                      key={child}
+                      expire={expire}
+                    />
+                  ) : tab === 'Личные карточки' ? (
+                    <CardEditor
+                      storage={storage}
+                      key={storage}
+                      session={{ ...session, profile }}
+                      pupil={selected}
+                      demo={[]}
+                      saveDemo={() => {}}
+                      expire={expire}
+                    />
+                  ) : tab === 'Настройки ребёнка' ? (
+                    <Learning
+                      key={child}
+                      session={{ ...session, profile }}
+                      pupil={selected}
+                      storage={storage}
+                      expire={expire}
+                    />
+                  ) : tab === 'Сообщения' ? (
+                    <Messages
+                      key={child}
+                      session={{ ...session, profile }}
+                      pupil={selected}
+                      expire={expire}
+                      onUnread={countUnread}
+                    />
+                  ) : tab === 'Журнал' ? (
+                    <Classbook
+                      key={child}
+                      session={{ ...session, profile }}
+                      pupil={selected}
+                      expire={expire}
+                    />
+                  ) : tab === 'Аналитика' ? (
+                    <Analytics
+                      key={child}
+                      session={{ ...session, profile }}
+                      pupil={selected}
+                      expire={expire}
+                    />
+                  ) : tab === 'Расписание' ? (
+                    <Schedule
+                      key={child}
+                      session={{ ...session, profile }}
+                      pupil={selected}
+                      expire={expire}
+                    />
+                  ) : tab === 'Практика' ? (
+                    <Specialist
+                      key={child}
+                      session={{ ...session, profile }}
+                      pupil={selected}
+                      expire={expire}
+                      recommend={(value) => {
+                        write(value)
+                        setTab('Дневник')
+                      }}
+                    />
+                  ) : (
+                    <Routes
+                      key={child}
+                      session={{ ...session, profile }}
+                      pupil={selected}
+                      expire={expire}
+                    />
+                  )}
+                </Suspense>
+              )}
+              {!selected && <p>Нет доступных учеников. Обратитесь к директору школы.</p>}
+              {selected && done && (
+                <p className="success" role="status">
+                  <CheckCircle />{' '}
+                  {home
+                    ? 'Домашнее занятие сохранено'
+                    : 'Урок завершён. Можно назначить задание и заполнить дневник.'}
+                </p>
+              )}
+              {selected && tab === 'Дневник' && (
+                <section className="desk">
+                  <div>
+                    {(teacher || (home && open)) && (
+                      <>
+                        <h2>{teacher ? 'Библиотека уроков' : 'Занятие дома'}</h2>
+                        {teacher && (
+                          <LessonPicker
+                            selected={lesson.id}
+                            disabled={busy}
+                            onSelect={(id) => {
+                              stale(false)
+                              choose(id)
+                              finish(false)
+                            }}
+                          />
+                        )}
+                        <button
+                          className="tile"
+                          disabled={busy}
+                          onClick={() => {
+                            if (material) setCustom(material)
+                            choose(lesson.id)
+                            setAttempt(last?.id)
+                            if (teacher) show('detail')
+                            else void startLesson()
+                          }}
+                        >
+                          <div className={'cover lesson-' + lesson.id}>
+                            <LessonMini id={lesson.id} />
+                          </div>
+                          <div>
+                            <span className="over">
+                              {lesson.world}
+                              {lesson.draft && ' · Черновик'}
+                            </span>
+                            <strong>{title}</strong>
+                            <span>
+                              <Clock size={17} />
+                              {material
+                                ? 'Заданий · ' + material.scenes.length
+                                : teacher && lesson.id === 'harvest'
+                                  ? '10–15 минут'
+                                  : '5–7 минут'}
+                            </span>
+                            <b>
+                              {teacher ? 'Открыть урок' : 'Начать дома'} <ChevronRight />
+                            </b>
+                          </div>
+                        </button>
+                      </>
+                    )}
+                    {teacher && (
+                      <button
+                        disabled={busy || open || error}
+                        className="primary assign"
+                        onClick={() =>
+                          sync(
+                            'task',
+                            title + (material ? ' · Заданий ' + material.scenes.length : ' · 5–7 минут'),
+                          )
+                        }
+                      >
+                        <House />
+                        {open ? 'Задание назначено' : 'Назначить на дом'}
+                      </button>
+                    )}
+                    {teacher && session && selected && (
+                      <details className="assign-class" key={child + '-' + lesson.id}>
+                        <summary>Назначить классу · {selected.className}</summary>
+                        <p>
+                          Урок «{title}» получат все активные ученики класса. Если хотя бы у одного уже
+                          есть задание или нет доступа, дневники останутся без изменений.
+                        </p>
+                        <button
+                          type="button"
+                          className="primary"
+                          disabled={busy || open || error}
+                          onClick={async () => {
+                            if (await sync('task', title, session, { classTask: true }))
+                              setClassNotice('Задание назначено классу ' + selected.className)
+                          }}
+                        >
+                          Подтвердить назначение всему классу
+                        </button>
+                        {classNotice && <p role="status">{classNotice}</p>}
+                      </details>
+                    )}
+                    {home && !open && (
+                      <p className="success">
+                        {last ? 'Все задания выполнены' : 'Пока нет домашних заданий'}
+                      </p>
+                    )}
+                    <h2>
+                      <NotebookPen />{' '}
+                      {teacher ? 'Новая запись' : home ? 'Наблюдение дома' : 'Рекомендация'}
+                    </h2>
+                    <form
+                      key={child}
+                      className="panel"
+                      onSubmit={async (e) => {
+                        e.preventDefault()
+                        const form = e.currentTarget
+                        const fields = new FormData(form)
+                        lock(true)
+                        const attachments = profile ? await readAttachments(form) : []
+                        if (!attachments) {
+                          lock(false)
+                          return
+                        }
+                        if (
+                          await sync(
+                            teacher ? 'note' : home ? 'reply' : 'tip',
+                            text.trim() + (teacher ? ' · ' + help : ''),
+                            session,
+                            profile
+                              ? {
+                                  attachments,
+                                  category: fields.get('category') as DiaryOptions['category'],
+                                  visibility: fields.get('visibility') === 'staff' ? 'staff' : 'family',
+                                }
+                              : undefined,
+                          )
+                        ) {
+                          form.reset()
+                          write('')
+                        }
                       }}
                     >
-                      <div className={'cover lesson-' + lesson.id}>
-                        <LessonMini id={lesson.id} />
-                      </div>
-                      <div>
-                        <span className="over">{lesson.world}</span>
-                        <strong>{title}</strong>
-                        <span>
-                          <Clock size={17} />
-                          {material
-                            ? 'Заданий · ' + material.scenes.length
-                            : teacher && lesson.id === 'harvest'
-                              ? '10–15 минут'
-                              : '5–7 минут'}
-                        </span>
-                        <b>
-                          {teacher ? 'Открыть урок' : 'Начать дома'} <ChevronRight />
-                        </b>
-                      </div>
-                    </button>
-                  </>
-                )}
-                {teacher && (
-                  <button
-                    disabled={busy || open || error}
-                    className="primary assign"
-                    onClick={() =>
-                      sync(
-                        'task',
-                        title + (material ? ' · Заданий ' + material.scenes.length : ' · 5–7 минут'),
-                      )
-                    }
-                  >
-                    <House />
-                    {open ? 'Задание назначено' : 'Назначить на дом'}
-                  </button>
-                )}
-                {home && !open && (
-                  <p className="success">
-                    {last ? 'Все задания выполнены' : 'Пока нет домашних заданий'}
-                  </p>
-                )}
-                <h2>
-                  <NotebookPen /> {teacher ? 'Новая запись' : home ? 'Наблюдение дома' : 'Рекомендация'}
-                </h2>
-                <form
-                  key={child}
-                  className="panel"
-                  onSubmit={async (e) => {
-                    e.preventDefault()
-                    const form = e.currentTarget
-                    const fields = new FormData(form)
-                    lock(true)
-                    const attachments = profile ? await readAttachments(form) : []
-                    if (!attachments) {
-                      lock(false)
-                      return
-                    }
-                    if (
-                      await sync(
-                        teacher ? 'note' : home ? 'reply' : 'tip',
-                        text.trim() + (teacher ? ' · ' + help : ''),
-                        session,
-                        profile
-                          ? {
-                              attachments,
-                              category: fields.get('category') as DiaryOptions['category'],
-                              visibility: fields.get('visibility') === 'staff' ? 'staff' : 'family',
-                            }
-                          : undefined,
-                      )
-                    ) {
-                      form.reset()
-                      write('')
-                    }
-                  }}
-                >
-                  {profile && (
-                    <>
-                      <label>
-                        Категория
-                        <select
-                          name="category"
-                          defaultValue={teacher ? 'study' : home ? 'home' : 'advice'}
-                        >
-                          {categoryOptions}
-                        </select>
-                      </label>
-                      {!home && (
+                      {profile && (
+                        <>
+                          <label>
+                            Категория
+                            <select
+                              name="category"
+                              defaultValue={teacher ? 'study' : home ? 'home' : 'advice'}
+                            >
+                              {categoryOptions}
+                            </select>
+                          </label>
+                          {!home && (
+                            <label>
+                              Видимость
+                              <select name="visibility">
+                                <option value="family">Семья и сотрудники</option>
+                                <option value="staff">Только сотрудники</option>
+                              </select>
+                            </label>
+                          )}
+                        </>
+                      )}
+                      {teacher && (
                         <label>
-                          Видимость
-                          <select name="visibility">
-                            <option value="family">Семья и сотрудники</option>
-                            <option value="staff">Только сотрудники</option>
+                          Уровень помощи
+                          <select value={help} onChange={(e) => setHelp(e.target.value)}>
+                            {['Самостоятельно', 'С подсказкой', 'Вместе со взрослым'].map((x) => (
+                              <option key={x}>{x}</option>
+                            ))}
                           </select>
                         </label>
                       )}
-                    </>
-                  )}
-                  {teacher && (
-                    <label>
-                      Уровень помощи
-                      <select value={help} onChange={(e) => setHelp(e.target.value)}>
-                        {['Самостоятельно', 'С подсказкой', 'Вместе со взрослым'].map((x) => (
-                          <option key={x}>{x}</option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
-                  {profile && <AttachmentPicker disabled={busy} />}
-                  <textarea
-                    aria-label="Текст записи"
-                    maxLength={900}
-                    placeholder="Что получилось? Что стоит повторить?"
-                    value={text}
-                    onChange={(e) => write(e.target.value)}
-                  />
-                  <div className="row">
-                    <button
-                      type="button"
-                      className="back"
-                      onClick={() =>
-                        write(
-                          teacher
-                            ? sample
-                            : home
-                              ? lesson.id === 'harvest'
-                                ? templates.parent
-                                : 'Дома повторили занятие «' + title + '». '
-                              : role === 'tutor' || role === 'speech' || role === 'psychologist'
-                                ? templates[role]
-                                : templates.expert,
-                        )
-                      }
-                    >
-                      Вставить шаблон
-                    </button>
-                    <button disabled={!text.trim() || busy} className="primary">
-                      <Send size={18} />
-                      Сохранить
-                    </button>
+                      {profile && <AttachmentPicker disabled={busy} />}
+                      <textarea
+                        aria-label="Текст записи"
+                        maxLength={900}
+                        placeholder="Что получилось? Что стоит повторить?"
+                        value={text}
+                        onChange={(e) => write(e.target.value)}
+                      />
+                      <div className="row">
+                        <button
+                          type="button"
+                          className="back"
+                          onClick={() =>
+                            write(
+                              teacher
+                                ? sample
+                                : home
+                                  ? lesson.id === 'harvest'
+                                    ? templates.parent
+                                    : 'Дома повторили занятие «' + title + '». '
+                                  : role === 'tutor' || role === 'speech' || role === 'psychologist'
+                                    ? templates[role]
+                                    : templates.expert,
+                            )
+                          }
+                        >
+                          Вставить шаблон
+                        </button>
+                        <button disabled={!text.trim() || busy} className="primary">
+                          <Send size={18} />
+                          Сохранить
+                        </button>
+                      </div>
+                    </form>
                   </div>
-                </form>
-              </div>
-              <div>
-                <h2>
-                  <BookOpen /> Дневник · {selected.name}
-                  {profile && (
-                    <button className="back" disabled={busy} onClick={() => sync()}>
-                      Обновить
-                    </button>
-                  )}
-                </h2>
-                <Diary
-                  key={child}
-                  context={session?.context}
-                  schoolId={profile?.schoolId}
-                  school={!!profile}
-                  list={list}
-                  busy={busy}
-                  submit={(kind, body, options) => sync(kind, body, session, options)}
-                />
-              </div>
-            </section>
-          )}
+                  <div>
+                    <h2>
+                      <BookOpen /> Дневник · {selected.name}
+                      {profile && (
+                        <button className="back" disabled={busy} onClick={() => sync()}>
+                          Обновить
+                        </button>
+                      )}
+                    </h2>
+                    <Diary
+                      key={child}
+                      context={session?.context}
+                      schoolId={profile?.schoolId}
+                      school={!!profile}
+                      list={list}
+                      busy={busy}
+                      submit={(kind, body, options) => sync(kind, body, session, options)}
+                    />
+                  </div>
+                </section>
+              )}
+            </div>
+          </div>
           <footer>Тестовые профили · Не вводите сведения о реальных детях.</footer>
         </>
       )}
     </main>
   )
 }
-if (schoolMode && import.meta.env.PROD && 'serviceWorker' in navigator)
+if (schoolHost && import.meta.env.PROD && 'serviceWorker' in navigator)
   void navigator.serviceWorker
     .register('/push.js', { scope: '/school' })
     .catch(() => console.warn('Push недоступен'))
-if (!schoolMode && import.meta.env.PROD && 'serviceWorker' in navigator)
+if (!schoolHost && !packaged && import.meta.env.PROD && 'serviceWorker' in navigator)
   void navigator.serviceWorker.register('/sw.js').catch(() => console.warn('Офлайн-режим недоступен'))
+// Preserve the lesson and stop speech when a mobile app goes into the background.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && !document.querySelector('dialog[open]')) {
+    document.querySelector<HTMLButtonElement>('.mm-lesson [aria-label="Пауза и настройки"]')?.click()
+  }
+})
 createRoot(document.getElementById('root')!).render(
   schoolMode ? (
     <School>
