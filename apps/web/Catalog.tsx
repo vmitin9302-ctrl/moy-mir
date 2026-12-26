@@ -82,7 +82,20 @@ export default function Catalog({
                     {s.mode === 'order' ? 'Порядок ответа' : 'Варианты'} ·{' '}
                     {s.options.join(s.mode === 'order' ? ' → ' : ' / ')}
                   </p>
-                  {s.mode !== 'order' && <p>Ответ · {s.options[s.correct]}</p>}
+                  {s.mode === 'multiple' ? (
+                    <p>Ответы · {s.answers?.map((k) => s.options[k]).join(', ')}</p>
+                  ) : (
+                    s.mode !== 'order' && <p>Ответ · {s.options[s.correct]}</p>
+                  )}
+                  {s.next !== undefined && (
+                    <p>Переход · {s.next === item.scenes.length ? 'Завершить' : s.next + 1}</p>
+                  )}
+                  {s.support !== undefined && (
+                    <p>
+                      После подсказки или ошибки ·{' '}
+                      {s.support === item.scenes.length ? 'Завершить' : s.support + 1}
+                    </p>
+                  )}
                   {s.hint && <p>Подсказка · {s.hint}</p>}
                 </li>
               ))}

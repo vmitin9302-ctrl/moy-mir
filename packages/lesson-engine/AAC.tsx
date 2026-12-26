@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { PersonalCards, photoUrl, wave } from './personal'
+import { useContext, useEffect, useRef, useState } from 'react'
 import {
   BookOpen,
   Pencil,
@@ -126,9 +127,12 @@ const starts: Card[] = [
   ['Я не хочу', ThumbsDown],
 ]
 type Props = { rate?: number; volume?: number; voice?: string }
-type Mode = 'quick' | 'build' | 'saved'
+type Mode = 'personal' | 'quick' | 'build' | 'saved'
 
 export default function AAC({ rate = 0.9, volume = 0.7, voice = '' }: Props) {
+  const personal = useContext(PersonalCards)
+  const player = useRef<HTMLAudioElement | null>(null)
+  const current = useRef<number | null>(null)
   const panel = useRef<HTMLDialogElement>(null)
   const [phrase, show] = useState('')
   const [mode, setMode] = useState<Mode>('quick')
@@ -141,6 +145,10 @@ export default function AAC({ rate = 0.9, volume = 0.7, voice = '' }: Props) {
   const utterance = useRef<SpeechSynthesisUtterance | null>(null)
 
   function stop() {
+    if (player.current) {
+      player.current.pause()
+      player.current = null
+    }
     if (utterance.current) {
       utterance.current.onerror = null
       utterance.current.onend = null
@@ -149,12 +157,23 @@ export default function AAC({ rate = 0.9, volume = 0.7, voice = '' }: Props) {
     }
   }
   useEffect(() => stop, [])
-  function select(message: string, speak = true) {
+  function select(message: string, speak = true, cardId: number | null = null) {
+    current.current = cardId
     show(message)
     stop()
     fallback(false)
     if (!audio || !message || !speak) return
     try {
+      const clip = personal.find((c) => c.id === cardId)?.pcm
+      if (clip) {
+        const audio = new Audio(wave(clip))
+        audio.volume = volume
+        player.current = audio
+        void audio.play().catch(() => {
+          if (player.current === audio) fallback(true)
+        })
+        return
+      }
       const synth = window.speechSynthesis
       const voices = synth?.getVoices().filter((v) => v.localService && /^ru(?:-|_|$)/i.test(v.lang))
       const local = voices?.find((v) => v.voiceURI === voice) ?? voices?.[0]
@@ -205,7 +224,13 @@ export default function AAC({ rate = 0.9, volume = 0.7, voice = '' }: Props) {
               aria-pressed={prefix ? start === message : phrase === result}
               onClick={() => {
                 if (prefix) setStart(message)
-                select(result, !prefix)
+                select(
+                  result,
+                  !prefix,
+                  mode === 'saved'
+                    ? (personal.find((card) => card.phrase === result)?.id ?? null)
+                    : null,
+                )
               }}
             >
               <Icon aria-hidden="true" />
@@ -270,7 +295,7 @@ export default function AAC({ rate = 0.9, volume = 0.7, voice = '' }: Props) {
               <button
                 aria-label="Сказать ещё раз"
                 disabled={!phrase || !audio}
-                onClick={() => select(phrase)}
+                onClick={() => select(phrase, true, current.current)}
               >
                 <Volume2 />
               </button>
@@ -307,6 +332,11 @@ export default function AAC({ rate = 0.9, volume = 0.7, voice = '' }: Props) {
           </div>
         </div>
         <div className="aac-tabs" role="group" aria-label="Выбор карточек">
+          {personal.length > 0 && (
+            <button aria-pressed={mode === 'personal'} onClick={() => reset('personal')}>
+              Мои карточки
+            </button>
+          )}
           <button aria-pressed={mode === 'quick'} onClick={() => reset('quick')}>
             Готовые фразы
           </button>
@@ -318,6 +348,28 @@ export default function AAC({ rate = 0.9, volume = 0.7, voice = '' }: Props) {
           </button>
         </div>
         <div className={large ? 'mm-aac-big' : ''}>
+          {mode === 'personal' && (
+            <section>
+              <h2>Мои карточки</h2>
+              <div>
+                {personal.map((card) => (
+                  <button
+                    key={card.id}
+                    aria-pressed={current.current === card.id}
+                    onClick={() => select(card.phrase, true, card.id)}
+                  >
+                    {card.photo ? (
+                      <img className="aac-photo" src={photoUrl(card.photo)} alt="" />
+                    ) : (
+                      <MessageCircle aria-hidden />
+                    )}
+                    {card.phrase}
+                    {card.pcm && <Volume2 aria-hidden />}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
           {mode === 'quick' &&
             groups.map(({ name, cards }) => (
               <section key={name}>

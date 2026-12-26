@@ -41,6 +41,14 @@ export const symbols = {
   train: 'Поезд',
   ship: 'Корабль',
   plane: 'Самолёт',
+  winter: 'Зима',
+  spring: 'Весна',
+  summer: 'Лето',
+  autumn: 'Осень',
+  price2: '2 монеты',
+  price3: '3 монеты',
+  price4: '4 монеты',
+  price5: '5 монет',
 }
 export type Picture = keyof typeof symbols
 export type Word = 'МАК' | 'СОМ' | 'ДОМ' | 'СОК' | 'ДЫМ' | 'МОСТ' | 'СЫР'
@@ -65,12 +73,25 @@ export type TracksCard = {
   right: number
 }
 export type RoadCard = { cue: string; road: 'street' | 'sea' | 'sky' | 'rails' }
+export type Season = 'winter' | 'spring' | 'summer' | 'autumn'
+export type SeasonCard = { cue: string; season: Season; next?: boolean }
+export const goods = {
+  apple: { name: 'Яблоко', price: 1 },
+  pear: { name: 'Груша', price: 1 },
+  bun: { name: 'Булочка', price: 2 },
+  carrot: { name: 'Морковь', price: 2 },
+  honey: { name: 'Мёд', price: 3 },
+} as const
+export type Product = keyof typeof goods
+export type PurchaseCard = { cue: string; buy: [Product, Product] }
 export type Prompt =
   | { word: Word }
   | { toy: Toy; amount: 1 | 2 | 3 | 4 | 5 }
   | StoryCard
   | TracksCard
   | RoadCard
+  | SeasonCard
+  | PurchaseCard
 export type Challenge = {
   title: string
   text: string
@@ -534,6 +555,124 @@ const travel: Challenge[] = [
     { cue: 'Осталось доплыть от пристани до острова. Что выберем?', road: 'sea' },
   ),
 ]
+function shopping(
+  title: string,
+  hint: string,
+  praise: string,
+  options: Picture[],
+  ...prompt: PurchaseCard[]
+): Challenge {
+  const solution = prompt.map(({ buy: [a, b] }) => {
+    const cost = goods[a].price + goods[b].price
+    if (cost < 2 || cost > 5) throw Error('Цена не подходит для урока')
+    return ('price' + cost) as Picture
+  })
+  return { title, text: prompt[0].cue, hint, praise, options, prompt, solution }
+}
+const market: Challenge[] = [
+  shopping(
+    'Плюша берёт фрукты',
+    'Нажми на каждую монету. Одна и ещё одна — две.',
+    'Точно! Две монеты за оба фрукта.',
+    ['price4', 'price2', 'price3'],
+    { buy: ['apple', 'pear'], cue: 'Яблоко и груша стоят по одной монете. Сколько вместе?' },
+  ),
+  shopping(
+    'Перекус в дорогу',
+    'К двум монетам за булочку добавь одну за грушу.',
+    'Две и ещё одна — три монеты.',
+    ['price3', 'price4', 'price2'],
+    { buy: ['bun', 'pear'], cue: 'Булочка стоит две монеты, груша — одну. Сложи цены.' },
+  ),
+  shopping(
+    'Две пары монет',
+    'Две монеты и ещё две. Сосчитай все четыре монеты по порядку.',
+    'Верно! Два плюс два — четыре.',
+    ['price2', 'price5', 'price4'],
+    { buy: ['carrot', 'bun'], cue: 'Морковь и булочка стоят по две монеты. Сколько всего?' },
+  ),
+  shopping(
+    'Баночка мёда',
+    'К трём монетам добавь две. Четыре, пять!',
+    'Пять монет за мёд и булочку!',
+    ['price5', 'price4', 'price3'],
+    { buy: ['honey', 'bun'], cue: 'Мёд стоит три монеты, булочка — две. Сколько вместе?' },
+  ),
+  shopping(
+    'Проверим покупки',
+    'Складывай цены каждой пары отдельно. Один плюс один, три плюс один, два плюс три.',
+    'Все покупки посчитаны. Спасибо от Плюши!',
+    ['price4', 'price5', 'price2'],
+    { buy: ['apple', 'apple'], cue: 'Сколько монет за два яблока по одной монете?' },
+    { buy: ['honey', 'pear'], cue: 'Мёд стоит три монеты, груша — одну. Сколько вместе?' },
+    { buy: ['bun', 'honey'], cue: 'Булочка стоит две монеты, мёд — три. Сложи цены.' },
+  ),
+]
+const nextSeason: Record<Season, Season> = {
+  winter: 'spring',
+  spring: 'summer',
+  summer: 'autumn',
+  autumn: 'winter',
+}
+function forest(
+  title: string,
+  hint: string,
+  praise: string,
+  options: Season[],
+  ...prompt: SeasonCard[]
+): Challenge {
+  return {
+    title,
+    text: prompt[0].cue,
+    hint,
+    praise,
+    options,
+    prompt,
+    solution: prompt.map((card) => (card.next ? nextSeason[card.season] : card.season)),
+  }
+}
+const seasons: Challenge[] = [
+  forest(
+    'Белая поляна',
+    'Снег укрыл землю и ветки. Самое холодное время года.',
+    'Зима! Слепим снеговика.',
+    ['summer', 'autumn', 'winter'],
+    { season: 'winter', cue: 'В лесу сугробы. На ветках снег. Какое время года?' },
+  ),
+  forest(
+    'Первые цветы',
+    'После зимы приходит весна. На ветках распускаются почки.',
+    'Верно! Весной появляются первые цветы.',
+    ['spring', 'winter', 'summer'],
+    { season: 'spring', cue: 'Снег тает. На дереве первые листочки. Когда это бывает?' },
+  ),
+  forest(
+    'Солнечная поляна',
+    'В лесу тепло, много зелени. Это время года после весны.',
+    'Лето! На полянке созрела земляника.',
+    ['winter', 'summer', 'autumn'],
+    {
+      season: 'summer',
+      cue: 'Дни длинные, трава густая. Бабочки летают над ягодами. Какое время года?',
+    },
+  ),
+  forest(
+    'Золотые листья',
+    'Листья желтеют, краснеют и опадают. Это время года перед зимой.',
+    'Осенью в лесу листопад!',
+    ['spring', 'summer', 'autumn'],
+    { season: 'autumn', cue: 'С дерева падают жёлтые листья. Когда это бывает?' },
+  ),
+  forest(
+    'Лесной календарь',
+    'После зимы — весна, потом лето, затем осень.',
+    'Год прошёл. После осени снова наступит зима!',
+    ['summer', 'spring', 'autumn'],
+    { season: 'winter', next: true, cue: 'На картинке зима. Какое время года придёт после неё?' },
+    { season: 'spring', next: true, cue: 'После весны наступит…' },
+    { season: 'summer', next: true, cue: 'Какое время года сменит лето?' },
+  ),
+]
 export const adventures = {
   shapes: { version: 1, scenes: shapes, homeCount: 4 },
   habitats: { version: 1, scenes: habitats, homeCount: 3 },
@@ -543,4 +682,6 @@ export const adventures = {
   routine: { version: 1, scenes: routine, homeCount: 4 },
   compare: { version: 1, scenes: compare, homeCount: 4 },
   travel: { version: 1, scenes: travel, homeCount: 4 },
+  market: { version: 1, scenes: market, homeCount: 4 },
+  seasons: { version: 1, scenes: seasons, homeCount: 4 },
 }

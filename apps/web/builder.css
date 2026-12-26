@@ -63,7 +63,7 @@
   margin: 4px 0;
   padding: 10px 12px;
 }
-.mm .build-option input[type='radio'] {
+.mm .build-option input:is([type='radio'], [type='checkbox']) {
   padding: 0;
   flex: none;
   width: 24px;
@@ -71,9 +71,26 @@
   accent-color: #09766e;
   cursor: pointer;
 }
-.build-option:has(:checked) input:not([type='radio']) {
+.build-option:has(:checked) input:not([type]) {
   background: #eef9f5;
   border-color: #09766e;
+}
+.build-branches {
+  background: #eef7f6;
+  border-radius: 16px;
+  margin-block: 12px;
+  padding: 14px;
+}
+.build-branches label {
+  min-width: 0;
+}
+.build-branches small:last-child {
+  margin-bottom: 0;
+}
+.build-skipped {
+  background: #fff5d9;
+  border-radius: 12px;
+  padding: 12px;
 }
 .build-option button {
   min-width: 40px;
@@ -146,4 +163,11 @@
   .builder .build-save .primary {
     width: 100%;
   }
+}
+
+.mm .revision-panel summary {
+  cursor: pointer;
+  color: #096e69;
+  font-weight: 800;
+  padding: 10px 0;
 }

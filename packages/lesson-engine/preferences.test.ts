@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { loadPreferences, preferencesStorageKey, savePreferences } from './preferences'
 
 const initial = {
+  boardLeft: false,
   board: false,
   theme: 'normal' as const,
   narrate: false,
@@ -14,6 +15,7 @@ const initial = {
   rate: 0.9,
 }
 const adapted = {
+  boardLeft: true,
   board: true,
   theme: 'contrast' as const,
   narrate: true,

@@ -293,7 +293,12 @@ function Session({ home, progressKey, profile, onExit, onFinish }: Props & { pro
         <div className="mm-menu">
           <strong>Пауза</strong>
           <NarrationSettings farm audio={audio} prefs={preferences} change={changePreferences} />
-          <Board enabled={preferences.board} change={(board) => changePreferences({ board })} />
+          <Board
+            left={preferences.boardLeft}
+            changeLeft={(boardLeft) => changePreferences({ boardLeft })}
+            enabled={preferences.board}
+            change={(board) => changePreferences({ board })}
+          />
           <AAC volume={preferences.volume} voice={preferences.voice} rate={rate} />
           <label>
             <input

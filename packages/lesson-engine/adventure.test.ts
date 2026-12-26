@@ -120,3 +120,28 @@ it('путь на остров собирается по подсказкам, �
   expect(choose(last, p, 'ship')).toBe(p)
   expect(solved(last, choose(last, choose(last, p, 'train'), 'ship'))).toBe(true)
 })
+
+import { goods } from '../../content/lessons/adventures'
+it('цены на всех карточках магазина совпадают с суммой игровых монет', () => {
+  const totals = new Set<number>()
+  for (const scene of adventure('market', false)!.scenes) {
+    scene.prompt!.forEach((card, i) => {
+      if (!('buy' in card)) throw Error('Нет товаров')
+      const sum = card.buy.reduce((n, product) => n + goods[product].price, 0)
+      totals.add(sum)
+      expect(scene.solution[i]).toBe('price' + sum)
+    })
+  }
+  expect([...totals].sort()).toEqual([2, 3, 4, 5])
+})
+it('показывает все сезоны в домашнем уроке, в классе задаёт порядок после зимы', () => {
+  const home = adventure('seasons', true)!.scenes
+  expect(home.flatMap((s) => s.solution)).toEqual(['winter', 'spring', 'summer', 'autumn'])
+  const calendar = adventure('seasons', false)!.scenes.at(-1)!
+  expect(calendar.prompt!.map((card) => 'season' in card && card.season)).toEqual([
+    'winter',
+    'spring',
+    'summer',
+  ])
+  expect(calendar.solution).toEqual(['spring', 'summer', 'autumn'])
+})

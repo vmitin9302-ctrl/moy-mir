@@ -49,7 +49,7 @@ export default function Learning({
   const child = pupil.child
   useEffect(() => {
     let alive = true
-    const { voice, secondVoice, ...local } = loadPreferences(storage)
+    const { voice, secondVoice, boardLeft, ...local } = loadPreferences(storage)
     loaded(false)
     warn('')
     note('')

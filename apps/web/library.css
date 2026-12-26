@@ -1,10 +1,11 @@
 .mm .lesson-options {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px;
   margin: 0 0 14px;
 }
 .mm .lesson-options button {
+  grid-column: span 2;
   min-width: 0;
   flex-direction: column;
   display: flex;
@@ -30,6 +31,21 @@
   color: #096e69;
   font-weight: 800;
   padding-block: 9px;
+}
+.mm .lesson-market,
+.mm .lesson-seasons {
+  position: relative;
+  isolation: isolate;
+  background: #fce9c8;
+  color: #91401f;
+}
+.mm .lesson-seasons {
+  background: #dcf6eb;
+  color: #106542;
+}
+.mm .lesson-options button:nth-child(10),
+.mm .lesson-options button:nth-child(11) {
+  grid-column: span 3;
 }
 .mm .lesson-custom,
 .mm .lesson-travel,

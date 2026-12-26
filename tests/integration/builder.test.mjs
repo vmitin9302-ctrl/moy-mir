@@ -1,3 +1,4 @@
+import sharp from 'sharp'
 import { builder } from '../../apps/api/builder.ts'
 import { standard } from '../../packages/contracts/learning.ts'
 import { test } from 'node:test'
@@ -100,7 +101,52 @@ test('Конструктор, проверка школы и профили об
   assert.equal((await api('learning', home, prefs))[0].settings.large, true)
   await api('learning', home, prefs, 409)
   assert.deepEqual(await api('learning', teacher), [])
+  const list = { kind: 'list', child: 0 }
+  const photo = (
+    await sharp({ create: { width: 600, height: 380, channels: 3, background: '#18c5c5' } })
+      .jpeg()
+      .toBuffer()
+  ).toString('base64')
+  const card = {
+    kind: 'save',
+    child: 0,
+    phrase: 'Хочу воды',
+    photo,
+    pcm: Buffer.alloc(3200).toString('base64'),
+  }
+  await api('cards', other, list, 403)
+  await api('cards', expert, list, 403)
+  await api('cards', home, { ...card, pcm: 'AQ==' }, 400)
+  await api('cards', home, { ...card, photo: 'AQ==' }, 400)
+  const [saved] = await api('cards', home, card)
+  assert.equal(saved.pcm, card.pcm)
+  assert.equal((await sharp(Buffer.from(saved.photo, 'base64')).metadata()).width, 512)
+  assert.deepEqual(await api('cards', teacher, list), [])
+  const update = { ...card, ...saved, phrase: 'Дай воды' }
+  await api('cards', home, update)
+  await api('cards', home, update, 409)
+  await api('cards', home, { ...update, kind: 'delete' }, 409)
+  assert.equal((await pool.query('SELECT * FROM personal_cards')).rowCount, 0)
+  const { id: lesson } = (await api('builder', teacher, save))[0]
+  await api('builder', teacher, {
+    ...save,
+    id: lesson,
+    version: 1,
+    draft: { ...draft, title: 'Техника' },
+  })
+  const history = { id: lesson }
+  assert.deepEqual(await api('revisions', remote, history), [])
+  assert.equal((await api('revisions', teacher, history))[0].version, 1)
+  const restore = { ...history, kind: 'restore', source: 1, version: 2 }
+  await api('builder', remote, restore, 409)
+  const [restored] = await api('builder', teacher, restore)
+  assert.equal(restored.version, 3)
+  assert.equal(restored.title, draft.title)
+  await api('builder', teacher, restore, 409)
+  assert.equal((await api('revisions', teacher, history))[0].draft.title, 'Техника')
   await api('family', home, { code: users[5].code })
   assert.deepEqual(await api('learning', { ...home, 'X-School': '2' }), [])
+  assert.deepEqual(await api('cards', { ...home, 'X-School': '2' }, list), [])
+  assert.deepEqual(await api('cards', home, { ...update, kind: 'delete', version: 2 }), [])
   assert.equal((await pool.query('SELECT * FROM learner_preferences')).rowCount, 0)
 })

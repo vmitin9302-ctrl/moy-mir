@@ -18,7 +18,7 @@ import {
   savePreferences,
   type Preferences,
 } from './preferences'
-import type { Created } from '../contracts/builder'
+import { nextScene, type Created } from '../contracts/builder'
 import AAC from './AAC'
 import Board from './Board'
 import './lesson.css'
@@ -52,17 +52,23 @@ function Player({
   storage,
 }: Props & { storage: string }) {
   const { scenes } = lesson
-  const [index, move] = useState(() => {
+  const [progress, move] = useState(() => {
     try {
-      const value = lesson.id ? Number(localStorage.getItem(storage)) : 0
-      if (Number.isInteger(value) && value >= 0 && value < scenes.length) return value
+      const value = lesson.id ? JSON.parse(localStorage.getItem(storage) ?? '0') : 0
+      const index = typeof value === 'number' ? value : value.index
+      if (Number.isInteger(index) && index >= 0 && index < scenes.length)
+        return { index: index as number, assisted: value.assisted === true }
     } catch {}
-    return 0
+    return { index: 0, assisted: false }
   })
-  const [count, solve] = useState(0)
+  const { index, assisted } = progress
+  const [chosen, solve] = useState<number[]>([])
+  const count = chosen.length
   const scene = scenes[index]
   const ordered = scene.mode === 'order'
-  const done = count === (ordered ? scene.options.length : 1)
+  const multiple = scene.mode === 'multiple'
+  const expected = ordered ? scene.options.map((_, i) => i) : (scene.answers ?? [scene.correct])
+  const done = count === expected.length
   const options = useMemo(() => {
     const ids = scene.options.map((_, i) => i)
     if (ordered) {
@@ -74,12 +80,13 @@ function Player({
     }
     return ids
   }, [scene, ordered])
-  const target = ordered ? count : scene.correct
-  const last = index === scenes.length - 1
+  const target = expected.find((i) => !chosen.includes(i)) ?? scene.correct
+  const destination = nextScene(scenes, index, assisted)
+  const last = destination === scenes.length
   const hint = done
     ? ''
     : (count ? '' : scene.hint) || 'Подходит ответ «' + scene.options[target] + '».'
-  const praise = 'Верно! ' + (ordered ? scene.options.join(', ') : scene.options[target])
+  const praise = 'Верно! ' + expected.map((i) => scene.options[i]).join(', ')
   const [feedback, tell] = useState('')
   const [error, warn] = useState(false)
   const [paused, pause] = useState(false)
@@ -96,8 +103,8 @@ function Player({
     if (!savePreferences(profile, value)) warn(true)
   }
   function go(target: number) {
-    move(target)
-    solve(0)
+    move({ index: target, assisted: false })
+    solve([])
     tell('')
     pause(false)
     heading.current?.focus()
@@ -111,11 +118,11 @@ function Player({
   }, [media])
   useEffect(() => {
     try {
-      if (lesson.id) localStorage.setItem(storage, String(index))
+      if (lesson.id) localStorage.setItem(storage, JSON.stringify(progress))
     } catch {
       warn(true)
     }
-  }, [storage, index])
+  }, [storage, progress])
   useEffect(() => {
     if (done) next.current?.focus()
     else heading.current?.focus()
@@ -132,15 +139,22 @@ function Player({
     prefs,
     lesson.hero === 'tractor' ? 'tractor' : 'fox',
   )
+  function help(message: string) {
+    if (!done) move({ index, assisted: true })
+    tell(message)
+  }
   function select(item: number) {
-    if (item === target) {
-      solve(count + 1)
+    if (done || chosen.includes(item)) return
+    if (multiple ? expected.includes(item) : item === target) {
+      solve([...chosen, item])
       tell(
-        ordered && count + 1 < options.length
-          ? 'Верно! ' + scene.options[item] + '. Что дальше?'
-          : '',
+        multiple && count + 1 < expected.length
+          ? 'Нашли! Осталось выбрать ещё ' + (expected.length - count - 1) + '.'
+          : ordered && count + 1 < options.length
+            ? 'Верно! ' + scene.options[item] + '. Что дальше?'
+            : '',
       )
-    } else tell('Попробуем ещё раз. ' + hint)
+    } else help('Попробуем ещё раз. ' + hint)
   }
   function leave(finish: boolean) {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
@@ -173,6 +187,29 @@ function Player({
       }
       aria-label={lesson.title}
     >
+      {!lesson.id && (
+        <div className="preview-route">
+          <label>
+            Начать со сцены{' '}
+            <select
+              aria-label="Начать со сцены"
+              value={index}
+              onChange={(e) => go(Number(e.target.value))}
+            >
+              {scenes.map((s, i) => (
+                <option key={i} value={i}>
+                  {i + 1}. {s.question}
+                </option>
+              ))}
+            </select>
+          </label>
+          <span role="status">
+            {assisted ? 'С помощью' : 'Самостоятельно'} →{' '}
+            {last ? 'завершение' : 'сцена ' + (destination + 1)}
+          </span>
+          <button onClick={() => go(0)}>С начала</button>
+        </div>
+      )}
       <div className="mm-bar">
         <button aria-label="Пауза и настройки" onClick={() => pause(true)}>
           <Pause />
@@ -220,9 +257,14 @@ function Player({
               {count ? scene.options.slice(0, count).join(' → ') : 'Выбирай по порядку'}
             </small>
           )}
+          {multiple && (
+            <small>
+              Выбери все подходящие карточки · {count} из {expected.length}
+            </small>
+          )}
           <div className="custom-options">
             {options.map((i) => {
-              const picked = ordered ? i < count : done && i === target
+              const picked = chosen.includes(i)
               return (
                 <button
                   key={index + '-' + i}
@@ -253,7 +295,7 @@ function Player({
           {audio.speaking ? <Pause /> : <Volume2 />}
           <span>{audio.speaking ? 'Стоп' : 'Слушать'}</span>
         </button>
-        <button aria-label="Помоги мне" onClick={() => tell(done ? praise : hint)}>
+        <button aria-label="Помоги мне" onClick={() => help(done ? praise : hint)}>
           <Lightbulb />
           <span>Помоги мне</span>
         </button>
@@ -261,7 +303,7 @@ function Player({
           className="mm-primary"
           ref={next}
           disabled={!done}
-          onClick={() => (last ? leave(true) : go(index + 1))}
+          onClick={() => (last ? leave(true) : go(destination))}
         >
           {last ? 'Завершить' : 'Дальше'}
           <ArrowRight />
@@ -272,7 +314,12 @@ function Player({
           <strong>Пауза</strong>
           <NarrationSettings audio={audio} prefs={prefs} change={setPref} />
           <AAC rate={prefs.rate} voice={prefs.voice} volume={prefs.volume} />
-          <Board enabled={prefs.board} change={(board) => setPref({ board })} />
+          <Board
+            enabled={prefs.board}
+            change={(board) => setPref({ board })}
+            left={prefs.boardLeft}
+            changeLeft={(boardLeft) => setPref({ boardLeft })}
+          />
           <label>
             Оформление
             <select

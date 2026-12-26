@@ -66,6 +66,20 @@ for (const [id, choice, title, actions, extra] of [
     ['Автобус', 'Дальше', 'Корабль', 'Дальше', 'Самолёт', 'Дальше', 'Поезд'],
     ['Автобус', 'Поезд', 'Корабль'],
   ],
+  [
+    'market',
+    'Магазин',
+    'Покупки для Плюши',
+    ['2 монеты', 'Дальше', '3 монеты', 'Дальше', '4 монеты', 'Дальше', '5 монет'],
+    ['2 монеты', '4 монеты', '5 монет'],
+  ],
+  [
+    'seasons',
+    'Сезоны',
+    'Год в Волшебном лесу',
+    ['Зима', 'Дальше', 'Весна', 'Дальше', 'Лето', 'Дальше', 'Осень'],
+    ['Весна', 'Лето', 'Осень'],
+  ],
 ] as const) {
   test('интерактивный урок в классе и дома · ' + title, async ({ page }) => {
     const click = async (...labels: string[]) => {
@@ -90,6 +104,18 @@ for (const [id, choice, title, actions, extra] of [
       await click('Повторить задание')
     }
     await page.screenshot({ path: 'test-results/' + id + '.png' })
+    if (id === 'market') {
+      await click('Монета 1', 'Монета 2')
+      await expect(page.locator('.purchase-purse')).toContainText('В кошельке · 2')
+      await click('Монета 1')
+      await expect(page.locator('.purchase-purse')).toContainText('В кошельке · 1')
+      await click('Монета 1')
+    }
+    if (id === 'seasons') {
+      await click('Что заметно?')
+      await expect(page.locator('.forest-scene small')).toContainText('Сугробы')
+      await click('Скрыть подсказку')
+    }
     if (id === 'compare') {
       await click('Наложить следы')
       await expect(page.locator('.foot-merge')).toBeVisible()
@@ -108,7 +134,14 @@ for (const [id, choice, title, actions, extra] of [
       await click('Составить пары')
       await expect(page.locator('.foot-pair')).toHaveCount(1)
     }
-    if (id === 'emotions' || id === 'routine' || id === 'travel' || id === 'compare') {
+    if (
+      id === 'emotions' ||
+      id === 'routine' ||
+      id === 'travel' ||
+      id === 'compare' ||
+      id === 'seasons' ||
+      id === 'market'
+    ) {
       await click(extra[0])
       await expect(page.locator('.story-sequence svg')).toHaveCount(1)
       await page.screenshot({ path: 'test-results/' + id + '-sequence.png' })

@@ -1,3 +1,7 @@
+import { PersonalCards, type PersonalCard } from '../../packages/lesson-engine/personal'
+import { personalCards } from './cardMedia'
+import { Store, SunSnow } from 'lucide-react'
+const CardEditor = lazy(() => import('./CardEditor'))
 import type { Created } from '../../packages/contracts/builder'
 import Learning, { applyProfile, profileFor } from './Learning'
 import { preferencesStorageKey } from '../../packages/lesson-engine/preferences'
@@ -82,6 +86,8 @@ const topics: Record<string, { icon: typeof Apple; label: string; sample: string
     sample: 'Сегодня учились собираться на прогулку по порядку.',
   },
   compare: { icon: Footprints, label: 'Сравнение', sample: 'Сравнивали размеры и количество следов.' },
+  market: { icon: Store, label: 'Магазин', sample: 'Считали монеты и выбирали покупки для Плюши.' },
+  seasons: { icon: SunSnow, label: 'Сезоны', sample: 'Обсуждали времена года и изменения в природе.' },
   travel: { icon: Bus, label: 'Транспорт', sample: 'Узнавали виды транспорта.' },
 }
 const profiles = [
@@ -139,6 +145,8 @@ function App({
     stale(false)
     setTab('Дневник')
   }
+  const [activeCards, provide] = useState<PersonalCard[]>([])
+  const [demoCards, storeDemo] = useState<Record<string, PersonalCard[]>>({})
   const [choice, choose] = useState('harvest')
   const [announce, showAlert] = useState(false)
   const [unread, countUnread] = useState(0)
@@ -291,6 +299,7 @@ function App({
     )
   )
   function leave(completed: boolean) {
+    provide([])
     if (practice) {
       train(false)
       show('desk')
@@ -303,6 +312,7 @@ function App({
     if (session) {
       lock(true)
       try {
+        const cards = profile ? await personalCards({ ...session, profile }, child) : []
         if (profile) {
           const current = await profileFor({ ...session, profile }, child)
           if (current) applyProfile(storage, current.settings)
@@ -317,6 +327,7 @@ function App({
           else fail(true)
           return
         }
+        provide(cards)
         refresh?.({ ...session, context: '' })
         setEntries([])
         fail(false)
@@ -326,7 +337,7 @@ function App({
       } finally {
         lock(false)
       }
-    }
+    } else provide(demoCards[storage] ?? [])
     show('lesson')
   }
   if (screen === 'lesson') {
@@ -341,11 +352,13 @@ function App({
     }
     return (
       <Suspense fallback={<p>Открываем урок…</p>}>
-        {material ? (
-          <CustomLesson key={id} lesson={material} {...shared} />
-        ) : (
-          <Player id={lesson.id} key={id} {...shared} />
-        )}
+        <PersonalCards.Provider value={activeCards}>
+          {material ? (
+            <CustomLesson key={id} lesson={material} {...shared} />
+          ) : (
+            <Player id={lesson.id} key={id} {...shared} />
+          )}
+        </PersonalCards.Provider>
       </Suspense>
     )
   }
@@ -656,6 +669,19 @@ function App({
               <Learning key={storage} pupil={selected} storage={storage} />
             </details>
           )}
+          {!session && selected && (teacher || home) && (
+            <details className="demo-preferences">
+              <summary>Личные карточки</summary>
+              <Suspense fallback="Открываем карточки…">
+                <CardEditor
+                  key={storage}
+                  pupil={selected}
+                  demo={demoCards[storage] ?? []}
+                  saveDemo={(items) => storeDemo((old) => ({ ...old, [storage]: items }))}
+                />
+              </Suspense>
+            </details>
+          )}
           {home && session && profile && change && expire && refresh && (
             <Family
               session={session}
@@ -671,7 +697,7 @@ function App({
               {[
                 'Дневник',
                 ...(teacher ? ['Конструктор', 'Библиотека школы'] : []),
-                ...(teacher || home ? ['Настройки ребёнка'] : []),
+                ...(teacher || home ? ['Настройки ребёнка', 'Личные карточки'] : []),
                 'Расписание',
                 'Журнал',
                 'Аналитика',
@@ -732,6 +758,15 @@ function App({
                 />
               ) : tab === 'Библиотека школы' && teacher ? (
                 <Catalog session={{ ...session, profile }} expire={expire} select={chooseCreated} />
+              ) : tab === 'Личные карточки' ? (
+                <CardEditor
+                  key={storage}
+                  session={{ ...session, profile }}
+                  pupil={selected}
+                  demo={[]}
+                  saveDemo={() => {}}
+                  expire={expire}
+                />
               ) : tab === 'Настройки ребёнка' ? (
                 <Learning
                   key={child}

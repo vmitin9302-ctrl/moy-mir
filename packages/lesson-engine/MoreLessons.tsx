@@ -300,7 +300,12 @@ function Journey({
         <div className="mm-menu">
           <strong>Пауза</strong>
           <NarrationSettings audio={audio} prefs={prefs} change={setPref} />
-          <Board enabled={prefs.board} change={(board) => setPref({ board })} />
+          <Board
+            left={prefs.boardLeft}
+            changeLeft={(boardLeft) => setPref({ boardLeft })}
+            enabled={prefs.board}
+            change={(board) => setPref({ board })}
+          />
           <AAC volume={prefs.volume} voice={prefs.voice} rate={prefs.rate} />
           <label>
             <input

@@ -98,6 +98,7 @@ export async function manage(
           '015_library',
           '016_notifications',
           '017_builder',
+          '018_cards',
         ]) {
           const version = Number(file.slice(0, 3))
           if ((await c.query('SELECT 1 FROM migrations WHERE version=$1', [version])).rowCount) continue

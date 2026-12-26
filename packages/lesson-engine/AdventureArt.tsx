@@ -8,6 +8,10 @@ import {
   type StoryCard,
   type TracksCard,
   type RoadCard,
+  type PurchaseCard,
+  type Product,
+  type Season,
+  goods,
 } from '../../content/lessons/adventures'
 
 const palette = {
@@ -19,6 +23,13 @@ const palette = {
 export function TileArt({ item }: { item: Picture }) {
   const id = useId()
   const paint = 'url(#' + id + ')'
+  if (item.startsWith('price') || isSeason(item))
+    return (
+      <>
+        <QuestToken item={item} />
+        <span className="story-caption">{symbols[item]}</span>
+      </>
+    )
   if (discoveryTokens.has(item))
     return (
       <>
@@ -503,6 +514,29 @@ export function PromptArt({ scene, current }: { scene: Challenge; current: numbe
   const cards = scene.prompt!
   const done = current === cards.length
   const prompt = cards[Math.min(current, cards.length - 1)]
+  if ('buy' in prompt || 'season' in prompt)
+    return (
+      <div className="discovery-task">
+        {'buy' in prompt ? (
+          <Purchase card={prompt} key={prompt.cue} done={done} />
+        ) : (
+          <ForestScene
+            key={prompt.cue}
+            season={done && prompt.next ? (scene.solution[current - 1] as Season) : prompt.season}
+            done={done}
+          />
+        )}
+        {cards.length > 1 && (
+          <div className="story-sequence" aria-label="Ответы по порядку">
+            {scene.solution.map((item, i) => (
+              <span key={i} className={current === i ? 'next' : ''}>
+                {i < current ? <QuestToken item={item} /> : i + 1}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+    )
   if ('road' in prompt || 'compare' in prompt)
     return (
       <div className="discovery-task">
@@ -1292,6 +1326,424 @@ function Footprints({ card, done }: { card: TracksCard; done: boolean }) {
       >
         {show ? 'Как было' : explain}
       </button>
+    </div>
+  )
+}
+
+function Coin({ value }: { value: number }) {
+  return (
+    <g>
+      <circle cx="50" cy="54" r="44" fill="#c47720" />
+      <circle cx="50" cy="48" r="44" fill="#ffd45d" />
+      <circle cx="50" cy="48" r="36" fill="#ffe18b" stroke="#eda533" strokeWidth="4" />
+      <path
+        d="M15 34Q22 15 43 11"
+        fill="none"
+        stroke="#fff4c1"
+        strokeWidth="5"
+        strokeLinecap="round"
+      />
+      <text x="50" y="69" textAnchor="middle" fontSize="59" fontWeight="950" fill="#824411">
+        {value}
+      </text>
+    </g>
+  )
+}
+
+function Goods({ product }: { product: Product }) {
+  if (product === 'honey')
+    return (
+      <g>
+        <rect x="15" y="20" width="70" height="72" rx="21" fill="#d48722" />
+        <rect x="21" y="26" width="58" height="60" rx="18" fill="#f4b331" />
+        <rect x="15" y="44" width="70" height="26" rx="5" fill="#fff2c3" />
+        <path d="M50 65Q29 55 41 49Q46 46 50 53Q55 46 60 50Q70 56 50 65" fill="#da5e39" />
+        <rect x="19" y="10" width="62" height="17" rx="6" fill="#91603e" />
+        <path d="M32 30L32 40" stroke="#fff6db" strokeWidth="5" strokeLinecap="round" />
+      </g>
+    )
+  if (product === 'bun')
+    return (
+      <g>
+        <path d="M5 55C6 8 88 5 95 52Q100 86 50 87Q5 85 5 55" fill="#c37531" />
+        <ellipse cx="50" cy="49" rx="45" ry="31" fill="#eea454" />
+        {[25, 45, 65].map((x) => (
+          <path
+            key={x}
+            d={`M${x} 30q-10 10 4 24`}
+            fill="none"
+            stroke="#ffe19d"
+            strokeWidth="8"
+            strokeLinecap="round"
+          />
+        ))}
+      </g>
+    )
+  if (product === 'carrot')
+    return (
+      <g>
+        <path
+          fill="#529e49"
+          d="M62 33Q48 4 63 2Q72 2 70 21Q84 -4 91 11Q96 16 79 29Q99 19 99 32Q97 42 72 39"
+        />
+        <path d="M15 91Q8 84 40 34Q56 12 74 32Q92 49 70 65Q26 95 15 91" fill="#f48a2d" />
+        <path
+          d="M41 37L49 49M54 71L49 64M26 62L32 69"
+          stroke="#bf571c"
+          strokeWidth="4"
+          strokeLinecap="round"
+        />
+      </g>
+    )
+  return (
+    <g>
+      <path
+        d="M50 30Q46 16 37 8"
+        fill="none"
+        stroke="#7c5234"
+        strokeWidth="6"
+        strokeLinecap="round"
+      />
+      <path d="M48 20Q54 -1 81 5Q78 23 48 20" fill="#529f41" />
+      <path
+        d={
+          product === 'apple'
+            ? 'M50 28C-14 3 6 105 50 89C94 105 114 3 50 28'
+            : 'M32 40Q37 21 50 21Q63 21 68 40Q73 50 84 63C96 104 4 104 16 63Q27 50 32 40'
+        }
+        fill={product === 'apple' ? '#e95543' : '#b0c545'}
+      />
+      <path
+        d={product === 'apple' ? 'M24 49Q24 36 34 36' : 'M29 69L36 59'}
+        stroke="#ffebba"
+        opacity=".85"
+        strokeWidth="6"
+        strokeLinecap="round"
+        fill="none"
+      />
+    </g>
+  )
+}
+
+function Plush() {
+  return (
+    <g>
+      {[20, 80].map((x) => (
+        <g key={x}>
+          <circle cx={x} cy="27" r="17" fill="#ac623f" />
+          <circle cx={x} cy="27" r="9" fill="#ffd3a5" />
+        </g>
+      ))}
+      <rect x="8" y="16" width="84" height="72" rx="34" fill="#c88959" />
+      {[31, 69].map((x) => (
+        <g key={x}>
+          <circle cx={x} cy="46" r="6" fill="#2f3241" />
+          <circle cx={x - 2} cy="44" r="2" fill="white" />
+        </g>
+      ))}
+      <ellipse cx="50" cy="67" rx="23" ry="16" fill="#ffe2b3" />
+      <ellipse cx="50" cy="59" rx="9" ry="6" fill="#4f352f" />
+      <path
+        d="M43 69Q50 78 57 69"
+        fill="none"
+        stroke="#4f352f"
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+    </g>
+  )
+}
+function Purchase({ card, done }: { card: PurchaseCard; done: boolean }) {
+  const [chosen, pick] = useState<number[]>([])
+  const [a, b] = card.buy.map((key) => goods[key])
+  const sum = a.price + b.price
+  return (
+    <div className="purchase">
+      <svg viewBox="0 0 360 80" aria-label={a.name + ' и ' + b.name} role="img">
+        <g transform="translate(145 0) scale(.72)">
+          <Plush />
+        </g>
+        <g transform="translate(46 0) scale(.8)">
+          <Goods product={card.buy[0]} />
+        </g>
+        <g transform="translate(230 0) scale(.8)">
+          <Goods product={card.buy[1]} />
+        </g>
+        <path d="M156 76H204" stroke="#865334" strokeWidth="4" strokeLinecap="round" />
+      </svg>
+      <div className="purchase-coins">
+        <div className="purchase-purse" aria-live="polite">
+          В кошельке · {done ? sum : chosen.length}
+        </div>
+        {Array.from({ length: sum }, (_, i) => {
+          const paid = done || chosen.includes(i)
+          const seat =
+            i < a.price
+              ? 25 + 15 * (i - (a.price - 1) / 2)
+              : 75 + 15 * (i - a.price - (b.price - 1) / 2)
+          const x = paid
+            ? 50 + 16 * ((done ? i : chosen.indexOf(i)) - ((done ? sum : chosen.length) - 1) / 2)
+            : seat
+          return (
+            <button
+              key={i}
+              aria-label={'Монета ' + (i + 1)}
+              aria-pressed={paid}
+              disabled={done}
+              style={{ left: x + '%' }}
+              onClick={() => pick(paid ? chosen.filter((n) => n !== i) : [...chosen, i])}
+            >
+              <div>
+                <svg viewBox="0 0 100 100" aria-hidden="true">
+                  <Coin value={1} />
+                </svg>
+              </div>
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+function isSeason(item: Picture): item is Season {
+  return item === 'spring' || item === 'summer' || item === 'autumn' || item === 'winter'
+}
+
+function SeasonSymbol({ season }: { season: Season }) {
+  switch (season) {
+    case 'winter':
+      return (
+        <g stroke="#4088bd" strokeWidth="6" strokeLinecap="round" fill="none">
+          {[0, 60, 120, 180, 240, 300].map((angle) => (
+            <path key={angle} d="M50 50V8M37 14L50 27L63 14" transform={`rotate(${angle} 50 50)`} />
+          ))}
+          <circle cx="50" cy="50" r="8" fill="#afddfc" />
+        </g>
+      )
+    case 'spring':
+      return (
+        <g>
+          <path d="M50 92Q32 50 50 32" stroke="#3b9348" strokeWidth="6" fill="none" />
+          <path d="M47 84Q16 84 8 58Q40 60 47 84M47 90Q49 62 86 60Q76 86 47 90" fill="#6eb657" />
+          {[0, 72, 144, 216, 288].map((angle) => (
+            <ellipse
+              key={angle}
+              cx="50"
+              cy="16"
+              rx="13"
+              ry="14"
+              transform={`rotate(${angle} 50 34)`}
+              fill="#ec849f"
+            />
+          ))}
+          <circle cx="50" cy="34" r="12" fill="#ffc23b" />
+        </g>
+      )
+    case 'summer':
+      return (
+        <g>
+          {[0, 45, 90, 135, 180, 225, 270, 315].map((angle) => (
+            <path
+              key={angle}
+              d="M50 4V14"
+              transform={`rotate(${angle} 50 50)`}
+              stroke="#f5a02f"
+              strokeWidth="8"
+              strokeLinecap="round"
+            />
+          ))}
+          <circle cx="50" cy="50" r="28" fill="#ffc850" />
+          <path
+            d="M31 46Q32 35 45 31"
+            stroke="#fff1bf"
+            strokeWidth="6"
+            strokeLinecap="round"
+            fill="none"
+          />
+        </g>
+      )
+    case 'autumn':
+      return (
+        <g>
+          <path d="M21 76Q-4 39 48 21Q69 17 80 5Q99 81 21 76" fill="#e78430" />
+          <path
+            d="M9 91L70 27M48 51L69 50M34 65L32 47"
+            stroke="#a04c18"
+            strokeWidth="5"
+            fill="none"
+            strokeLinecap="round"
+          />
+        </g>
+      )
+  }
+}
+function QuestToken({ item }: { item: Picture }) {
+  return (
+    <svg viewBox="0 0 100 100" aria-hidden="true">
+      {isSeason(item) ? <SeasonSymbol season={item} /> : <Coin value={Number(item.slice(-1))} />}
+    </svg>
+  )
+}
+const observations: Record<Season, string> = {
+  winter: 'Сугробы и снежные шапки на ветках.',
+  spring: 'Проталины, первые цветы и молодые листья.',
+  summer: 'Густая зелень, бабочка и спелые ягоды.',
+  autumn: 'Рыжие листья и листопад.',
+}
+function ForestScene({ season, done }: { season: Season; done: boolean }) {
+  const id = useId()
+  const [look, zoom] = useState(false)
+  const cold = season === 'winter',
+    spring = season === 'spring',
+    summer = season === 'summer',
+    fall = season === 'autumn'
+  return (
+    <div className="forest-scene">
+      <svg
+        className="journey-window"
+        role="img"
+        aria-label={observations[season]}
+        viewBox="0 0 420 162"
+      >
+        <defs>
+          <clipPath id={id}>
+            <rect x="0" y="0" width="420" height="162" rx="24" />
+          </clipPath>
+        </defs>
+        <g clipPath={'url(#' + id + ')'}>
+          <path fill={cold ? '#91bdd9' : fall ? '#ffdfac' : '#abe5fc'} d="M0 0H420V162H0Z" />
+          <circle cx="355" cy="34" r={summer ? 24 : 17} fill={cold ? '#fff6d9' : '#ffca53'} />
+          <path
+            d="M0 111Q80 73 190 106Q344 67 420 100V162H0"
+            fill={cold ? '#d5eafa' : spring ? '#abcb77' : summer ? '#81c46c' : '#e4a844'}
+          />
+          {[0, 55, 238, 325].map((x, i) => (
+            <g
+              key={x}
+              transform={`translate(${x} ${i % 2 ? 17 : 38}) scale(${i % 2 ? 0.96 : 0.8})`}
+            >
+              <path
+                d="M46 0L16 41H28L7 67H19L0 91H91L72 67H84L64 41H75Z"
+                fill={cold ? '#4c8c91' : '#409163'}
+              />
+              {(cold || spring) && <path d="M46 0L16 41L46 30L75 41Z" fill="#edfaff" />}
+            </g>
+          ))}
+          <path
+            d="M0 118Q135 95 241 119Q346 102 420 122V162H0"
+            fill={cold ? '#f1fbff' : spring ? '#bedf7e' : summer ? '#a3d969' : '#d7bf67'}
+          />
+          <path d="M136 133Q159 115 151 73L169 64Q158 108 187 134" fill="#8e5838" />
+          <path
+            d="M155 91L118 58L113 30M121 59L94 55M158 91L199 58L214 33M199 58L230 54M161 79L155 26"
+            fill="none"
+            stroke="#8e5838"
+            strokeWidth="9"
+            strokeLinecap="round"
+          />
+          {cold ? (
+            <path
+              d="M95 48L120 52M105 31L118 25M146 23L161 19M190 52L229 47"
+              stroke="white"
+              strokeWidth="12"
+              strokeLinecap="round"
+            />
+          ) : (
+            [
+              [110, 49],
+              [146, 38],
+              [176, 32],
+              [203, 45],
+              [168, 57],
+              [217, 58],
+              [123, 66],
+            ].map(([cx, cy], i) => (
+              <circle
+                key={i}
+                cx={cx}
+                cy={cy}
+                r={spring ? 10 : 26}
+                fill={fall ? (i % 2 ? '#f29136' : '#c75a2a') : i % 2 ? '#7cbd42' : '#58a451'}
+              />
+            ))
+          )}
+          {spring && (
+            <>
+              <path
+                d="M4 128Q50 110 90 136Q34 152 4 128M271 145Q316 124 400 133Q375 162 271 145"
+                fill="#effaff"
+              />
+              <ellipse cx="130" cy="147" rx="39" ry="8" fill="#69c0dc" />
+            </>
+          )}
+          {cold && (
+            <>
+              <circle cx="294" cy="119" r="28" fill="white" />
+              <circle cx="294" cy="78" r="21" fill="white" />
+              <circle cx="287" cy="74" r="3" fill="#384b64" />
+              <circle cx="301" cy="74" r="3" fill="#384b64" />
+              <path d="M295 78L320 84L295 87Z" fill="#e78a33" />
+              <path
+                d="M278 97H310M284 99L287 117"
+                stroke="#ee7654"
+                strokeWidth="8"
+                strokeLinecap="round"
+              />
+            </>
+          )}
+          {summer && (
+            <g transform="translate(280 55)">
+              <path d="M0 0Q-37 -32 -26 3Q-26 18 0 6Q28 21 24 -8Q15 -20 0 0" fill="#db6579" />
+              <path d="M0 -9V11" stroke="#733e54" strokeWidth="4" strokeLinecap="round" />
+            </g>
+          )}
+          <g className={look ? 'focus-clues' : ''}>
+            {[0, 1, 2, 3, 4].map((i) => {
+              if (cold)
+                return (
+                  <g
+                    key={i}
+                    transform={`translate(${20 + i * 76} ${12 + (i % 3) * 11}) scale(.27)`}
+                  >
+                    <path
+                      d="M50 5V95M5 50H95M20 20L80 80M20 80L80 20"
+                      stroke="#fff"
+                      strokeWidth="12"
+                      strokeLinecap="round"
+                    />
+                  </g>
+                )
+              return (
+                <g
+                  key={i}
+                  transform={`translate(${202 + i * 31} ${(fall && i < 2 ? 76 : 113) + (i % 2) * 12}) scale(.33)`}
+                >
+                  {summer ? (
+                    <>
+                      <path d="M3 27Q40 1 90 25Q93 70 50 95Q6 79 3 27" fill="#d84538" />
+                      <path d="M49 25L6 0L34 6L57 0L88 6" fill="#338353" />
+                      <path d="M30 44h6M56 42h9M49 63h5" stroke="#ffe181" strokeWidth="8" />
+                    </>
+                  ) : (
+                    <SeasonSymbol season={season} />
+                  )}
+                </g>
+              )
+            })}
+          </g>
+        </g>
+      </svg>
+      <button
+        type="button"
+        className="foot-control"
+        disabled={done}
+        aria-pressed={look}
+        onClick={() => zoom(!look)}
+      >
+        {look ? 'Скрыть подсказку' : 'Что заметно?'}
+      </button>
+      {look && !done && <small role="status">{observations[season]}</small>}
     </div>
   )
 }

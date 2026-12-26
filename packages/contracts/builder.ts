@@ -9,17 +9,27 @@ export type Draft = {
     correct: number
     hint: string
     action?: 'wave' | 'jump' | 'still'
-    mode?: 'single' | 'order'
+    mode?: 'single' | 'order' | 'multiple'
+    answers?: number[]
+    // Forward-only scene indices. scenes.length ends the lesson.
+    next?: number
+    support?: number
   }[]
 }
 export type Created = Draft & { id: number; version: number }
-export type Review = Created & { mine: boolean; state: 'draft' | 'pending' | 'published' | 'returned' }
+export type Review = Created & {
+  mine: boolean
+  state: 'draft' | 'pending' | 'published' | 'returned'
+}
 function line(s: unknown, limit: number, optional = false) {
   return typeof s === 'string' && s.length <= limit && (optional || !!s.trim()) && !s.includes('\0')
 }
 function fields(d: unknown, keys: string[]): d is Record<string, unknown> {
   return (
-    !!d && typeof d === 'object' && !Array.isArray(d) && Object.keys(d).every((k) => keys.includes(k))
+    !!d &&
+    typeof d === 'object' &&
+    !Array.isArray(d) &&
+    Object.keys(d).every((k) => keys.includes(k))
   )
 }
 export function validDraft(d: unknown): d is Draft {
@@ -32,28 +42,87 @@ export function validDraft(d: unknown): d is Draft {
     Array.isArray(d.scenes) &&
     d.scenes.length >= 1 &&
     d.scenes.length <= 12 &&
-    d.scenes.every((s) => {
-      if (
-        !fields(s, ['question', 'options', 'correct', 'hint', 'mode', 'action']) ||
-        !line(s.question, 180) ||
-        !line(s.hint, 150, true)
-      )
-        return false
-      const options = s.options
-      return (
-        Array.isArray(options) &&
-        options.length >= 2 &&
-        options.length <= 4 &&
-        options.every((o) => line(o, 50)) &&
-        new Set(options.map((o) => o.trim().toLowerCase().replaceAll('ё', 'е'))).size ===
-          options.length &&
-        typeof s.correct === 'number' &&
-        Number.isInteger(s.correct) &&
-        s.correct >= 0 &&
-        s.correct < options.length &&
-        [undefined, 'single', 'order'].some((v) => v === s.mode) &&
-        [undefined, 'still', 'wave', 'jump'].some((v) => v === s.action)
-      )
-    })
+    validScenes(d.scenes)
   )
+}
+
+function validScenes(scenes: unknown[]) {
+  return scenes.every((s, i) => validScene(s, i, scenes.length))
+}
+export function validScene(s: unknown, index: number, total: number): s is Draft['scenes'][number] {
+  if (
+    !fields(s, [
+      'question',
+      'options',
+      'correct',
+      'hint',
+      'mode',
+      'action',
+      'answers',
+      'next',
+      'support',
+    ]) ||
+    !line(s.question, 180) ||
+    !line(s.hint, 150, true)
+  )
+    return false
+  const options = s.options
+  const answers = s.answers
+  return (
+    [s.next, s.support].every(
+      (v) =>
+        v === undefined ||
+        (typeof v === 'number' && Number.isInteger(v) && v > index && v <= total),
+    ) &&
+    Array.isArray(options) &&
+    options.length >= 2 &&
+    options.length <= 4 &&
+    options.every((o) => line(o, 50)) &&
+    new Set(options.map((o) => o.trim().toLowerCase().replaceAll('ё', 'е'))).size ===
+      options.length &&
+    typeof s.correct === 'number' &&
+    Number.isInteger(s.correct) &&
+    s.correct >= 0 &&
+    s.correct < options.length &&
+    (s.mode === 'multiple'
+      ? Array.isArray(answers) &&
+        answers.length >= 2 &&
+        answers.length < options.length &&
+        new Set(answers).size === answers.length &&
+        answers[0] === s.correct &&
+        answers.every((v) => Number.isInteger(v) && v >= 0 && v < options.length)
+      : answers === undefined && [undefined, 'single', 'order'].some((v) => v === s.mode)) &&
+    [undefined, 'still', 'wave', 'jump'].some((v) => v === s.action)
+  )
+}
+
+export function nextScene(scenes: Draft['scenes'], index: number, assisted: boolean) {
+  const scene = scenes[index]
+  const to = (assisted ? scene.support : undefined) ?? scene.next ?? index + 1
+  return Number.isInteger(to) && to > index && to <= scenes.length ? to : index + 1
+}
+
+// Preserve explicit links to the same scene across reorder, deletion and insertion.
+// Missing destinations and newly backward links revert to automatic progression.
+export function rearrange(
+  scenes: Draft['scenes'],
+  order: number[],
+  append?: Draft['scenes'][number],
+) {
+  let reset = false
+  const remapped = order.map((source, index) => {
+    const scene = scenes[source]
+    function link(target?: number) {
+      if (target === undefined) return
+      if (target === scenes.length) return order.length + (append ? 1 : 0)
+      const dest = order.indexOf(target)
+      if (dest > index) return dest
+      reset = true
+    }
+    return { ...scene, next: link(scene.next), support: link(scene.support) }
+  })
+  return {
+    scenes: append ? [...remapped, { ...append, next: undefined, support: undefined }] : remapped,
+    reset,
+  }
 }

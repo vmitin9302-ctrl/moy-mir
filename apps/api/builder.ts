@@ -34,6 +34,15 @@ export async function builder(c: PoolClient, user: Identity, catalog: boolean, d
  WHERE school=$2 AND id=$3 AND version=$4 AND state=ANY($5::text[]) AND ($6::int IS NULL OR author=$6)`,
         [target, user.school, id, version, states, teacher ? user.id : null],
       )
+    } else if (kind === 'restore') {
+      const source = (data as Record<string, unknown>).source
+      if (!positive(source)) return { status: 400 }
+      result = await c.query(
+        `UPDATE lesson_drafts d SET draft=r.draft,version=d.version+1,state='draft'
+        FROM lesson_revisions r WHERE d.school=$1 AND d.author=$2 AND d.id=$3 AND d.version=$4
+        AND r.lesson=d.id AND r.version=$5`,
+        [user.school, user.id, id, version, source],
+      )
     } else if (kind === 'delete') {
       result = await c.query(
         'DELETE FROM lesson_drafts WHERE school=$1 AND author=$2 AND id=$3 AND version=$4',
@@ -69,6 +78,18 @@ export async function builder(c: PoolClient, user: Identity, catalog: boolean, d
   }
 }
 
+export async function revisions(c: PoolClient, user: Identity, data?: unknown) {
+  if (user.role !== 'teacher' || !user.children.length) return { status: 403 }
+  const id = (data as { id?: unknown })?.id
+  if (!positive(id)) return { status: 400 }
+  await c.query("SELECT set_config('mm.account',$1,true)", [String(user.id)])
+  const result = await c.query(
+    `SELECT r.version,r.saved,r.draft FROM lesson_revisions r
+ JOIN lesson_drafts d ON d.id=r.lesson WHERE d.author=$1 AND d.school=$2 AND d.id=$3 ORDER BY r.version DESC`,
+    [user.id, user.school, id],
+  )
+  return { status: 200, value: result.rows }
+}
 export async function learning(c: PoolClient, user: Identity, data?: unknown) {
   if (!['teacher', 'parent'].includes(user.role)) return { status: 403 }
   await c.query("SELECT set_config('mm.account',$1,true)", [String(user.id)])

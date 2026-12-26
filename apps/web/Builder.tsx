@@ -13,7 +13,15 @@ import {
   Layers,
 } from 'lucide-react'
 import type { SchoolSession } from '../../packages/contracts'
-import { validDraft, type Created, type Draft } from '../../packages/contracts/builder'
+import {
+  validDraft,
+  validScene,
+  rearrange,
+  nextScene,
+  type Created,
+  type Draft,
+} from '../../packages/contracts/builder'
+import History from './BuilderHistory'
 import './builder.css'
 import { createPortal } from 'react-dom'
 const CustomLesson = lazy(() => import('../../packages/lesson-engine/CustomLesson'))
@@ -34,6 +42,38 @@ const blank = (): Scene => ({
 })
 const templates: Draft[] = [
   { title: '', scenes: [blank()], hero: 'fox', world: 'forest' },
+  {
+    title: 'Лесная корзинка',
+    topic: 'Сравнение и обобщение',
+    world: 'forest',
+    hero: 'fox',
+    scenes: [
+      {
+        question: 'Какие ягоды положим в корзинку?',
+        mode: 'multiple',
+        options: ['🍓 Клубника', '🥕 Морковь', '🫐 Черника', '🥔 Картофель'],
+        answers: [0, 2],
+        correct: 0,
+        hint: 'Одна ягода красная, другая синяя.',
+        next: 2,
+        support: 1,
+        action: 'wave',
+      },
+      {
+        question: 'Найди синюю ягоду.',
+        options: ['🍓 Клубника', '🫐 Черника'],
+        correct: 1,
+        hint: 'Синяя ягода называется черникой.',
+      },
+      {
+        question: 'Какую посуду возьмём для ягод?',
+        options: ['🍽️ Тарелку', '🧦 Носки', '👒 Шляпу'],
+        correct: 0,
+        hint: 'На неё кладут еду.',
+        action: 'jump',
+      },
+    ],
+  },
   {
     title: 'Кто что ест?',
     topic: 'Окружающий мир',
@@ -103,7 +143,12 @@ function Preview({ draft, close }: { draft: Draft; close: () => void }) {
     dialog.current?.showModal()
   }, [])
   return (
-    <dialog className="builder-preview" ref={dialog} aria-label="Предпросмотр урока" onCancel={close}>
+    <dialog
+      className="builder-preview"
+      ref={dialog}
+      aria-label="Предпросмотр урока"
+      onCancel={close}
+    >
       <div className="row">
         <strong>Предпросмотр для учителя</strong>
         <button className="back" onClick={close}>
@@ -130,6 +175,14 @@ export default function Builder({ changedDraft, session, select, expire }: Props
   const { draft, pos } = frame
   const { scenes } = draft
   const s = scenes[pos]
+  const indices = scenes.map((_, i) => i)
+  const reachable = new Set([0])
+  for (const i of indices)
+    if (reachable.has(i)) {
+      reachable.add(nextScene(scenes, i, true))
+      reachable.add(nextScene(scenes, i, false))
+    }
+  const skipped = indices.filter((i) => !reachable.has(i))
   const [past, back] = useState<Frame[]>([])
   const [future, forward] = useState<Frame[]>([])
   const [error, warn] = useState('')
@@ -138,6 +191,8 @@ export default function Builder({ changedDraft, session, select, expire }: Props
   const [preview, show] = useState(false)
   const pending = useRef<AbortController | null>(null)
   const dirty = past.length > 0 || (!editing && draft !== templates[0])
+  const activeEditor = useRef(editing)
+  activeEditor.current = dirty ? undefined : editing
   useEffect(() => {
     changedDraft.current = dirty
     const leave = (e: BeforeUnloadEvent) => {
@@ -163,11 +218,44 @@ export default function Builder({ changedDraft, session, select, expire }: Props
   function scene(patch: Partial<Scene>) {
     change({ scenes: scenes.map((item, i) => (i === pos ? { ...s, ...patch } : item)) })
   }
+  function reorder(order: number[], index: number, append?: Scene) {
+    const result = rearrange(scenes, order, append)
+    change({ scenes: result.scenes }, index)
+    if (result.reset)
+      tell(
+        'Часть переходов сброшена, чтобы исключить возврат назад или переход к удалённой сцене. Проверьте маршрут или отмените изменение.',
+      )
+  }
   function shift(step: number) {
-    const next = scenes.slice()
-    next.splice(pos, 1)
-    next.splice(pos + step, 0, s)
-    change({ scenes: next }, pos + step)
+    const order = indices.slice()
+    order.splice(pos, 1)
+    order.splice(pos + step, 0, pos)
+    reorder(order, pos + step)
+  }
+  function setMode(mode: Scene['mode']) {
+    if (mode === 'multiple')
+      scene({
+        mode,
+        correct: 0,
+        answers: [0, 1],
+        options: s.options.length === 2 ? [...s.options, ''] : s.options,
+      })
+    else scene({ mode, correct: 0, answers: undefined })
+  }
+  function toggleAnswer(i: number) {
+    const selected = s.answers ?? []
+    const answers = selected.includes(i)
+      ? selected.filter((n) => n !== i)
+      : [...selected, i].sort((a, b) => a - b)
+    scene({ answers, correct: answers[0] ?? 0 })
+  }
+  function removeAnswer(i: number) {
+    const answers = s.answers?.filter((n) => n !== i).map((n) => (n > i ? n - 1 : n))
+    scene({
+      answers,
+      options: s.options.filter((_, j) => j !== i),
+      correct: answers?.[0] ?? (s.correct === i ? 0 : s.correct > i ? s.correct - 1 : s.correct),
+    })
   }
   function reset(data: Draft, source?: Created) {
     clear()
@@ -184,13 +272,16 @@ export default function Builder({ changedDraft, session, select, expire }: Props
       warn('Введите название урока. Тему можно оставить пустой.')
       return false
     }
-    const invalid = scenes.findIndex((item) => !validDraft({ ...draft, scenes: [item] }))
+    const invalid = scenes.findIndex((item, i) => !validScene(item, i, scenes.length))
     if (invalid >= 0) {
       set({ ...frame, pos: invalid })
       warn(
         'Сцена ' +
           (invalid + 1) +
-          '. Проверьте вопрос и варианты ответа. Заполните все поля ответов без повторов.',
+          '. Проверьте вопрос и варианты ответа. Заполните все поля ответов без повторов.' +
+          (scenes[invalid].mode === 'multiple'
+            ? ' Отметьте хотя бы два правильных ответа и оставьте один неверный.'
+            : ''),
       )
       return false
     }
@@ -203,7 +294,8 @@ export default function Builder({ changedDraft, session, select, expire }: Props
   async function sync(kind: 'load' | 'save' | 'delete', item?: Created) {
     if (pending.current) return
     if (kind === 'save' && !ready()) return
-    if (kind === 'delete' && !confirm('Удалить урок «' + item?.title + '» из личной библиотеки?')) return
+    if (kind === 'delete' && !confirm('Удалить урок «' + item?.title + '» из личной библиотеки?'))
+      return
     const controller = new AbortController()
     pending.current = controller
     const { signal } = controller
@@ -391,7 +483,7 @@ export default function Builder({ changedDraft, session, select, expire }: Props
             ))}
             <button
               disabled={scenes.length >= 12}
-              onClick={() => change({ scenes: [...scenes, blank()] }, scenes.length)}
+              onClick={() => reorder(indices, scenes.length, blank())}
             >
               <Plus size={17} />
               Добавить сцену
@@ -402,10 +494,11 @@ export default function Builder({ changedDraft, session, select, expire }: Props
               Задание
               <select
                 value={s.mode ?? 'single'}
-                onChange={(e) => scene({ mode: e.target.value as Scene['mode'], correct: 0 })}
+                onChange={(e) => setMode(e.target.value as Scene['mode'])}
               >
                 <option value="single">Один ответ</option>
                 <option value="order">По порядку</option>
+                <option value="multiple">Несколько ответов</option>
               </select>
             </label>
             <label>
@@ -432,13 +525,22 @@ export default function Builder({ changedDraft, session, select, expire }: Props
           <small>
             {s.mode === 'order'
               ? 'Введите ответы по порядку. В уроке карточки перемешаются.'
-              : 'Отметьте кружком правильный ответ. Можно добавить эмодзи.'}
+              : s.mode === 'multiple'
+                ? 'Отметьте два или три правильных ответа. Оставьте хотя бы один неверный.'
+                : 'Отметьте кружком правильный ответ. Можно добавить эмодзи.'}
           </small>
           <div className="build-pair">
             {s.options.map((option, i) => (
               <div className="build-option" key={i}>
                 {s.mode === 'order' ? (
                   <b>{i + 1}</b>
+                ) : s.mode === 'multiple' ? (
+                  <input
+                    type="checkbox"
+                    aria-label={'Правильный ответ ' + (i + 1)}
+                    checked={s.answers?.includes(i) ?? false}
+                    onChange={() => toggleAnswer(i)}
+                  />
                 ) : (
                   <input
                     aria-label={'Правильный ответ ' + (i + 1)}
@@ -457,16 +559,8 @@ export default function Builder({ changedDraft, session, select, expire }: Props
                     scene({ options: s.options.map((o, j) => (j === i ? e.target.value : o)) })
                   }
                 />
-                {s.options.length > 2 && (
-                  <button
-                    aria-label={'Удалить ответ ' + (i + 1)}
-                    onClick={() =>
-                      scene({
-                        options: s.options.filter((_, j) => j !== i),
-                        correct: s.correct === i ? 0 : s.correct > i ? s.correct - 1 : s.correct,
-                      })
-                    }
-                  >
+                {s.options.length > (s.mode === 'multiple' ? 3 : 2) && (
+                  <button aria-label={'Удалить ответ ' + (i + 1)} onClick={() => removeAnswer(i)}>
                     <Trash2 size={17} />
                   </button>
                 )}
@@ -488,6 +582,43 @@ export default function Builder({ changedDraft, session, select, expire }: Props
               onChange={(e) => scene({ hint: e.target.value })}
             />
           </label>
+          {pos < scenes.length - 1 && (
+            <div className="build-branches">
+              <strong>Куда перейти после верного ответа</strong>
+              <div className="build-pair">
+                {(['next', 'support'] as const).map((key) => (
+                  <label key={key}>
+                    {key === 'next' ? 'Самостоятельно' : 'После ошибки или подсказки'}
+                    <select
+                      aria-label={key === 'next' ? 'Самостоятельно' : 'После ошибки или подсказки'}
+                      value={s[key] ?? ''}
+                      onChange={(e) =>
+                        scene({ [key]: e.target.value === '' ? undefined : Number(e.target.value) })
+                      }
+                    >
+                      <option value="">{key === 'next' ? 'Следующая сцена' : 'Туда же'}</option>
+                      {indices.slice(pos + 1).map((i) => (
+                        <option key={i} value={i}>
+                          {i + 1}. {scenes[i].question || 'Без вопроса'}
+                        </option>
+                      ))}
+                      <option value={scenes.length}>Завершить урок</option>
+                    </select>
+                  </label>
+                ))}
+              </div>
+              <small>
+                Вторая ветка сработает, если ребёнок ошибся или нажал «Помоги мне». Переходы
+                возможны только вперёд.
+              </small>
+            </div>
+          )}
+          {skipped.length > 0 && (
+            <p className="build-skipped" role="status">
+              Недоступные с начала урока сцены · {skipped.map((i) => i + 1).join(', ')}. Проверьте
+              переходы.
+            </p>
+          )}
           <div className="build-tools">
             <button aria-label="Сдвинуть сцену влево" disabled={!pos} onClick={() => shift(-1)}>
               <ArrowLeft />
@@ -501,7 +632,7 @@ export default function Builder({ changedDraft, session, select, expire }: Props
             </button>
             <button
               disabled={scenes.length >= 12}
-              onClick={() => change({ scenes: [...scenes, s] }, scenes.length)}
+              onClick={() => reorder(indices, scenes.length, s)}
             >
               <Copy size={17} />
               Копировать сцену
@@ -509,7 +640,10 @@ export default function Builder({ changedDraft, session, select, expire }: Props
             <button
               disabled={scenes.length === 1}
               onClick={() =>
-                change({ scenes: scenes.filter((_, i) => pos !== i) }, Math.max(0, pos - 1))
+                reorder(
+                  indices.filter((i) => i !== pos),
+                  Math.max(0, pos - 1),
+                )
               }
             >
               <Trash2 size={17} />
@@ -539,11 +673,30 @@ export default function Builder({ changedDraft, session, select, expire }: Props
             <BookOpen size={20} /> Мои уроки · {items.length}
           </strong>
           <p>
-            Выберите урок для доски или домашнего задания. Уже выданные задания сохранят свою версию.
+            Выберите урок для доски или домашнего задания. Уже выданные задания сохранят свою
+            версию.
           </p>
           <button className="back" disabled={busy} onClick={() => void sync('load')}>
             Обновить список
           </button>
+          {editing &&
+            (dirty ? (
+              <small>Сохраните изменения, чтобы открыть историю версий.</small>
+            ) : (
+              <History
+                key={editing.id + '-' + editing.version}
+                session={session}
+                lesson={editing}
+                expire={expire}
+                restored={(rows) => {
+                  if (activeEditor.current !== editing || pending.current) return
+                  const current = rows.find((v) => v.id === editing.id)
+                  list(rows)
+                  if (current) reset(current, current)
+                  tell('Версия урока восстановлена.')
+                }}
+              />
+            ))}
           {items.map((row) => (
             <div key={row.id} className="build-item">
               <strong>{row.title}</strong>

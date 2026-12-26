@@ -306,7 +306,7 @@
   font-weight: 600;
 }
 .mm-lesson[data-board='true'] {
-  --target: clamp(64px, 7dvh, 124px);
+  --target: clamp(64px, min(7dvh, 7vw), 124px);
   font-size: clamp(21px, 1.62vw, 54px);
 }
 .mm-lesson[data-board='true'].mm-large {
@@ -356,11 +356,19 @@
 .mm-lesson[data-board='true'] .mm-bar {
   padding-bottom: max(0.4em, env(safe-area-inset-bottom));
 }
-@media (min-width: 1100px) {
+@media (min-width: 960px) {
   .mm-lesson[data-board='true'] {
     display: grid;
     grid-template-columns: 42% 58%;
     grid-template-rows: 1fr;
+  }
+  .mm-lesson[data-board='true']:has(.mm-board-side input:checked) {
+    grid-template-columns: 58% 42%;
+  }
+  .mm-lesson[data-board='true']:has(.mm-board-side input:checked) > .mm-bottom {
+    order: 1;
+    padding-left: 0.65em;
+    padding-right: 0;
   }
   .mm-lesson[data-board='true'] > :not(.mm-bar) {
     grid-column: 1/-1;
@@ -404,5 +412,50 @@
   }
   .mm-lesson[data-board='true'] .mm-line {
     gap: 7px;
+  }
+}
+
+.mm-board-side {
+  cursor: pointer;
+  padding-inline: 0.6em;
+  touch-action: manipulation;
+}
+.mm-board-side span {
+  flex: 1;
+}
+.mm-lesson[data-board='true']:has(.mm-board-side input:checked) > .mm-bar {
+  flex-direction: row-reverse;
+}
+.mm-lesson[data-board='true']:has(.mm-board-side input:checked) .mm-bottom .mm-primary {
+  margin-left: 0;
+  margin-right: auto;
+}
+@media (min-width: 960px) and (max-width: 1140px) {
+  .mm-lesson[data-board='true'] .mm-bar button:not(.farm-hit) {
+    padding-inline: 0.4em;
+  }
+  .mm-lesson[data-board='true'].mm-large .mm-bar button span {
+    display: none;
+  }
+}
+@media (min-width: 681px) and (max-aspect-ratio: 4/3) {
+  .mm-lesson[data-board='true'] .mm-stage .mm-paper {
+    width: 60%;
+    padding-inline: 0.55em;
+  }
+  .mm-lesson[data-board='true'] .mm-paper .mm-line {
+    gap: 9px;
+  }
+  .mm-lesson[data-board='true'] .mm-track i {
+    display: none;
+  }
+}
+@media (min-width: 681px) and (max-height: 720px) {
+  .mm-lesson[data-board='true'] .adventure-stage {
+    padding-block: 0.5em;
+  }
+  .mm-lesson[data-board='true'] .mm-paper {
+    gap: 0.35em;
+    padding-block: 0.55em;
   }
 }

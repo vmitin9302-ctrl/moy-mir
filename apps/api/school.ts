@@ -7,7 +7,8 @@ import { admin } from './admin.ts'
 import { challenge, complete, mandatory, getTicket, verify, type Account as Identity } from './mfa.ts'
 import { calendar } from './calendar.ts'
 import { history } from './history.ts'
-import { builder, learning } from './builder.ts'
+import { cards } from './cards.ts'
+import { builder, learning, revisions } from './builder.ts'
 import { notifications } from './notifications.ts'
 import { messages, unreadCount } from './messages.ts'
 import { schedule } from './schedule.ts'
@@ -189,6 +190,8 @@ async function route(
       'routes',
       'schedule',
       'calendar',
+      'cards',
+      'revisions',
       'builder',
       'catalog',
       'learning',
@@ -220,6 +223,8 @@ async function route(
         return { status: 403 }
       actor = member
     }
+    if (path === 'revisions') return revisions(c, actor, data)
+    if (path === 'cards') return cards(c, actor, data)
     if (path === 'builder' || path === 'catalog') return builder(c, actor, path === 'catalog', data)
     if (path === 'learning') return learning(c, actor, data)
     if (path === 'journal') return diary(c, actor, data)
@@ -314,7 +319,7 @@ export function schoolApi(pool: Pool): Connect.NextHandleFunction {
           raw += chunk
           if (
             raw.length >
-            (path === 'journal'
+            (path === 'cards' || path === 'journal'
               ? 1_410_000
               : path === 'builder'
                 ? 64000

@@ -1,4 +1,5 @@
 export type Preferences = {
+  boardLeft: boolean
   board: boolean
   theme: 'normal' | 'calm' | 'contrast'
   narrate: boolean
@@ -13,6 +14,7 @@ export type Preferences = {
 
 function defaults(): Preferences {
   return {
+    boardLeft: false,
     board: false,
     theme: 'normal',
     narrate: false,
@@ -39,6 +41,7 @@ export function loadPreferences(key: string): Preferences {
     if (!raw) return defaults()
     const saved = JSON.parse(raw)
     return {
+      boardLeft: saved.boardLeft === true,
       board: saved.board === true,
       theme: ['calm', 'contrast'].includes(saved.theme) ? saved.theme : 'normal',
       narrate: saved.narrate === true,

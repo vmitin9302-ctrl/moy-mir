@@ -92,3 +92,54 @@ test('Карточки общения · собранная фраза, выбо
   await tap('Закрыть карточки', 'Продолжить')
   await expect(page.locator('.mm-aac')).not.toBeVisible()
 })
+
+test('Доска 4:3 и 4K · смена стороны и повторные касания', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await start(page, 'Счёт')
+  const left = page.getByRole('checkbox', { name: 'Кнопка «Дальше» слева' })
+  await left.check()
+  await button(page, 'Продолжить').tap()
+  const ball = button(page, 'Мяч 1')
+  await expect(ball).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  const point = await ball.evaluate((node) => {
+    const { x, y, width, height } = node.getBoundingClientRect()
+    return [x + width / 2, y + height / 2] as const
+  })
+  await page.touchscreen.tap(point[0], point[1])
+  await page.touchscreen.tap(point[0], point[1])
+  await expect(ball).toHaveAttribute('aria-pressed', 'true')
+  await button(page, 'Мяч 2').tap()
+  await expect(page.locator('.toy-rack b')).toHaveText(['1', '2'])
+
+  for (const [width, height, side] of [
+    [1024, 768, 'left'],
+    [3840, 2160, 'right'],
+  ] as const) {
+    if (side === 'right') {
+      await page.setViewportSize({ width, height })
+      await button(page, 'Пауза и настройки').tap()
+      await left.uncheck()
+      await button(page, 'Продолжить').tap()
+    }
+    const next = await button(page, 'Дальше').boundingBox()
+    expect(next).not.toBeNull()
+    if (side === 'left') expect(next!.x).toBeLessThan(width * 0.1)
+    else expect(next!.x + next!.width).toBeGreaterThan(width * 0.9)
+    const controls = await page.locator('.mm-bar button, .mm-paper button').evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const { width, height, top, left, right, bottom } = node.getBoundingClientRect()
+        return { width, height, top, left, right, bottom }
+      }),
+    )
+    for (const hit of controls) {
+      expect(Math.min(hit.width, hit.height)).toBeGreaterThanOrEqual(width === 1024 ? 64 : 124)
+      expect(Math.min(hit.left, hit.top)).toBeGreaterThanOrEqual(0)
+      expect(hit.right).toBeLessThanOrEqual(width)
+      expect(hit.bottom).toBeLessThanOrEqual(height)
+    }
+    await page.screenshot({ path: 'test-results/board-' + side + '-' + width + '.png' })
+  }
+  await button(page, 'Цифра 2').tap()
+  await expect(button(page, 'Дальше')).toBeEnabled()
+})

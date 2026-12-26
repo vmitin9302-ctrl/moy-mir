@@ -9,6 +9,42 @@
     radial-gradient(ellipse 78% 36% at 5% 105%, #aed998 99%, transparent 100%),
     linear-gradient(#bce9ea, #fffbe5);
 }
+.preview-route {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 18px;
+  background: #e4efec;
+  color: #123851;
+  font-size: 16px;
+}
+.preview-route label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.preview-route select {
+  font: inherit;
+  max-width: min(22em, 76vw);
+  min-height: 44px;
+  color: inherit;
+  background: white;
+  border: 1px solid #aec9c6;
+  border-radius: 12px;
+  padding: 4px 10px;
+}
+.custom-lesson .preview-route button:not(.farm-hit) {
+  background: white;
+}
+@media (min-width: 1100px) {
+  .custom-lesson[data-board='true']:has(.preview-route) {
+    grid-template-rows: auto 1fr;
+  }
+}
 .custom-scenery {
   position: absolute;
   inset: 0;
