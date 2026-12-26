@@ -1,0 +1,111 @@
+.custom-stage {
+  position: relative;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 4vh 3vw;
+  background:
+    radial-gradient(ellipse 75% 34% at 90% 110%, #72b985 99%, transparent 100%),
+    radial-gradient(ellipse 78% 36% at 5% 105%, #aed998 99%, transparent 100%),
+    linear-gradient(#bce9ea, #fffbe5);
+}
+.custom-scenery {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  pointer-events: none;
+}
+.custom-lesson:not([data-theme='normal']) .custom-scenery {
+  display: none;
+}
+.custom-lesson[data-theme='calm'] .custom-stage {
+  background: #e7f0eb;
+}
+.custom-lesson[data-theme='contrast'] .custom-stage {
+  background: #0c1e28;
+}
+.custom-lesson[data-theme='contrast'] .custom-options button:not(.farm-hit) {
+  color: #081728;
+  border-color: #081728;
+}
+.custom-lesson[data-theme='normal'][data-world='space'] .custom-stage {
+  background:
+    radial-gradient(circle, #fff7 1px, transparent 2px) 0 0 / 50px 55px,
+    radial-gradient(circle at 12% 17%, #e6c46d 4%, transparent 4.2%),
+    linear-gradient(145deg, #202450, #514583 65%, #7681bb);
+}
+.custom-lesson[data-theme='normal'][data-world='sea'] .custom-stage {
+  background:
+    radial-gradient(ellipse 70% 32% at 100% 110%, #3facb5 99%, transparent 100%),
+    radial-gradient(ellipse 90% 40% at 10% 105%, #77cfd5 99%, transparent 100%),
+    linear-gradient(#94d9ed, #e1fcfa);
+}
+.custom-stage .mm-paper {
+  width: min(100%, 39em);
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+  grid-template-columns: 100%;
+}
+.custom-hero svg {
+  height: clamp(80px, 17dvh, 240px);
+  display: block;
+}
+.custom-hero[data-action='wave'] {
+  animation: greet 1.2s ease-in-out;
+  transform-origin: bottom;
+}
+.custom-hero[data-action='jump'] {
+  animation: hop 0.75s ease-in-out;
+}
+@keyframes greet {
+  25% {
+    transform: rotate(-12deg);
+  }
+  70% {
+    transform: rotate(12deg);
+  }
+}
+@keyframes hop {
+  50% {
+    transform: translateY(-14%);
+  }
+}
+.custom-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+  gap: 0.6em;
+}
+.custom-options button:not(.farm-hit) {
+  background: #fff;
+  border: 3px solid #c9dedc;
+  font-size: 1.15em;
+  min-height: 3.5em;
+  box-shadow: 0 4px #dae6e9;
+}
+.custom-options button[aria-pressed='true']:not(.farm-hit) {
+  border-color: #198476;
+  background: #dbf3dd;
+}
+.custom-options button span {
+  min-width: 0;
+}
+.custom-options button svg {
+  flex: none;
+}
+.custom-options button:last-child:nth-child(odd) {
+  grid-column: 1/-1;
+}
+.custom-stage [role='status'] {
+  min-height: 1.4em;
+}
+@media (max-width: 600px) {
+  .custom-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .custom-options button:not(.farm-hit) {
+    min-height: 2.6em;
+    padding: 0.4em;
+  }
+}

@@ -7,6 +7,7 @@ import { admin } from './admin.ts'
 import { challenge, complete, mandatory, getTicket, verify, type Account as Identity } from './mfa.ts'
 import { calendar } from './calendar.ts'
 import { history } from './history.ts'
+import { builder, learning } from './builder.ts'
 import { notifications } from './notifications.ts'
 import { messages, unreadCount } from './messages.ts'
 import { schedule } from './schedule.ts'
@@ -30,6 +31,7 @@ const accountSql = `SELECT a.id,a.school,a.login,a.role,a.password_hash,a.totp_s
   WHERE m.account=a.id AND m.active AND NOT p.archived AND NOT g.archived AND a.role NOT IN ('admin','director')
  ) scope WHERE a.active AND (a.role='admin' OR NOT s.archived) AND `
 const profile = (u: Identity) => ({
+  preferenceScope: digest('preferences:' + u.school + ':' + u.id).slice(0, 16),
   school: u.name,
   schoolId: u.school,
   pupils: u.pupils,
@@ -187,6 +189,9 @@ async function route(
       'routes',
       'schedule',
       'calendar',
+      'builder',
+      'catalog',
+      'learning',
       'notifications',
       'unread',
       'messages',
@@ -215,6 +220,8 @@ async function route(
         return { status: 403 }
       actor = member
     }
+    if (path === 'builder' || path === 'catalog') return builder(c, actor, path === 'catalog', data)
+    if (path === 'learning') return learning(c, actor, data)
     if (path === 'journal') return diary(c, actor, data)
     if (path === 'calendar') return calendar(c, actor, data)
     if (path === 'history') return history(c, actor, data)
@@ -279,6 +286,9 @@ export function schoolApi(pool: Pool): Connect.NextHandleFunction {
           'routes',
           'schedule',
           'calendar',
+          'builder',
+          'catalog',
+          'learning',
           'notifications',
           'unread',
           'messages',
@@ -302,7 +312,16 @@ export function schoolApi(pool: Pool): Connect.NextHandleFunction {
         req.setEncoding('utf8')
         for await (const chunk of req) {
           raw += chunk
-          if (raw.length > (path === 'journal' ? 1_410_000 : path === 'routes' ? 24000 : 8000))
+          if (
+            raw.length >
+            (path === 'journal'
+              ? 1_410_000
+              : path === 'builder'
+                ? 64000
+                : path === 'routes'
+                  ? 24000
+                  : 8000)
+          )
             return send(413)
         }
         data = JSON.parse(raw)

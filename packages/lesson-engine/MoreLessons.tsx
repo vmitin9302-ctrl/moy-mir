@@ -6,6 +6,7 @@ import { symbols, type Picture } from '../../content/lessons/adventures'
 import { adventure, choose, initial, resume, solved } from './adventure'
 import { loadPreferences, preferencesStorageKey, savePreferences, type Preferences } from './preferences'
 import { PromptArt, Rocket, TileArt } from './AdventureArt'
+import Board from './Board'
 import AAC from './AAC'
 import './lesson.css'
 import './adventures.css'
@@ -161,6 +162,8 @@ function Journey({
   }
   return (
     <section
+      data-board={prefs.board}
+      data-theme={prefs.theme}
       className={
         'mm-lesson adventure ' +
         (space ? 'space' : id === 'habitats' ? 'woods' : id) +
@@ -297,7 +300,8 @@ function Journey({
         <div className="mm-menu">
           <strong>Пауза</strong>
           <NarrationSettings audio={audio} prefs={prefs} change={setPref} />
-          <AAC rate={prefs.rate} />
+          <Board enabled={prefs.board} change={(board) => setPref({ board })} />
+          <AAC volume={prefs.volume} voice={prefs.voice} rate={prefs.rate} />
           <label>
             <input
               type="checkbox"

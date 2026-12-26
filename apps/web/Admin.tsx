@@ -1,3 +1,4 @@
+import Catalog from './Catalog'
 import SchoolCalendar from './SchoolCalendar'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
@@ -123,7 +124,7 @@ function command(form: FormData, section: Section, data: AdminState, edit: Edito
 export default function Admin({ session, logout, account, expire }: SchoolActions) {
   const platform = session.profile.role === 'admin'
   const tabs: Section[] = platform ? ['school', 'director'] : ['class', 'pupil', 'user']
-  const [calendar, showCalendar] = useState(false)
+  const [calendar, showCalendar] = useState<boolean | 'reviews'>(false)
   const [revision, refreshCalendar] = useState(0)
   const [section, select] = useState<Section>(tabs[0])
   const [data, setData] = useState<AdminState>()
@@ -278,7 +279,7 @@ export default function Admin({ session, logout, account, expire }: SchoolAction
         {!platform && (
           <button
             disabled={busy}
-            aria-pressed={calendar}
+            aria-pressed={calendar === true}
             onClick={() => {
               open()
               showCalendar(true)
@@ -288,8 +289,21 @@ export default function Admin({ session, logout, account, expire }: SchoolAction
             Календарь
           </button>
         )}
+        {!platform && (
+          <button
+            disabled={busy}
+            aria-pressed={calendar === 'reviews'}
+            onClick={() => {
+              open()
+              showCalendar('reviews')
+            }}
+          >
+            Проверка уроков
+          </button>
+        )}
       </nav>
-      {calendar && <SchoolCalendar key={revision} session={session} expire={expire} />}
+      {calendar === 'reviews' && <Catalog key={revision} session={session} expire={expire} />}
+      {calendar === true && <SchoolCalendar key={revision} session={session} expire={expire} />}
       {error && !editor && !invite && <p role="alert">{error}</p>}
       {notice && !invite && (
         <p className="success" role="status">

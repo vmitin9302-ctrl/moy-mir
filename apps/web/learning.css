@@ -1,0 +1,97 @@
+.learn-cols {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 20px;
+  align-items: start;
+}
+.mm .learner fieldset {
+  min-width: 0;
+  margin: 0;
+}
+.learner legend,
+.learn-sample {
+  font-weight: 800;
+}
+.mm .learner label {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 46px;
+  flex-wrap: wrap;
+}
+.mm .learner input[type='checkbox'] {
+  width: 24px;
+  height: 24px;
+  accent-color: #076f68;
+}
+.mm .learner select {
+  margin-left: auto;
+  width: auto;
+  max-width: 100%;
+}
+.mm .learner input[type='range'] {
+  flex: 1;
+  min-width: 95px;
+  width: 30%;
+  accent-color: #076f68;
+}
+.learn-sample {
+  padding: 24px;
+  border-radius: 20px;
+  text-align: center;
+  background: #e1f6f0;
+  color: #144558;
+}
+.mm .learn-sample p {
+  color: inherit;
+  font-size: inherit;
+}
+.learn-sample span {
+  display: inline-block;
+  background: white;
+  margin: 6px;
+  padding: 0 14px;
+  border: 2px solid currentColor;
+  border-radius: 20px;
+}
+.mm-lesson[data-theme='calm'] .mm-stage,
+.mm-lesson[data-theme='calm'] .adventure-stage,
+.learn-sample[data-theme='calm'] {
+  background: #dce9e4 !important;
+  color: #26493c;
+}
+.mm-lesson[data-theme='calm'] .mm-paper,
+.mm-lesson[data-theme='calm'] .mm-bar {
+  background: #f0f6ef !important;
+  color: #26493c !important;
+  box-shadow: none;
+}
+.mm-lesson[data-theme='contrast'] .mm-paper,
+.mm-lesson[data-theme='contrast'] .mm-bar,
+.learn-sample[data-theme='contrast'] {
+  background: #101927 !important;
+  color: #fff !important;
+  border: 3px solid white;
+}
+.mm-lesson[data-theme='contrast'] .mm-paper :is(h1, small, [role='status']),
+.mm-lesson[data-theme='contrast'] .mm-track b {
+  color: white !important;
+}
+.mm-lesson[data-theme='contrast'] button:not(.farm-hit),
+.learn-sample[data-theme='contrast'] span {
+  background: white !important;
+  color: #051329 !important;
+  border: 3px solid #0b1326 !important;
+}
+.mm-lesson[data-theme='contrast'] button.mm-primary:enabled,
+.mm-lesson[data-theme='contrast'] button[aria-pressed='true']:not(.farm-hit) {
+  background: #ffe489 !important;
+}
+.mm-lesson[data-theme='contrast'] button:focus-visible {
+  outline: 5px solid #e67600 !important;
+}
+@media (max-width: 760px) {
+  .learn-cols {
+    grid-template-columns: 100%;
+  }
+}

@@ -2,6 +2,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { loadPreferences, preferencesStorageKey, savePreferences } from './preferences'
 
 const initial = {
+  board: false,
+  theme: 'normal' as const,
   narrate: false,
   voice: '',
   volume: 0.7,
@@ -12,6 +14,8 @@ const initial = {
   rate: 0.9,
 }
 const adapted = {
+  board: true,
+  theme: 'contrast' as const,
   narrate: true,
   voice: 'local',
   volume: 0.4,
@@ -63,4 +67,5 @@ it('работает без доступа к локальному хранил�
   vi.stubGlobal('localStorage', undefined)
   expect(loadPreferences(child)).toEqual(initial)
   expect(savePreferences(child, adapted)).toBe(false)
+  expect(loadPreferences(child)).toEqual(adapted)
 })

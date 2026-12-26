@@ -66,9 +66,27 @@ export async function diary(c: PoolClient, user: Identity, action?: Omit<Action,
     let lesson = action.lesson
     if (
       lesson !== undefined &&
-      (!['school', 'task', 'result'].includes(kind) || !lessonIds.some((id) => id === lesson))
+      (!['school', 'task', 'result'].includes(kind) ||
+        (lesson !== 'custom' && !lessonIds.some((id) => id === lesson)))
     )
       return { status: 400 }
+    let snapshot = null
+    if (lesson === 'custom' && kind !== 'result') {
+      if (
+        ![action.customId, action.customVersion].every(
+          (n) => Number.isInteger(n) && n! > 0 && n! < 2147483647,
+        )
+      )
+        return { status: 400 }
+      const row = (
+        await c.query(
+          "SELECT id,version,draft FROM lesson_drafts WHERE school=$1 AND id=$2 AND version=$3 AND (author=$4 OR state='published')",
+          [user.school, action.customId, action.customVersion, user.id],
+        )
+      ).rows[0]
+      if (!row) return { status: 409 }
+      if (kind === 'task') snapshot = { ...row.draft, id: row.id, version: row.version }
+    }
     const files = await prepareFiles(action.attachments)
     if (!files || (files.length && (editId !== undefined || !['note', 'tip', 'reply'].includes(kind))))
       return { status: 400 }
@@ -121,7 +139,7 @@ export async function diary(c: PoolClient, user: Identity, action?: Omit<Action,
     }
     if (!duplicate && !editId) {
       const inserted = await c.query(
-        'INSERT INTO entries(school,child,author,kind,body,assignment,category,visibility,reply_to,lesson) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id',
+        'INSERT INTO entries(school,child,author,kind,body,assignment,category,visibility,reply_to,lesson,custom) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id',
         [
           user.school,
           child,
@@ -133,6 +151,7 @@ export async function diary(c: PoolClient, user: Identity, action?: Omit<Action,
           visibility,
           replyTo ?? null,
           lesson ?? null,
+          snapshot,
         ],
       )
       await saveFiles(c, inserted.rows[0].id, files)
@@ -140,7 +159,7 @@ export async function diary(c: PoolClient, user: Identity, action?: Omit<Action,
     }
   }
   const { rows } = await c.query(
-    `SELECT e.id,e.child,e.lesson,e.kind,e.body,e.assignment,a.role, e.category,e.visibility,e.reply_to AS "replyTo", e.author=$3 AS mine,
+    `SELECT e.id,e.child,e.lesson,CASE WHEN e.kind='task' AND NOT EXISTS(SELECT 1 FROM entries r WHERE r.school=e.school AND r.child=e.child AND r.assignment=e.id) THEN e.custom END AS custom,e.kind,e.body,e.assignment,a.role, e.category,e.visibility,e.reply_to AS "replyTo", e.author=$3 AS mine,
   ARRAY(SELECT json_build_object('id',f.id,'name',f.name,'mime',f.mime,'size',octet_length(f.content))
         FROM diary_files f WHERE f.entry=e.id ORDER BY f.slot) AS attachments,
   ARRAY(SELECT json_build_object('body',v.body,'created',floor(extract(epoch from v.created)*1000)::double precision)

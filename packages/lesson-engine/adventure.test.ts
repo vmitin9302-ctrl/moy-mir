@@ -92,3 +92,31 @@ it('показывает подсказку для каждого шага ис�
     }
   }
 })
+
+it('следы соответствуют задаче по размеру, количеству и направлению сравнения', () => {
+  const scenes = adventure('compare', false)!.scenes
+  expect(scenes.map((s) => s.solution)).toEqual([
+    ['left'],
+    ['right'],
+    ['right'],
+    ['sameCount'],
+    ['left', 'right', 'sameCount'],
+  ])
+  for (const scene of scenes) {
+    scene.prompt!.forEach((card, i) => {
+      if (!('compare' in card)) throw Error('Ожидалась карточка сравнения')
+      const sign = (card.left - card.right) * (card.seek === 'more' ? 1 : -1)
+      const expected = sign === 0 ? 'sameCount' : sign > 0 ? 'left' : 'right'
+      expect(scene.solution[i]).toBe(expected)
+    })
+  }
+})
+it('путь на остров собирается по подсказкам, включая возвращение к сохранённому шагу', () => {
+  const scenes = adventure('travel', false)!.scenes
+  const last = scenes.at(-1)!
+  expect(last.prompt?.map((p) => 'road' in p && p.road)).toEqual(['street', 'rails', 'sea'])
+  const p = choose(last, initial(scenes.length - 1), 'bus')
+  expect(resume(scenes, JSON.stringify(p))).toEqual(p)
+  expect(choose(last, p, 'ship')).toBe(p)
+  expect(solved(last, choose(last, choose(last, p, 'train'), 'ship'))).toBe(true)
+})

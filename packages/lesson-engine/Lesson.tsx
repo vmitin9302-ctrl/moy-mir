@@ -19,6 +19,7 @@ import { harvest } from '../../content/lessons/harvest'
 import { answer, complete, course, restore, start } from './engine'
 import { names, Produce } from './Produce'
 import { loadPreferences, preferencesStorageKey, savePreferences, type Preferences } from './preferences'
+import Board from './Board'
 import AAC from './AAC'
 import './lesson.css'
 
@@ -142,6 +143,8 @@ function Session({ home, progressKey, profile, onExit, onFinish }: Props & { pro
   }
   return (
     <section
+      data-board={preferences.board}
+      data-theme={preferences.theme}
       className={'mm-lesson' + (quiet ? ' mm-quiet' : '') + (large ? ' mm-large' : '')}
       aria-label={harvest.title}
     >
@@ -290,7 +293,8 @@ function Session({ home, progressKey, profile, onExit, onFinish }: Props & { pro
         <div className="mm-menu">
           <strong>Пауза</strong>
           <NarrationSettings farm audio={audio} prefs={preferences} change={changePreferences} />
-          <AAC rate={rate} />
+          <Board enabled={preferences.board} change={(board) => changePreferences({ board })} />
+          <AAC volume={preferences.volume} voice={preferences.voice} rate={rate} />
           <label>
             <input
               type="checkbox"

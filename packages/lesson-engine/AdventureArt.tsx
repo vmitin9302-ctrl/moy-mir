@@ -6,6 +6,8 @@ import {
   type Challenge,
   type Toy,
   type StoryCard,
+  type TracksCard,
+  type RoadCard,
 } from '../../content/lessons/adventures'
 
 const palette = {
@@ -17,6 +19,13 @@ const palette = {
 export function TileArt({ item }: { item: Picture }) {
   const id = useId()
   const paint = 'url(#' + id + ')'
+  if (discoveryTokens.has(item))
+    return (
+      <>
+        <DiscoveryIcon item={item} />
+        <span className="story-caption">{symbols[item]}</span>
+      </>
+    )
   if (storyTokens.has(item))
     return (
       <>
@@ -494,6 +503,29 @@ export function PromptArt({ scene, current }: { scene: Challenge; current: numbe
   const cards = scene.prompt!
   const done = current === cards.length
   const prompt = cards[Math.min(current, cards.length - 1)]
+  if ('road' in prompt || 'compare' in prompt)
+    return (
+      <div className="discovery-task">
+        {'road' in prompt ? (
+          <Landscape
+            key={prompt.road}
+            road={prompt.road}
+            result={done ? scene.solution[current - 1] : undefined}
+          />
+        ) : (
+          <Footprints card={prompt} key={prompt.cue} done={done} />
+        )}
+        {cards.length > 1 && (
+          <div className="story-sequence" aria-label="Маршрут">
+            {scene.solution.map((item, i) => (
+              <span key={i} className={current === i ? 'next' : ''}>
+                {i < current ? <DiscoveryIcon item={item} /> : i + 1}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+    )
   if ('cue' in prompt) return <StoryArt card={prompt} current={current} scene={scene} done={done} />
   return (
     <div className="illustrated-task">
@@ -894,6 +926,372 @@ function StoryArt({
           ))}
         </div>
       )}
+    </div>
+  )
+}
+
+const discoveryTokens = new Set<Picture>([
+  'bus',
+  'train',
+  'plane',
+  'ship',
+  'left',
+  'right',
+  'sameCount',
+  'sameSize',
+])
+function Vehicle({ item }: { item: Picture }) {
+  switch (item) {
+    case 'bus':
+      return (
+        <g>
+          <rect x="5" y="27" width="110" height="65" rx="13" fill="#f7ae36" />
+          <rect x="8" y="62" width="104" height="10" rx="4" fill="#f77e43" />
+          {[12, 33, 54, 75].map((x) => (
+            <rect key={x} x={x} y="36" width="17" height="22" rx="4" fill="#236082" />
+          ))}
+          <rect
+            x="81"
+            y="34"
+            width="22"
+            height="48"
+            rx="6"
+            fill="#a9e3ef"
+            stroke="#225576"
+            strokeWidth="4"
+          />
+          <path d="M93 36V80" stroke="#225576" strokeWidth="3" />
+          <path
+            d="M24 40L17 50M45 40L38 50M66 40L59 50"
+            stroke="#6eafc7"
+            strokeWidth="4"
+            strokeLinecap="round"
+          />
+          <rect x="106" y="73" width="7" height="8" rx="3" fill="#fff4be" />
+          {[27, 74].map((x) => (
+            <g key={x}>
+              <circle cx={x} cy="91" r="13" fill="#233b57" />
+              <circle cx={x} cy="91" r="6" fill="#bdd5e5" />
+            </g>
+          ))}
+        </g>
+      )
+    case 'ship':
+      return (
+        <g>
+          <rect x="26" y="20" width="15" height="39" rx="4" fill="#394c6a" />
+          <path d="M27 27H40" stroke="#ff7657" strokeWidth="6" />
+          <path d="M72 44V10L103 19L75 25" fill="#e86950" stroke="#c94939" strokeWidth="3" />
+          <rect
+            x="47"
+            y="35"
+            width="34"
+            height="23"
+            rx="5"
+            fill="#91d9ee"
+            stroke="#2c7294"
+            strokeWidth="4"
+          />
+          <rect x="20" y="51" width="72" height="16" rx="5" fill="#f6b544" />
+          <path d="M7 62H112L92 94H28" fill="#287898" />
+          <path d="M21 83H100L91 96H29Z" fill="#ed7852" />
+          {[34, 55, 76].map((x) => (
+            <circle key={x} cx={x} cy="72" r="5" fill="#e5fcff" />
+          ))}
+          <path
+            d="M9 99Q20 91 31 99T53 99T75 99T97 99T115 99"
+            fill="none"
+            stroke="#43b6d4"
+            strokeWidth="6"
+            strokeLinecap="round"
+          />
+        </g>
+      )
+    case 'plane':
+      return (
+        <g transform="rotate(-14,60,64)">
+          <path d="M49 54L38 12H52L83 55" fill="#358cb6" />
+          <path d="M16 74L4 30H17L35 52H86Q111 52 116 69Q103 80 76 80L22 77" fill="#659ec6" />
+          <path d="M15 61H110Q119 70 107 74H22" fill="#c0e9ef" />
+          <path d="M2 65L24 67L13 76H3" fill="#ed794f" />
+          <path d="M53 67L29 106H46L85 68" fill="#f79934" />
+          <path d="M90 55L100 57L106 64H89Z" fill="#184761" />
+          {[34, 45, 56, 67, 78].map((x) => (
+            <circle key={x} cx={x} cy="62" r="3.5" fill="#20486e" />
+          ))}
+        </g>
+      )
+    case 'train':
+      return (
+        <g>
+          <rect x="4" y="49" width="34" height="40" rx="6" fill="#efa341" />
+          <rect x="9" y="55" width="24" height="17" rx="3" fill="#addee8" />
+          <path d="M46 85V28H76V55H104Q113 60 112 85" fill="#4eaca1" />
+          <rect x="41" y="22" width="41" height="11" rx="5" fill="#da6548" />
+          <rect x="51" y="38" width="20" height="19" rx="4" fill="#d5f5ff" />
+          <path d="M88 55L84 29H107L103 55" fill="#365474" />
+          <path d="M34 82H118" stroke="#e45c48" strokeWidth="10" />
+          {[14, 31, 62, 89, 105].map((x) => (
+            <g key={x}>
+              <circle cx={x} cy="90" r={x === 62 ? 16 : 8} fill="#2b4062" />
+              <circle cx={x} cy="90" r={x === 62 ? 9 : 4} fill="#e6975a" />
+            </g>
+          ))}
+          <path d="M5 106H116" stroke="#31556b" strokeWidth="4" />
+        </g>
+      )
+    default:
+      return null
+  }
+}
+
+function DiscoveryIcon({ item }: { item: Picture }) {
+  return (
+    <svg viewBox="0 0 120 120" aria-hidden="true">
+      {item === 'left' || item === 'right' ? (
+        <path
+          d="M8 60L58 15V42H109V78H58V105Z"
+          fill={item === 'left' ? '#347cb5' : '#a95a28'}
+          transform={item === 'right' ? 'translate(120 0) scale(-1 1)' : undefined}
+        />
+      ) : item === 'sameSize' || item === 'sameCount' ? (
+        <path d="M24 42H96M24 78H96" stroke="#167d73" strokeWidth="18" strokeLinecap="round" />
+      ) : (
+        <Vehicle item={item} />
+      )}
+    </svg>
+  )
+}
+
+function Landscape({ road, result }: { road: RoadCard['road']; result?: Picture }) {
+  const clip = useId()
+  const sky = road === 'sky',
+    sea = road === 'sea'
+  const label = {
+    street: 'Улица и остановка',
+    sky: 'Небо над горами',
+    sea: 'Море и остров',
+    rails: 'Железная дорога',
+  }[road]
+  return (
+    <svg className="journey-window" viewBox="0 0 440 165" role="img" aria-label={label}>
+      <defs>
+        <clipPath id={clip}>
+          <rect width="440" height="165" rx="24" />
+        </clipPath>
+      </defs>
+      <g clipPath={'url(#' + clip + ')'}>
+        <path d="M0 0H440V165H0" fill="#aeecf8" />
+        <circle cx="372" cy="41" r="25" fill="#ffd15e" />
+        {[12, 226].map((x) => (
+          <path
+            key={x}
+            transform={'translate(' + x + ' 8)'}
+            fill="#f8fcff"
+            d="M8 30Q4 18 18 18Q29 -3 54 14Q77 5 79 23Q98 22 94 35H16Q8 35 8 30"
+          />
+        ))}
+        {sky ? (
+          <g>
+            <path d="M0 143L76 51L170 142L274 70L330 129L382 88L440 138V165H0" fill="#7094ba" />
+            <path
+              d="M37 98L76 51L117 91L88 80L72 95L66 82M242 92L274 70L300 97L272 89L262 98"
+              fill="#fcfeff"
+            />
+            <path d="M0 135Q147 91 271 143Q309 163 440 126V166H0" fill="#409b86" />
+          </g>
+        ) : sea ? (
+          <g>
+            <path d="M0 82H440V165H0" fill="#40b8d1" />
+            <path
+              d="M4 107H68M121 89H234M305 132H427M12 149H169"
+              stroke="#9defff"
+              strokeWidth="6"
+              strokeLinecap="round"
+            />
+            <ellipse cx="349" cy="93" rx="77" ry="14" fill="#fbd686" />
+            <path d="M350 88Q358 57 332 35" stroke="#8f5632" fill="none" strokeWidth="10" />
+            <path
+              d="M335 40Q303 32 295 56Q280 32 324 29Q322 11 340 20L342 26Q383 13 386 56Q357 30 342 43"
+              fill="#36895a"
+            />
+            <path d="M0 67H71V84H0M43 83H55V130H43" fill="#a2653d" />
+          </g>
+        ) : (
+          <>
+            <path d="M0 101Q99 53 220 82Q301 98 440 47V165H0" fill="#88c684" />
+            {[15, 68, 310].map((x, i) => (
+              <g key={x} transform={'translate(' + x + ' ' + (i === 1 ? 0 : 20) + ')'}>
+                <rect
+                  x="0"
+                  y="17"
+                  width="50"
+                  height="81"
+                  rx="5"
+                  fill={['#e5946b', '#ffca6d', '#ef8277'][i]}
+                />
+                {[27, 49, 71].map((y) => (
+                  <path key={y} d={`M8 ${y}h12v12h-12ZM29 ${y}h12v12h-12Z`} fill="#fbf8df" />
+                ))}
+              </g>
+            ))}
+            {road === 'rails' ? (
+              <>
+                <path d="M0 110H440V165H0" fill="#c2b2a3" />
+                {Array.from({ length: 16 }, (_, i) => (
+                  <path key={i} d={`M${i * 30} 111l-9 50`} stroke="#986344" strokeWidth="10" />
+                ))}
+                <path d="M0 118H440M0 151H440" stroke="#4e5862" strokeWidth="7" />
+              </>
+            ) : (
+              <>
+                <path d="M0 112H440V165H0" fill="#627b8e" />
+                <path d="M0 139H440" stroke="#f5fbfb" strokeWidth="5" strokeDasharray="30 20" />
+                <path d="M390 111V57" stroke="#344d6b" strokeWidth="6" />
+                <rect
+                  x="371"
+                  y="36"
+                  width="38"
+                  height="34"
+                  rx="6"
+                  fill="#fff"
+                  stroke="#2b7295"
+                  strokeWidth="5"
+                />
+                <rect x="379" y="45" width="22" height="14" rx="3" fill="#287896" />
+              </>
+            )}
+          </>
+        )}
+        {result && (
+          <g transform={'translate(158 ' + (sky ? 0 : sea ? 33 : 27) + ')'}>
+            <g className="journey-pass">
+              <Vehicle item={result} />
+            </g>
+          </g>
+        )}
+      </g>
+    </svg>
+  )
+}
+
+function Foot({ x, y, size, left }: { x: number; y: number; size: number; left: boolean }) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${size / 100})`} fill={left ? '#276eab' : '#bd632b'}>
+      <path d="M-39 16C-40 -8 -21 -10 -15 -15Q0 -24 15 -15C21 -10 40 -8 39 16Q36 47 0 43Q-36 47 -39 16" />
+      {[-1, 0, 1].map((i) => (
+        <ellipse
+          key={i}
+          cx={i * 29}
+          cy={i ? -25 : -36}
+          rx="11"
+          ry="14"
+          transform={`rotate(${i * 28} ${i * 29} -25)`}
+        />
+      ))}
+    </g>
+  )
+}
+function Dino() {
+  return (
+    <g>
+      <path d="M8 87L-9 76L7 62L-5 46L21 42L25 25L44 37L61 26L68 44" fill="#ed9960" />
+      <path
+        d="M6 122Q3 96 6 67Q11 30 49 34Q72 38 74 61Q111 54 110 81Q111 100 77 100L59 99L54 126Z"
+        fill="#43ad87"
+      />
+      <path d="M23 128L29 97Q39 82 63 91L109 81Q105 104 55 100L52 126" fill="#d6ec96" />
+      <ellipse cx="43" cy="62" rx="14" ry="16" fill="white" />
+      <circle cx="47" cy="62" r="9" fill="#183a49" />
+      <circle cx="50" cy="59" r="3" fill="white" />
+      <circle cx="95" cy="71" r="3" fill="#236257" />
+      <path
+        d="M57 83Q70 94 95 86"
+        fill="none"
+        stroke="#286452"
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+      <circle cx="31" cy="78" r="5" fill="#e89064" />
+    </g>
+  )
+}
+function Footprints({ card, done }: { card: TracksCard; done: boolean }) {
+  const [show, set] = useState(false)
+  const { left, right } = card
+  const size = card.compare === 'size'
+  const n = Math.max(left, right)
+  const paired = Math.min(left, right)
+  const y = (i: number) => 90 + (i - (n - 1) / 2) * 38
+  const explain = size ? 'Наложить следы' : 'Составить пары'
+  const label = size
+    ? `Ширина следа слева ${left}, справа ${right} условных единиц`
+    : `Количество следов слева ${left}, справа ${right}`
+  return (
+    <div className="footprints">
+      <svg className="journey-window" viewBox="0 0 440 180" role="img" aria-label={label}>
+        <rect x="2" width="436" height="180" rx="28" fill="#f5e7c8" />
+        <path d="M220 0V180" stroke="#dfceaa" strokeWidth="3" strokeDasharray="7 7" />
+        <path
+          d="M5 142Q23 130 28 111Q47 122 32 145Q54 133 66 153Q52 166 34 157Q29 166 12 171Z"
+          fill="#8ab560"
+        />
+        <path d="M405 60Q419 27 412 10Q395 18 397 44Q387 29 375 30Q380 48 405 60" fill="#94b856" />
+        {size ? (
+          show ? (
+            <g className="foot-merge">
+              <Foot x={220} y={94} size={left * 1.45} left />
+              <Foot x={220} y={94} size={right * 1.45} left={false} />
+            </g>
+          ) : (
+            <>
+              <Foot x={111} y={94} size={left * 1.45} left />
+              <Foot x={329} y={94} size={right * 1.45} left={false} />
+            </>
+          )
+        ) : (
+          <>
+            {Array.from({ length: n }, (_, i) => (
+              <g key={i}>
+                {i < left && <Foot x={110} y={y(i)} size={36} left />}
+                {i < right && <Foot x={330} y={y(i)} size={36} left={false} />}
+                {show && i < paired && (
+                  <path
+                    className="foot-pair"
+                    d={`M135 ${y(i)}H305`}
+                    stroke="#367a61"
+                    strokeWidth="4"
+                    strokeLinecap="round"
+                  />
+                )}
+                {show && i >= paired && (
+                  <circle
+                    cx={i < left ? 110 : 330}
+                    cy={y(i)}
+                    r="20"
+                    fill="none"
+                    stroke="#745321"
+                    strokeWidth="2"
+                    strokeDasharray="4 4"
+                  />
+                )}
+              </g>
+            ))}
+          </>
+        )}
+        <g transform="translate(9 -11) scale(.62)">
+          <Dino />
+        </g>
+      </svg>
+      <button
+        className="foot-control"
+        type="button"
+        aria-pressed={show}
+        disabled={done}
+        onClick={() => set(!show)}
+      >
+        {show ? 'Как было' : explain}
+      </button>
     </div>
   )
 }

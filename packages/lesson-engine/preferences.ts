@@ -1,4 +1,6 @@
 export type Preferences = {
+  board: boolean
+  theme: 'normal' | 'calm' | 'contrast'
   narrate: boolean
   voice: string
   volume: number
@@ -11,6 +13,8 @@ export type Preferences = {
 
 function defaults(): Preferences {
   return {
+    board: false,
+    theme: 'normal',
     narrate: false,
     voice: '',
     volume: 0.7,
@@ -27,12 +31,16 @@ export function preferencesStorageKey(home: boolean, profile: string) {
   return ['mm', 'preferences', 'v1', home ? 'home' : 'school', profile].join(':')
 }
 
+const volatile = new Map<string, Preferences>()
 export function loadPreferences(key: string): Preferences {
   try {
+    if (volatile.has(key)) return volatile.get(key)!
     const raw = localStorage.getItem(key)
     if (!raw) return defaults()
     const saved = JSON.parse(raw)
     return {
+      board: saved.board === true,
+      theme: ['calm', 'contrast'].includes(saved.theme) ? saved.theme : 'normal',
       narrate: saved.narrate === true,
       volume:
         typeof saved.volume === 'number' && saved.volume >= 0.1 && saved.volume <= 1
@@ -53,8 +61,10 @@ export function loadPreferences(key: string): Preferences {
 export function savePreferences(key: string, preferences: Preferences): boolean {
   try {
     localStorage.setItem(key, JSON.stringify(preferences))
+    volatile.delete(key)
     return true
   } catch {
+    volatile.set(key, preferences)
     return false
   }
 }

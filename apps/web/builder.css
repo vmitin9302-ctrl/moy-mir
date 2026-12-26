@@ -1,0 +1,149 @@
+.builder {
+  margin: 20px 0;
+  overflow-wrap: anywhere;
+}
+.mm .builder h2 {
+  margin: 0;
+}
+.mm .builder p {
+  font-size: 16px;
+}
+.build-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(275px, 1fr);
+  align-items: start;
+  gap: 18px;
+}
+.mm .builder fieldset {
+  min-width: 0;
+  margin: 0;
+}
+.build-tools,
+.build-option,
+.builder strong {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.build-tools {
+  flex-wrap: wrap;
+}
+.mm .build-tools button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 11px;
+  font-size: 15px;
+  border-radius: 13px;
+}
+.mm .build-tools button:not([aria-pressed='true']) {
+  background: #e7f3f0;
+  color: #095f5b;
+}
+.mm .build-tools button:hover:enabled {
+  box-shadow: inset 0 0 0 2px #0a776a;
+}
+.build-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 14px;
+}
+.mm .builder label {
+  font-size: 16px;
+  margin-top: 7px;
+}
+.mm .builder input,
+.mm .builder select {
+  font-size: 16px;
+  min-width: 0;
+  font-weight: 600;
+  margin: 4px 0;
+  padding: 10px 12px;
+}
+.mm .build-option input[type='radio'] {
+  padding: 0;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  accent-color: #09766e;
+  cursor: pointer;
+}
+.build-option:has(:checked) input:not([type='radio']) {
+  background: #eef9f5;
+  border-color: #09766e;
+}
+.build-option button {
+  min-width: 40px;
+}
+.build-scenes,
+.build-save,
+.build-item {
+  border-top: 1px solid #d5e7e3;
+  padding-top: 15px;
+  margin-top: 16px;
+}
+.builder .build-tools {
+  margin-block: 8px;
+}
+.builder small {
+  display: block;
+  font-size: 15px;
+  margin: 8px 0;
+}
+.builder .back {
+  font-size: 16px;
+}
+.builder .build-item .primary {
+  width: 100%;
+}
+.builder-preview {
+  margin: auto;
+  width: 96vw;
+  max-width: 96vw;
+  height: 94dvh;
+  max-height: 94dvh;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  color: #19344a;
+  font:
+    700 16px 'Nunito Variable',
+    sans-serif;
+}
+.builder-preview::backdrop {
+  background: #112940a6;
+}
+.builder-preview > .row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 16px;
+  gap: 16px;
+}
+.builder-preview > .row button {
+  border: 0;
+  min-height: 44px;
+  color: #086963;
+  background: white;
+  cursor: pointer;
+  font: inherit;
+}
+.builder-preview .mm-lesson {
+  min-height: calc(94dvh - 56px);
+}
+@media (max-width: 900px) {
+  .build-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 570px) {
+  .build-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .builder .build-save .primary {
+    width: 100%;
+  }
+}

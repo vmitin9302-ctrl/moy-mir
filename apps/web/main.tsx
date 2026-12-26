@@ -1,5 +1,12 @@
+import type { Created } from '../../packages/contracts/builder'
+import Learning, { applyProfile, profileFor } from './Learning'
+import { preferencesStorageKey } from '../../packages/lesson-engine/preferences'
+import { Footprints, Bus, BookMarked } from 'lucide-react'
+const Catalog = lazy(() => import('./Catalog'))
+const Builder = lazy(() => import('./Builder'))
+const CustomLesson = lazy(() => import('../../packages/lesson-engine/CustomLesson'))
 import { createRoot } from 'react-dom/client'
-import { lazy, Suspense, useState, useEffect } from 'react'
+import { lazy, Suspense, useState, useEffect, useRef } from 'react'
 import {
   Presentation,
   Heart,
@@ -42,27 +49,47 @@ import { Rocket, Trees, Apple, CaseUpper, Dices, Bell, X, Smile, Backpack } from
 import './library.css'
 const MoreLessons = lazy(() => import('../../packages/lesson-engine/MoreLessons'))
 const Messages = lazy(() => import('./Messages'))
-const symbol = (id: string) =>
-  id === 'emotions'
-    ? Smile
-    : id === 'routine'
-      ? Backpack
-      : id === 'letters'
-        ? CaseUpper
-        : id === 'counting'
-          ? Dices
-          : id === 'shapes'
-            ? Rocket
-            : id === 'habitats'
-              ? Trees
-              : Apple
+const topics: Record<string, { icon: typeof Apple; label: string; sample: string }> = {
+  harvest: {
+    icon: Apple,
+    label: 'Урожай',
+    sample: 'Сегодня различали фрукты и овощи, искали пары и считали до трёх.',
+  },
+  shapes: {
+    icon: Rocket,
+    label: 'Фигуры',
+    sample: 'Сегодня узнавали фигуры и продолжали узор на панели ракеты.',
+  },
+  habitats: {
+    icon: Trees,
+    label: 'Животные',
+    sample: 'Сегодня искали дома для рыбки, птенца и белочки.',
+  },
+  letters: {
+    icon: CaseUpper,
+    label: 'Буквы',
+    sample: 'Сегодня находили первый звук в словах и подбирали букву.',
+  },
+  counting: { icon: Dices, label: 'Счёт', sample: 'Сегодня считали игрушки до пяти и выбирали цифру.' },
+  emotions: {
+    icon: Smile,
+    label: 'Эмоции',
+    sample: 'Сегодня распознавали эмоции и учились просить о помощи.',
+  },
+  routine: {
+    icon: Backpack,
+    label: 'Прогулка',
+    sample: 'Сегодня учились собираться на прогулку по порядку.',
+  },
+  compare: { icon: Footprints, label: 'Сравнение', sample: 'Сравнивали размеры и количество следов.' },
+  travel: { icon: Bus, label: 'Транспорт', sample: 'Узнавали виды транспорта.' },
+}
 const profiles = [
   { id: 'teacher', Icon: Presentation, copy: 'Провести урок и назначить задание' },
   { id: 'parent', Icon: Heart, copy: 'Посмотреть дневник и заниматься дома' },
   { id: 'expert', Icon: Sprout, copy: 'Изучить результаты и дать рекомендации' },
 ] as const
 const templates = {
-  teacher: 'Сегодня различали фрукты и овощи, искали пары и считали до трёх.',
   tutor: 'Предложите выбрать, какое дело выполнить самостоятельно, а какое вместе.',
   speech: 'Назовите знакомый предмет и дайте ребёнку время ответить словом или жестом.',
   psychologist: 'Обсудите вместе, что сегодня порадовало ребёнка.',
@@ -95,11 +122,23 @@ function App({
   change,
 }: Partial<SchoolActions> & { currentSchool?: number; change?: (school: number) => void }) {
   const profile = session?.family?.find((p) => p.schoolId === currentSchool) ?? session?.profile
+  const changedDraft = useRef(false)
+  const discardDraft = () =>
+    !changedDraft.current || confirm('Перейти в другой раздел без сохранения урока?')
   const [tab, setTab] = useState('Дневник')
   const pupils = profile
     ? profile.pupils
     : children.map((name, child) => ({ name, child, className: '' }))
   const [role, setRole] = useState<Role | undefined>(profile?.role)
+  const [custom, setCustom] = useState<Created>()
+  const [conflict, stale] = useState(false)
+  function chooseCreated(item: Created) {
+    setCustom(item)
+    choose('custom')
+    finish(false)
+    stale(false)
+    setTab('Дневник')
+  }
   const [choice, choose] = useState('harvest')
   const [announce, showAlert] = useState(false)
   const [unread, countUnread] = useState(0)
@@ -178,12 +217,20 @@ function App({
               kind,
               ...options,
               lesson: ['task', 'school', 'result'].includes(kind) ? lesson.id : undefined,
+              ...((kind === 'task' || kind === 'school') && lesson.id === 'custom'
+                ? { customId: material?.id, customVersion: material?.version }
+                : {}),
               assignment: kind === 'result' ? attempt : undefined,
             })
           : undefined,
       })
       if (session && [401, 403].includes(r.status)) {
         expire?.()
+        return false
+      }
+      stale(false)
+      if (r.status === 409 && kind === 'task') {
+        stale(true)
         return false
       }
       fileWarning(false)
@@ -210,31 +257,38 @@ function App({
   const list = entries.filter((e) => e.child === child)
   const last = list.find((e) => e.kind === 'task' || e.kind === 'result')
   const open = last?.kind === 'task'
-  const lesson =
-    library.find(
-      (l) => l.id === (home && open && screen === 'desk' ? (last.lesson ?? 'harvest') : choice),
-    ) ?? library[0]
+  const selectedId = home && open && screen === 'desk' ? (last.lesson ?? 'harvest') : choice
+  const material =
+    selectedId === 'custom' ? (home && open && screen === 'desk' ? last.custom : custom) : undefined
+  const lesson = material
+    ? {
+        id: 'custom',
+        title: material.title,
+        world: 'Авторский урок',
+        topic: material.topic || 'Урок педагога',
+        description: 'Заданий · ' + material.scenes.length,
+      }
+    : (library.find((l) => l.id === selectedId) ?? library[0])
+  const preferenceId =
+    (profile?.preferenceScope ?? profile?.schoolId ?? 'demo') +
+    '-' +
+    (practice ? 'practice' : home ? 'home-' + child : 'board-' + child)
+  const storage = preferencesStorageKey(home || practice, preferenceId)
   const title = lesson.title
-  const Cover = symbol(lesson.id)
-  const sample =
-    lesson.id === 'harvest'
-      ? templates.teacher
-      : lesson.id === 'shapes'
-        ? 'Сегодня узнавали фигуры и продолжали узор на панели ракеты.'
-        : lesson.id === 'letters'
-          ? 'Сегодня находили первый звук в словах и подбирали букву.'
-          : lesson.id === 'counting'
-            ? 'Сегодня считали игрушки до пяти и выбирали цифру.'
-            : lesson.id === 'emotions'
-              ? 'Сегодня распознавали эмоции и учились просить о помощи.'
-              : lesson.id === 'routine'
-                ? 'Сегодня учились собираться на прогулку по порядку.'
-                : 'Сегодня искали дома для рыбки, птенца и белочки.'
-  const msg = error && (
-    <div role="alert">
-      Дневник недоступен. Проверьте подключение к серверу.{' '}
-      <button onClick={() => sync()}>Обновить</button>
-    </div>
+  const Cover = material ? BookMarked : topics[lesson.id].icon
+  const sample = material ? 'Прошли занятие «' + material.title + '».' : topics[lesson.id].sample
+  const msg = conflict ? (
+    <p role="alert">
+      Задание или версия урока изменились. Обновите дневник и выберите урок заново.{' '}
+      <button onClick={() => sync()}>Обновить дневник</button>
+    </p>
+  ) : (
+    error && (
+      <div role="alert">
+        Дневник недоступен. Проверьте подключение к серверу.{' '}
+        <button onClick={() => sync()}>Обновить</button>
+      </div>
+    )
   )
   function leave(completed: boolean) {
     if (practice) {
@@ -249,6 +303,10 @@ function App({
     if (session) {
       lock(true)
       try {
+        if (profile) {
+          const current = await profileFor({ ...session, profile }, child)
+          if (current) applyProfile(storage, current.settings)
+        }
         const r = await fetch('/api/logout', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-Context': session.context },
@@ -273,22 +331,21 @@ function App({
   }
   if (screen === 'lesson') {
     const Player = lesson.id === 'harvest' ? Lesson : MoreLessons
-    const id = practice ? 'practice' : home ? 'home-' + child + '-' + attempt : 'board'
+    const id = practice ? 'practice' : home ? 'home-' + child + '-' + attempt : 'board-' + child
+    const shared = {
+      progressKey: 'mm-' + (profile ? profile.schoolId + '-' : '') + id,
+      preferencesKey: preferenceId,
+      home: home || practice,
+      onExit: () => leave(false),
+      onFinish: () => leave(true),
+    }
     return (
       <Suspense fallback={<p>Открываем урок…</p>}>
-        <Player
-          id={lesson.id}
-          key={id}
-          progressKey={'mm-' + (profile ? profile.schoolId + '-' : '') + id}
-          preferencesKey={
-            (profile?.schoolId ?? 'demo') +
-            '-' +
-            (practice ? 'practice' : home ? 'home-' + child : 'board')
-          }
-          home={home || practice}
-          onExit={() => leave(false)}
-          onFinish={() => leave(true)}
-        />
+        {material ? (
+          <CustomLesson key={id} lesson={material} {...shared} />
+        ) : (
+          <Player id={lesson.id} key={id} {...shared} />
+        )}
       </Suspense>
     )
   }
@@ -440,7 +497,13 @@ function App({
         <Brand />
         <span className="badge">{profile ? profile.school : 'Деморежим'}</span>
         {account && (
-          <button className="back school-account" disabled={busy} onClick={account}>
+          <button
+            className="back school-account"
+            disabled={busy}
+            onClick={() => {
+              if (discardDraft()) account()
+            }}
+          >
             Аккаунт
           </button>
         )}
@@ -449,6 +512,7 @@ function App({
             className="back"
             disabled={busy}
             onClick={() => {
+              if (!discardDraft()) return
               if (logout) {
                 void logout()
                 return
@@ -527,7 +591,14 @@ function App({
             </div>
           </section>
           <h2>{lesson.topic}</h2>
-          <p>1 класс · {lesson.id === 'harvest' ? '8 сцен · 10–15 минут' : '5–7 минут'}</p>
+          <p>
+            1 класс ·{' '}
+            {material
+              ? 'Авторский урок'
+              : lesson.id === 'harvest'
+                ? '8 сцен · 10–15 минут'
+                : '5–7 минут'}
+          </p>
           <p>{lesson.description} Темп можно менять по ходу занятия.</p>
           <button className="primary" disabled={busy} onClick={startLesson}>
             <Play />
@@ -566,6 +637,7 @@ function App({
                   aria-pressed={i === child}
                   onClick={() => {
                     fileWarning(false)
+                    stale(false)
                     pick(i)
                     write('')
                     finish(false)
@@ -578,6 +650,12 @@ function App({
               ))}
             </div>
           </div>
+          {!session && selected && (teacher || home) && (
+            <details className="demo-preferences">
+              <summary>Настройки ребёнка</summary>
+              <Learning key={storage} pupil={selected} storage={storage} />
+            </details>
+          )}
           {home && session && profile && change && expire && refresh && (
             <Family
               session={session}
@@ -592,6 +670,8 @@ function App({
             <nav className="switch sections" aria-label="Разделы ученика">
               {[
                 'Дневник',
+                ...(teacher ? ['Конструктор', 'Библиотека школы'] : []),
+                ...(teacher || home ? ['Настройки ребёнка'] : []),
                 'Расписание',
                 'Журнал',
                 'Аналитика',
@@ -605,6 +685,7 @@ function App({
                   aria-pressed={tab === name}
                   onClick={() => {
                     if (tab !== name) {
+                      if (!discardDraft()) return
                       if (text && !confirm('Перейти в другой раздел и удалить черновик записи?')) return
                       write('')
                       setTab(name)
@@ -627,6 +708,7 @@ function App({
               <button
                 disabled={busy}
                 onClick={() => {
+                  if (!discardDraft()) return
                   if (text && !confirm('Открыть сообщения и удалить черновик записи?')) return
                   write('')
                   setTab('Сообщения')
@@ -641,7 +723,24 @@ function App({
           )}
           {selected && session && profile && expire && tab !== 'Дневник' && (
             <Suspense fallback={<p>Открываем раздел…</p>}>
-              {tab === 'Сообщения' ? (
+              {tab === 'Конструктор' && teacher ? (
+                <Builder
+                  changedDraft={changedDraft}
+                  session={{ ...session, profile }}
+                  expire={expire}
+                  select={chooseCreated}
+                />
+              ) : tab === 'Библиотека школы' && teacher ? (
+                <Catalog session={{ ...session, profile }} expire={expire} select={chooseCreated} />
+              ) : tab === 'Настройки ребёнка' ? (
+                <Learning
+                  key={child}
+                  session={{ ...session, profile }}
+                  pupil={selected}
+                  storage={storage}
+                  expire={expire}
+                />
+              ) : tab === 'Сообщения' ? (
                 <Messages
                   key={child}
                   session={{ ...session, profile }}
@@ -704,7 +803,7 @@ function App({
                     {teacher && (
                       <div className="lesson-options" role="group" aria-label="Выбор урока">
                         {library.map((item) => {
-                          const Icon = symbol(item.id)
+                          const { icon: Icon, label } = topics[item.id]
                           return (
                             <button
                               type="button"
@@ -712,24 +811,13 @@ function App({
                               aria-pressed={item.id === lesson.id}
                               disabled={busy}
                               onClick={() => {
+                                stale(false)
                                 choose(item.id)
                                 finish(false)
                               }}
                             >
                               <Icon aria-hidden size={23} />
-                              {item.id === 'harvest'
-                                ? 'Урожай'
-                                : item.id === 'shapes'
-                                  ? 'Фигуры'
-                                  : item.id === 'letters'
-                                    ? 'Буквы'
-                                    : item.id === 'counting'
-                                      ? 'Счёт'
-                                      : item.id === 'emotions'
-                                        ? 'Эмоции'
-                                        : item.id === 'routine'
-                                          ? 'Прогулка'
-                                          : 'Животные'}
+                              {label}
                             </button>
                           )
                         })}
@@ -739,6 +827,7 @@ function App({
                       className="tile"
                       disabled={busy}
                       onClick={() => {
+                        if (material) setCustom(material)
                         choose(lesson.id)
                         setAttempt(last?.id)
                         if (teacher) show('detail')
@@ -753,7 +842,11 @@ function App({
                         <strong>{title}</strong>
                         <span>
                           <Clock size={17} />
-                          {teacher && lesson.id === 'harvest' ? '10–15' : '5–7'} минут
+                          {material
+                            ? 'Заданий · ' + material.scenes.length
+                            : teacher && lesson.id === 'harvest'
+                              ? '10–15 минут'
+                              : '5–7 минут'}
                         </span>
                         <b>
                           {teacher ? 'Открыть урок' : 'Начать дома'} <ChevronRight />
@@ -766,7 +859,12 @@ function App({
                   <button
                     disabled={busy || open || error}
                     className="primary assign"
-                    onClick={() => sync('task', title + ' · 5–7 минут')}
+                    onClick={() =>
+                      sync(
+                        'task',
+                        title + (material ? ' · Заданий ' + material.scenes.length : ' · 5–7 минут'),
+                      )
+                    }
                   >
                     <House />
                     {open ? 'Задание назначено' : 'Назначить на дом'}

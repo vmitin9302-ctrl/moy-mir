@@ -1,0 +1,595 @@
+import { useEffect, useRef, useState, lazy, Suspense } from 'react'
+import {
+  Plus,
+  Copy,
+  Undo2,
+  Redo2,
+  Eye,
+  Trash2,
+  BookOpen,
+  Save,
+  ArrowLeft,
+  ArrowRight,
+  Layers,
+} from 'lucide-react'
+import type { SchoolSession } from '../../packages/contracts'
+import { validDraft, type Created, type Draft } from '../../packages/contracts/builder'
+import './builder.css'
+import { createPortal } from 'react-dom'
+const CustomLesson = lazy(() => import('../../packages/lesson-engine/CustomLesson'))
+type Scene = Draft['scenes'][number]
+type Props = {
+  changedDraft: { current: boolean }
+  session: SchoolSession
+  select: (lesson: Created) => void
+  expire: () => void
+}
+const blank = (): Scene => ({
+  question: '',
+  hint: '',
+  correct: 0,
+  options: ['', ''],
+  mode: 'single',
+  action: 'still',
+})
+const templates: Draft[] = [
+  { title: '', scenes: [blank()], hero: 'fox', world: 'forest' },
+  {
+    title: 'Кто что ест?',
+    topic: 'Окружающий мир',
+    hero: 'fox',
+    world: 'forest',
+    scenes: [
+      {
+        question: 'Кто любит морковку?',
+        hint: 'У него длинные уши.',
+        options: ['🐇 Заяц', '🐟 Рыба', '🐞 Божья коровка'],
+        correct: 0,
+        action: 'wave',
+      },
+      {
+        question: 'Чем угостим белку?',
+        hint: 'Ищи плод в скорлупе.',
+        options: ['🍋 Лимон', '🌰 Орех'],
+        correct: 1,
+        action: 'jump',
+      },
+    ],
+  },
+  {
+    title: 'На старт!',
+    topic: 'Счёт до трёх',
+    world: 'space',
+    hero: 'tractor',
+    scenes: [
+      {
+        question: 'Расположи числа от меньшего к большему.',
+        options: ['1', '2', '3'],
+        mode: 'order',
+        hint: 'Начни с единицы.',
+        correct: 0,
+        action: 'jump',
+      },
+      {
+        question: 'Сколько звёзд? ⭐ ⭐',
+        options: ['1', '2', '3'],
+        hint: 'Посчитай по одной.',
+        correct: 1,
+        action: 'wave',
+      },
+    ],
+  },
+  {
+    title: 'Морская прогулка',
+    topic: 'Развитие речи',
+    hero: 'fox',
+    world: 'sea',
+    scenes: [
+      {
+        question: 'Собери фразу. Начни со слова «По».',
+        options: ['По', 'морю', 'плывёт', 'корабль'],
+        mode: 'order',
+        hint: 'Где плывёт корабль?',
+        correct: 0,
+        action: 'wave',
+      },
+    ],
+  },
+]
+type Frame = { draft: Draft; pos: number }
+function Preview({ draft, close }: { draft: Draft; close: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    dialog.current?.showModal()
+  }, [])
+  return (
+    <dialog className="builder-preview" ref={dialog} aria-label="Предпросмотр урока" onCancel={close}>
+      <div className="row">
+        <strong>Предпросмотр для учителя</strong>
+        <button className="back" onClick={close}>
+          Закрыть просмотр
+        </button>
+      </div>
+      <Suspense fallback="Открываем урок…">
+        <CustomLesson
+          lesson={{ ...draft, id: 0, version: 0 }}
+          home={false}
+          preferencesKey="preview"
+          progressKey="preview"
+          onExit={close}
+          onFinish={close}
+        />
+      </Suspense>
+    </dialog>
+  )
+}
+export default function Builder({ changedDraft, session, select, expire }: Props) {
+  const [items, list] = useState<Created[]>([])
+  const [editing, setEditing] = useState<Created>()
+  const [frame, set] = useState<Frame>({ draft: templates[0], pos: 0 })
+  const { draft, pos } = frame
+  const { scenes } = draft
+  const s = scenes[pos]
+  const [past, back] = useState<Frame[]>([])
+  const [future, forward] = useState<Frame[]>([])
+  const [error, warn] = useState('')
+  const [notice, tell] = useState('')
+  const [busy, lock] = useState(true)
+  const [preview, show] = useState(false)
+  const pending = useRef<AbortController | null>(null)
+  const dirty = past.length > 0 || (!editing && draft !== templates[0])
+  useEffect(() => {
+    changedDraft.current = dirty
+    const leave = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = true
+    }
+    if (dirty) window.addEventListener('beforeunload', leave)
+    return () => {
+      changedDraft.current = false
+      window.removeEventListener('beforeunload', leave)
+    }
+  }, [dirty, changedDraft])
+  function clear() {
+    warn('')
+    tell('')
+  }
+  function change(patch: Partial<Draft>, index = pos) {
+    clear()
+    back([...past.slice(-79), frame])
+    forward([])
+    set({ draft: { ...draft, ...patch }, pos: index })
+  }
+  function scene(patch: Partial<Scene>) {
+    change({ scenes: scenes.map((item, i) => (i === pos ? { ...s, ...patch } : item)) })
+  }
+  function shift(step: number) {
+    const next = scenes.slice()
+    next.splice(pos, 1)
+    next.splice(pos + step, 0, s)
+    change({ scenes: next }, pos + step)
+  }
+  function reset(data: Draft, source?: Created) {
+    clear()
+    setEditing(source)
+    back([])
+    forward([])
+    const { title, scenes, topic, world, hero } = data
+    set({ draft: data === templates[0] ? data : { title, scenes, topic, world, hero }, pos: 0 })
+  }
+  const discard = () => !dirty || confirm('Отменить несохранённые изменения?')
+  function ready() {
+    clear()
+    if (!draft.title.trim() || (draft.topic && !draft.topic.trim())) {
+      warn('Введите название урока. Тему можно оставить пустой.')
+      return false
+    }
+    const invalid = scenes.findIndex((item) => !validDraft({ ...draft, scenes: [item] }))
+    if (invalid >= 0) {
+      set({ ...frame, pos: invalid })
+      warn(
+        'Сцена ' +
+          (invalid + 1) +
+          '. Проверьте вопрос и варианты ответа. Заполните все поля ответов без повторов.',
+      )
+      return false
+    }
+    if (!validDraft(draft)) {
+      warn('Проверьте название и тему урока.')
+      return false
+    }
+    return true
+  }
+  async function sync(kind: 'load' | 'save' | 'delete', item?: Created) {
+    if (pending.current) return
+    if (kind === 'save' && !ready()) return
+    if (kind === 'delete' && !confirm('Удалить урок «' + item?.title + '» из личной библиотеки?')) return
+    const controller = new AbortController()
+    pending.current = controller
+    const { signal } = controller
+    lock(true)
+    clear()
+    try {
+      const response = await fetch('/api/builder', {
+        method: kind === 'load' ? 'GET' : 'POST',
+        cache: 'no-store',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Context': session.context,
+          'X-School': String(session.profile.schoolId),
+        },
+        body:
+          kind === 'load'
+            ? undefined
+            : JSON.stringify({
+                kind,
+                id: item?.id,
+                version: item?.version,
+                draft: kind === 'save' ? draft : undefined,
+              }),
+        signal,
+      })
+      if (signal.aborted) return
+      if (response.status === 401 || response.status === 403) return expire()
+      if (response.status === 409) {
+        warn('Урок изменён в другой вкладке. Обновите список или сохраните копию.')
+        return
+      }
+      if (!response.ok) throw Error()
+      const result: Created[] = await response.json()
+      if (signal.aborted) return
+      list(result)
+      if (kind === 'save') {
+        const current = item
+          ? result.find((row) => row.id === item.id)
+          : result.find((row) => row.title === draft.title)
+        if (current) reset(current, current)
+        tell('Урок сохранён.')
+      }
+      if (kind === 'delete') {
+        if (item?.id === editing?.id) reset(templates[0])
+        tell('Урок удалён.')
+      }
+    } catch {
+      if (!signal.aborted) warn('Не удалось выполнить действие. Проверьте поля и соединение.')
+    } finally {
+      if (!signal.aborted) {
+        pending.current = null
+        lock(false)
+      }
+    }
+  }
+  useEffect(() => {
+    void sync('load')
+    return () => {
+      pending.current?.abort()
+      pending.current = null
+    }
+  }, [])
+  return (
+    <section className="builder" aria-label="Конструктор уроков">
+      <div className="row">
+        <h2>
+          <Layers />
+          Конструктор уроков
+        </h2>
+        <div className="build-tools">
+          {templates.map((t, i) => (
+            <button
+              key={i}
+              disabled={busy}
+              onClick={() => {
+                if (discard()) reset(t)
+              }}
+            >
+              {i ? (
+                t.title
+              ) : (
+                <>
+                  <Plus size={17} /> Новый урок
+                </>
+              )}
+            </button>
+          ))}
+        </div>
+      </div>
+      <p>
+        Начните с пустого урока или выберите шаблон. На доске видны все тексты урока. Не указывайте
+        личные данные.
+      </p>
+      <div className="build-grid">
+        <fieldset disabled={busy} className="panel">
+          <div className="row">
+            <strong>{editing ? 'Редактирование · версия ' + editing.version : 'Новый урок'}</strong>
+            <div className="build-tools">
+              <button
+                aria-label="Отменить изменение"
+                disabled={!past.length}
+                onClick={() => {
+                  clear()
+                  forward([frame, ...future])
+                  set(past.at(-1)!)
+                  back(past.slice(0, -1))
+                }}
+              >
+                <Undo2 />
+              </button>
+              <button
+                aria-label="Повторить изменение"
+                disabled={!future.length}
+                onClick={() => {
+                  clear()
+                  back([...past, frame])
+                  set(future[0])
+                  forward(future.slice(1))
+                }}
+              >
+                <Redo2 />
+              </button>
+              <button
+                onClick={() => {
+                  if (ready()) show(true)
+                }}
+              >
+                <Eye size={18} />
+                Предпросмотр
+              </button>
+            </div>
+          </div>
+          <div className="build-pair">
+            <label>
+              Название урока
+              <input
+                maxLength={80}
+                value={draft.title}
+                onChange={(e) => change({ title: e.target.value })}
+              />
+            </label>
+            <label>
+              Тема
+              <input
+                maxLength={60}
+                value={draft.topic ?? ''}
+                onChange={(e) => change({ topic: e.target.value || undefined })}
+              />
+            </label>
+            <label>
+              Мир
+              <select
+                value={draft.world ?? 'forest'}
+                onChange={(e) => change({ world: e.target.value as Draft['world'] })}
+              >
+                <option value="forest">Лес</option>
+                <option value="sea">Море</option>
+                <option value="space">Космос</option>
+              </select>
+            </label>
+            <label>
+              Герой
+              <select
+                value={draft.hero ?? 'none'}
+                onChange={(e) => change({ hero: e.target.value as Draft['hero'] })}
+              >
+                <option value="fox">Лисёнок Лучик</option>
+                <option value="tractor">Трактор Тоша</option>
+                <option value="none">Без героя</option>
+              </select>
+            </label>
+          </div>
+          <div className="build-tools build-scenes">
+            <strong>Сцены</strong>
+            {scenes.map((v, i) => (
+              <button
+                key={i}
+                aria-label={'Сцена ' + (i + 1)}
+                aria-pressed={i === pos}
+                title={v.question}
+                onClick={() => set({ ...frame, pos: i })}
+              >
+                {i + 1}
+              </button>
+            ))}
+            <button
+              disabled={scenes.length >= 12}
+              onClick={() => change({ scenes: [...scenes, blank()] }, scenes.length)}
+            >
+              <Plus size={17} />
+              Добавить сцену
+            </button>
+          </div>
+          <div className="build-pair">
+            <label>
+              Задание
+              <select
+                value={s.mode ?? 'single'}
+                onChange={(e) => scene({ mode: e.target.value as Scene['mode'], correct: 0 })}
+              >
+                <option value="single">Один ответ</option>
+                <option value="order">По порядку</option>
+              </select>
+            </label>
+            <label>
+              Действие героя
+              <select
+                disabled={!draft.hero || draft.hero === 'none'}
+                value={s.action ?? 'still'}
+                onChange={(e) => scene({ action: e.target.value as Scene['action'] })}
+              >
+                <option value="still">Стоит</option>
+                <option value="wave">Приветствует</option>
+                <option value="jump">Прыгает</option>
+              </select>
+            </label>
+          </div>
+          <label>
+            Вопрос
+            <input
+              maxLength={180}
+              value={s.question}
+              onChange={(e) => scene({ question: e.target.value })}
+            />
+          </label>
+          <small>
+            {s.mode === 'order'
+              ? 'Введите ответы по порядку. В уроке карточки перемешаются.'
+              : 'Отметьте кружком правильный ответ. Можно добавить эмодзи.'}
+          </small>
+          <div className="build-pair">
+            {s.options.map((option, i) => (
+              <div className="build-option" key={i}>
+                {s.mode === 'order' ? (
+                  <b>{i + 1}</b>
+                ) : (
+                  <input
+                    aria-label={'Правильный ответ ' + (i + 1)}
+                    type="radio"
+                    name="correct"
+                    checked={s.correct === i}
+                    onChange={() => scene({ correct: i })}
+                  />
+                )}
+                <input
+                  aria-label={'Ответ ' + (i + 1)}
+                  placeholder={'Ответ ' + (i + 1)}
+                  maxLength={50}
+                  value={option}
+                  onChange={(e) =>
+                    scene({ options: s.options.map((o, j) => (j === i ? e.target.value : o)) })
+                  }
+                />
+                {s.options.length > 2 && (
+                  <button
+                    aria-label={'Удалить ответ ' + (i + 1)}
+                    onClick={() =>
+                      scene({
+                        options: s.options.filter((_, j) => j !== i),
+                        correct: s.correct === i ? 0 : s.correct > i ? s.correct - 1 : s.correct,
+                      })
+                    }
+                  >
+                    <Trash2 size={17} />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+          {s.options.length < 4 && (
+            <button className="back" onClick={() => scene({ options: [...s.options, ''] })}>
+              <Plus size={17} />
+              Добавить ответ
+            </button>
+          )}
+          <label>
+            Подсказка
+            <input
+              maxLength={150}
+              value={s.hint}
+              placeholder="Если оставить пустым, покажем подходящий ответ"
+              onChange={(e) => scene({ hint: e.target.value })}
+            />
+          </label>
+          <div className="build-tools">
+            <button aria-label="Сдвинуть сцену влево" disabled={!pos} onClick={() => shift(-1)}>
+              <ArrowLeft />
+            </button>
+            <button
+              aria-label="Сдвинуть сцену вправо"
+              disabled={pos === scenes.length - 1}
+              onClick={() => shift(1)}
+            >
+              <ArrowRight />
+            </button>
+            <button
+              disabled={scenes.length >= 12}
+              onClick={() => change({ scenes: [...scenes, s] }, scenes.length)}
+            >
+              <Copy size={17} />
+              Копировать сцену
+            </button>
+            <button
+              disabled={scenes.length === 1}
+              onClick={() =>
+                change({ scenes: scenes.filter((_, i) => pos !== i) }, Math.max(0, pos - 1))
+              }
+            >
+              <Trash2 size={17} />
+              Удалить сцену
+            </button>
+          </div>
+          {error && <p role="alert">{error}</p>}
+          {notice && (
+            <p role="status" className="success">
+              {notice}
+            </p>
+          )}
+          <div className="row build-save">
+            {editing && (
+              <button className="back" onClick={() => void sync('save')}>
+                Сохранить копию
+              </button>
+            )}
+            <button className="primary" onClick={() => void sync('save', editing)}>
+              <Save size={18} />
+              Сохранить урок
+            </button>
+          </div>
+        </fieldset>
+        <aside className="panel">
+          <strong>
+            <BookOpen size={20} /> Мои уроки · {items.length}
+          </strong>
+          <p>
+            Выберите урок для доски или домашнего задания. Уже выданные задания сохранят свою версию.
+          </p>
+          <button className="back" disabled={busy} onClick={() => void sync('load')}>
+            Обновить список
+          </button>
+          {items.map((row) => (
+            <div key={row.id} className="build-item">
+              <strong>{row.title}</strong>
+              <small>
+                Сцен · {row.scenes.length} · версия {row.version}
+              </small>
+              <button
+                className="primary"
+                disabled={busy}
+                onClick={() => {
+                  if (discard()) select(row)
+                }}
+              >
+                Выбрать урок
+              </button>
+              <div className="build-tools">
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    if (discard()) reset(row, row)
+                  }}
+                >
+                  Изменить
+                </button>
+                <button
+                  disabled={busy}
+                  aria-label="Копировать урок"
+                  onClick={() => {
+                    if (discard()) reset({ ...row, title: 'Копия · ' + row.title.slice(0, 72) })
+                  }}
+                >
+                  <Copy size={17} />
+                </button>
+                <button
+                  disabled={busy}
+                  aria-label="Удалить урок"
+                  onClick={() => void sync('delete', row)}
+                >
+                  <Trash2 size={17} />
+                </button>
+              </div>
+            </div>
+          ))}
+        </aside>
+      </div>
+      {preview && createPortal(<Preview draft={draft} close={() => show(false)} />, document.body)}
+    </section>
+  )
+}

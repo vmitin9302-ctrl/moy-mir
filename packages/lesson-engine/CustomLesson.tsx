@@ -1,0 +1,411 @@
+import { useNarration, NarrationSettings } from './Narration'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fox, Tractor } from '../character-system/Meadow'
+import {
+  ArrowRight,
+  Check,
+  Lightbulb,
+  Maximize,
+  Pause,
+  Play,
+  RotateCcw,
+  Volume2,
+  X,
+} from 'lucide-react'
+import {
+  loadPreferences,
+  preferencesStorageKey,
+  savePreferences,
+  type Preferences,
+} from './preferences'
+import type { Created } from '../contracts/builder'
+import AAC from './AAC'
+import Board from './Board'
+import './lesson.css'
+import './custom-lesson.css'
+
+type Props = {
+  lesson: Created
+  home: boolean
+  onExit: () => void
+  onFinish: () => void
+  progressKey: string
+  preferencesKey: string
+}
+export default function CustomLesson(props: Props) {
+  const storage = [
+    'mm',
+    'custom',
+    props.lesson.id,
+    props.lesson.version,
+    props.home ? 'home' : 'school',
+    props.progressKey,
+  ].join(':')
+  return <Player key={storage} storage={storage} {...props} />
+}
+function Player({
+  lesson,
+  home,
+  onExit,
+  onFinish,
+  preferencesKey,
+  storage,
+}: Props & { storage: string }) {
+  const { scenes } = lesson
+  const [index, move] = useState(() => {
+    try {
+      const value = lesson.id ? Number(localStorage.getItem(storage)) : 0
+      if (Number.isInteger(value) && value >= 0 && value < scenes.length) return value
+    } catch {}
+    return 0
+  })
+  const [count, solve] = useState(0)
+  const scene = scenes[index]
+  const ordered = scene.mode === 'order'
+  const done = count === (ordered ? scene.options.length : 1)
+  const options = useMemo(() => {
+    const ids = scene.options.map((_, i) => i)
+    if (ordered) {
+      for (let i = ids.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1))
+        ;[ids[i], ids[j]] = [ids[j], ids[i]]
+      }
+      if (ids.every((id, i) => id === i)) ids.reverse()
+    }
+    return ids
+  }, [scene, ordered])
+  const target = ordered ? count : scene.correct
+  const last = index === scenes.length - 1
+  const hint = done
+    ? ''
+    : (count ? '' : scene.hint) || 'Подходит ответ «' + scene.options[target] + '».'
+  const praise = 'Верно! ' + (ordered ? scene.options.join(', ') : scene.options[target])
+  const [feedback, tell] = useState('')
+  const [error, warn] = useState(false)
+  const [paused, pause] = useState(false)
+  const profile = preferencesStorageKey(home, preferencesKey)
+  const [prefs, update] = useState(() => loadPreferences(profile))
+  const [media] = useState(() => matchMedia('(prefers-reduced-motion: reduce)'))
+  const [reduce, setReduce] = useState(media.matches)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const next = useRef<HTMLButtonElement>(null)
+  function setPref(changes: Partial<Preferences>) {
+    const value = { ...prefs, ...changes }
+    update(value)
+    if (!savePreferences(profile, value)) warn(true)
+  }
+  function go(target: number) {
+    move(target)
+    solve(0)
+    tell('')
+    pause(false)
+    heading.current?.focus()
+  }
+  useEffect(() => {
+    const changed = () => setReduce(media.matches)
+    media.addEventListener('change', changed)
+    return () => {
+      media.removeEventListener('change', changed)
+    }
+  }, [media])
+  useEffect(() => {
+    try {
+      if (lesson.id) localStorage.setItem(storage, String(index))
+    } catch {
+      warn(true)
+    }
+  }, [storage, index])
+  useEffect(() => {
+    if (done) next.current?.focus()
+    else heading.current?.focus()
+  }, [index, done])
+  useEffect(() => {
+    if (paused) {
+      dialog.current?.showModal()
+    } else dialog.current?.close()
+  }, [paused])
+
+  const audio = useNarration(
+    done ? praise : scene.question + (feedback ? ' ' + feedback : prefs.simple ? ' ' + hint : ''),
+    paused,
+    prefs,
+    lesson.hero === 'tractor' ? 'tractor' : 'fox',
+  )
+  function select(item: number) {
+    if (item === target) {
+      solve(count + 1)
+      tell(
+        ordered && count + 1 < options.length
+          ? 'Верно! ' + scene.options[item] + '. Что дальше?'
+          : '',
+      )
+    } else tell('Попробуем ещё раз. ' + hint)
+  }
+  function leave(finish: boolean) {
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
+    if (finish) {
+      try {
+        if (lesson.id) localStorage.removeItem(storage)
+      } catch {
+        warn(true)
+      }
+      onFinish()
+    } else onExit()
+  }
+  async function fullscreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen()
+      else await document.documentElement.requestFullscreen()
+    } catch {
+      tell('Полный экран недоступен.')
+    }
+  }
+  return (
+    <section
+      data-board={prefs.board}
+      data-theme={prefs.theme}
+      data-world={lesson.world ?? 'forest'}
+      className={
+        'mm-lesson custom-lesson' +
+        (prefs.large ? ' mm-large' : '') +
+        (reduce || prefs.quiet || paused ? ' mm-quiet' : '')
+      }
+      aria-label={lesson.title}
+    >
+      <div className="mm-bar">
+        <button aria-label="Пауза и настройки" onClick={() => pause(true)}>
+          <Pause />
+          <span>Пауза</span>
+        </button>
+        <div
+          className="mm-track"
+          role="progressbar"
+          aria-label="Сцена"
+          aria-valuenow={index + 1}
+          aria-valuemin={1}
+          aria-valuemax={scenes.length}
+        >
+          {scenes.map((_, i) => (
+            <i key={i} className={i <= index ? 'mm-on' : ''} />
+          ))}
+          <b>
+            {index + 1} / {scenes.length}
+          </b>
+        </div>
+        <button aria-label="Повторить задание" onClick={() => go(index)}>
+          <RotateCcw />
+        </button>
+        {lesson.id > 0 && document.fullscreenEnabled && (
+          <button aria-label="Полный экран" onClick={fullscreen}>
+            <Maximize />
+          </button>
+        )}
+      </div>
+
+      <div className="custom-stage">
+        <Scenery world={lesson.world} />
+        <div className="mm-paper">
+          <small>{lesson.title}</small>
+          {lesson.hero && lesson.hero !== 'none' && (
+            <div key={index} className="custom-hero" data-action={scene.action} aria-hidden>
+              {lesson.hero === 'tractor' ? <Tractor /> : <Fox />}
+            </div>
+          )}
+          <h1 ref={heading} tabIndex={-1}>
+            {scene.question}
+          </h1>
+          {ordered && (
+            <small>
+              {count ? scene.options.slice(0, count).join(' → ') : 'Выбирай по порядку'}
+            </small>
+          )}
+          <div className="custom-options">
+            {options.map((i) => {
+              const picked = ordered ? i < count : done && i === target
+              return (
+                <button
+                  key={index + '-' + i}
+                  disabled={done || picked}
+                  aria-pressed={picked}
+                  onClick={() => select(i)}
+                >
+                  {picked && <Check aria-hidden />}
+                  <span>{scene.options[i]}</span>
+                </button>
+              )
+            })}
+          </div>
+          <div role="status" className={done ? 'mm-good' : ''}>
+            {done ? praise : feedback || (prefs.simple ? hint : '')}
+          </div>
+        </div>
+      </div>
+      {error && <small role="alert">Браузер не сохранил изменения.</small>}
+      {(audio.failed || (prefs.narrate && !audio.selected)) && (
+        <small role="alert">Озвучка недоступна. Проверьте русский голос на устройстве.</small>
+      )}
+      <div className="mm-bar mm-bottom">
+        <button
+          aria-label={audio.speaking ? 'Остановить озвучку' : 'Повторить инструкцию'}
+          onClick={audio.speaking ? audio.stop : audio.play}
+        >
+          {audio.speaking ? <Pause /> : <Volume2 />}
+          <span>{audio.speaking ? 'Стоп' : 'Слушать'}</span>
+        </button>
+        <button aria-label="Помоги мне" onClick={() => tell(done ? praise : hint)}>
+          <Lightbulb />
+          <span>Помоги мне</span>
+        </button>
+        <button
+          className="mm-primary"
+          ref={next}
+          disabled={!done}
+          onClick={() => (last ? leave(true) : go(index + 1))}
+        >
+          {last ? 'Завершить' : 'Дальше'}
+          <ArrowRight />
+        </button>
+      </div>
+      <dialog aria-label="Пауза" ref={dialog} onCancel={() => pause(false)}>
+        <div className="mm-menu">
+          <strong>Пауза</strong>
+          <NarrationSettings audio={audio} prefs={prefs} change={setPref} />
+          <AAC rate={prefs.rate} voice={prefs.voice} volume={prefs.volume} />
+          <Board enabled={prefs.board} change={(board) => setPref({ board })} />
+          <label>
+            Оформление
+            <select
+              value={prefs.theme}
+              onChange={(e) => setPref({ theme: e.target.value as Preferences['theme'] })}
+            >
+              <option value="normal">Обычное</option>
+              <option value="calm">Спокойное</option>
+              <option value="contrast">Контрастное</option>
+            </select>
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              disabled={reduce}
+              checked={reduce || prefs.quiet}
+              onChange={() => setPref({ quiet: !prefs.quiet })}
+            />
+            Без анимации
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={prefs.large}
+              onChange={() => setPref({ large: !prefs.large })}
+            />
+            Крупный текст
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={prefs.simple}
+              onChange={() => setPref({ simple: !prefs.simple })}
+            />
+            Всегда показывать подсказки
+          </label>
+          <label>
+            Скорость речи
+            <select value={prefs.rate} onChange={(e) => setPref({ rate: Number(e.target.value) })}>
+              <option value="0.65">Медленно</option>
+              <option value="0.9">Обычно</option>
+              <option value="1.1">Быстрее</option>
+            </select>
+          </label>
+          {!home && (
+            <label>
+              Сцена
+              <select value={index} onChange={(e) => go(Number(e.target.value))}>
+                {scenes.map((s, i) => (
+                  <option value={i} key={i}>
+                    {i + 1}. {s.question}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <button className="mm-primary" onClick={() => pause(false)}>
+            <Play />
+            Продолжить
+          </button>
+          <button onClick={() => leave(false)}>
+            <X />
+            Выйти из урока
+          </button>
+        </div>
+      </dialog>
+    </section>
+  )
+}
+
+function Scenery({ world }: { world: Created['world'] }) {
+  return (
+    <svg
+      className="custom-scenery"
+      aria-hidden="true"
+      viewBox="0 0 1200 540"
+      preserveAspectRatio="none"
+    >
+      {world === 'space' ? (
+        <>
+          <g transform="translate(1070 150) rotate(-24)">
+            <circle r="64" fill="#ec9f82" />
+            <path
+              d="M-62 -12 Q0 22 62 -12M-54 25Q0 54 54 25"
+              stroke="#ffc3a1"
+              strokeWidth="10"
+              fill="none"
+            />
+            <path
+              d="M-65 -15 C-220 55 220 55 65 -15"
+              fill="none"
+              stroke="#ffe59a"
+              strokeWidth="10"
+              strokeLinecap="round"
+            />
+          </g>
+          <path
+            fill="#fff0ae"
+            d="M78 310q8 37 34 40q-26 4-34 40q-6-36-34-40q28-3 34-40M974 409q5 20 20 24q-15 4-20 24q-5-20-20-24q15-4 20-24"
+          />
+        </>
+      ) : world === 'sea' ? (
+        <>
+          <g transform="translate(48 205)">
+            <path fill="#367085" d="M0 116H161L134 154H31Z" />
+            <path fill="#fff8de" d="M77 0V105H8Z" />
+            <path fill="#ef985a" d="M85 12V105H151Z" />
+            <circle cx="81" cy="134" r="11" fill="#ffe19a" />
+          </g>
+          <path
+            d="M1010 130Q1050 97 1080 148Q1112 109 1158 148"
+            stroke="#458199"
+            strokeWidth="8"
+            strokeLinecap="round"
+            fill="none"
+          />
+        </>
+      ) : (
+        <>
+          {[
+            [-20, 235],
+            [140, 130],
+            [1120, 210],
+            [1010, 105],
+          ].map(([x, h]) => (
+            <g key={x} transform={'translate(' + x + ' ' + (415 - h) + ') scale(' + h / 220 + ')'}>
+              <rect x="72" y="135" width="20" height="91" rx="6" fill="#b17e52" />
+              <path d="M82 6L19 102H47L3 176Q82 200 160 176L116 102H144Z" fill="#3d9778" />
+              <path d="M82 6L19 102Q82 118 144 102Z" fill="#72b679" />
+            </g>
+          ))}
+        </>
+      )}
+    </svg>
+  )
+}

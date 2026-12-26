@@ -400,3 +400,101 @@
     font-size: clamp(13px, 3.8vw, 16px);
   }
 }
+
+.adventure.compare .adventure-stage {
+  background:
+    radial-gradient(ellipse 55% 34% at 12% 107%, #79b27d 99%, transparent),
+    radial-gradient(ellipse 32% 24% at 90% 100%, #9cc96e 99%, transparent),
+    linear-gradient(#87d1e6, #ffeed0 60%, #f1c98d 60%);
+}
+.compare .adventure-stage:before,
+.compare .adventure-stage:after {
+  width: 32vw;
+  height: 52%;
+  bottom: 30%;
+  left: -7vw;
+  background: linear-gradient(90deg, #75b8a0 50%, #57998a 50%);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  z-index: -1;
+}
+.compare .adventure-stage:after {
+  right: -3vw;
+  left: auto;
+  transform: scale(0.8);
+}
+.travel .adventure-stage {
+  background: linear-gradient(160deg, #95d7f2, #f8ebc6 76%, #ffd498);
+}
+.travel .adventure-stage:before,
+.travel .adventure-stage:after {
+  height: 50%;
+  width: 27vw;
+  bottom: 0;
+  left: -3vw;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 2em, #91b4d0 2em 3em),
+    repeating-linear-gradient(90deg, #91b4d0 0 1em, #d9e8f1 1em 2.4em);
+  clip-path: polygon(0 24%, 27% 24%, 27% 0, 61% 0, 61% 39%, 100% 39%, 100% 100%, 0 100%);
+}
+.travel .adventure-stage:after {
+  right: -3vw;
+  left: auto;
+  transform: scaleX(-1);
+  height: 58%;
+}
+.discovery-task,
+.footprints {
+  width: 100%;
+  display: grid;
+  justify-items: center;
+  gap: 0.5em;
+}
+.journey-window {
+  width: 100%;
+  height: clamp(112px, 21dvh, 10em);
+}
+.adventure .footprints .foot-control:not(.farm-hit) {
+  pointer-events: auto;
+  font-size: 0.86em;
+  padding: 0.48em 1em;
+  min-height: 46px;
+}
+.adventure:is(.travel, .compare) .mm-paper .mm-tile > div > svg {
+  max-height: 12dvh;
+}
+.adventure:is(.travel, .compare) .mm-paper .mm-tile:not(.farm-hit) {
+  width: min(31%, 8em);
+  aspect-ratio: auto;
+  align-self: stretch;
+}
+.adventure:is(.travel, .compare) .mm-line {
+  gap: 0.35em;
+}
+.adventure:is(.travel, .compare) .story-caption {
+  font-size: clamp(12px, 3.55vw, 0.89em);
+}
+.foot-pair {
+  animation: foot-pair 0.5s ease-out;
+}
+.foot-merge {
+  animation: homecoming 0.4s ease-out;
+}
+.journey-pass {
+  animation: journey-pass 0.9s ease-out;
+}
+@keyframes journey-pass {
+  from {
+    transform: translateX(-118px);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes foot-pair {
+  from {
+    stroke-dasharray: 0 180;
+  }
+  to {
+    stroke-dasharray: 180 0;
+  }
+}

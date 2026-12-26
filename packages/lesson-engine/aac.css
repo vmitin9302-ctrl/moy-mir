@@ -85,3 +85,101 @@
     position: static;
   }
 }
+
+.mm-aac .aac-phrase {
+  margin-top: 0.5em;
+  border-radius: 1em;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35em;
+  padding: 0.4em;
+  background: #f3f8f9;
+}
+.mm-aac .aac-phrase [role='status'] {
+  flex: 1 1 12em;
+  margin: 0;
+  text-align: left;
+  padding-inline: 0.4em;
+}
+.mm-aac .aac-phrase strong {
+  font-size: 1.22em;
+}
+.mm-aac .aac-phrase > div:last-child,
+.mm-aac .aac-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35em;
+}
+.mm-aac .aac-tabs {
+  margin: 0.65em 0;
+}
+.mm-lesson .mm-aac .aac-tabs button:not(.farm-hit) {
+  padding: 0.42em 0.6em;
+  flex: 1;
+  background: #f1f4fa;
+}
+.mm-lesson .mm-aac .aac-tabs button[aria-pressed='true']:not(.farm-hit) {
+  color: white;
+  background: var(--sea);
+  outline-offset: 2px;
+}
+.mm-lesson .mm-aac .aac-phrase button:not(.farm-hit) {
+  padding: 0.5em;
+  background: white;
+}
+.mm-lesson .mm-aac button:not(.farm-hit):disabled {
+  opacity: 0.57;
+}
+.mm-lesson .mm-aac section button[aria-pressed='true']:not(.farm-hit) {
+  background: #d4f4e8;
+}
+.mm-aac section > div:has(button:nth-child(6)) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.mm-lesson .mm-aac section button:not(.farm-hit) {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 680px) {
+  .mm-lesson .mm-aac .aac-tabs button:not(.farm-hit) {
+    font-size: 16px;
+    padding: 0.45em 0.33em;
+  }
+  .mm-aac .aac-phrase [role='status'] {
+    flex-basis: 100%;
+  }
+  .mm-aac .aac-phrase strong {
+    font-size: 1.1em;
+  }
+  .mm-aac .aac-phrase > div:last-child {
+    justify-content: center;
+    width: 100%;
+  }
+  .mm-aac section > div:has(button:nth-child(6)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-height: 590px) {
+  .mm-aac-top {
+    position: static;
+  }
+}
+
+.mm-lesson .mm-aac section .aac-tabs button:not(.farm-hit) {
+  min-height: 48px;
+  padding: 0.4em;
+}
+.mm-lesson[data-board='true'] .mm-aac section .aac-tabs button:not(.farm-hit) {
+  min-height: var(--target);
+}
+@media (min-width: 1080px) {
+  .mm-aac > div:not(.mm-aac-big) section > div:has(button:nth-child(6)) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .mm-lesson .mm-aac section h2 {
+    margin-top: 0.65em;
+  }
+  .mm-lesson .mm-aac .aac-tabs {
+    margin: 0.5em 0;
+  }
+}

@@ -44,9 +44,12 @@ export const lessonIds = [
   'counting',
   'emotions',
   'routine',
+  'compare',
+  'travel',
 ] as const
 export type Entry = {
   lesson?: string | null
+  custom?: import('./builder').Created | null
   attachments?: DiaryFile[]
   category?: Category
   visibility?: 'family' | 'staff'
@@ -61,13 +64,16 @@ export type Entry = {
   created: number
   role: Role
 }
-export type Action = DiaryOptions & { assignment?: number; lesson?: string } & Pick<
-    Entry,
-    'child' | 'kind' | 'role' | 'body'
-  >
+export type Action = DiaryOptions & {
+  assignment?: number
+  lesson?: string
+  customId?: number
+  customVersion?: number
+} & Pick<Entry, 'child' | 'kind' | 'role' | 'body'>
 
 export type Pupil = { child: number; name: string; className: string }
 export type SchoolProfile = {
+  preferenceScope?: string
   school: string
   schoolId: number
   role: Role

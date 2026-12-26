@@ -124,7 +124,7 @@ test('Переписка и уведомления отдельного учен
       true,
     )
     assert.ok(!(await inbox(remote)).notifications.length)
-    for (const lesson of ['letters', 'counting', 'emotions', 'routine']) {
+    for (const lesson of ['letters', 'counting', 'emotions', 'routine', 'compare', 'travel']) {
       const [entry] = await api('journal', teacher, { kind: 'task', child: 0, body: 'Урок', lesson })
       assert.equal(entry.lesson, lesson)
       await api('journal', home, {

@@ -1,11 +1,12 @@
 .mm .lesson-options {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   margin: 0 0 14px;
 }
 .mm .lesson-options button {
-  grid-column: span 2;
+  min-width: 0;
+  flex-direction: column;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -16,9 +17,41 @@
 .mm .lesson-options button:not([aria-pressed='true']):hover {
   background: #e4f5ef;
 }
-.mm .lesson-options button:nth-child(n + 4) {
-  grid-column: span 3;
+.mm .lesson-options button {
+  font-size: clamp(13px, 1.2vw, 17px);
+  overflow-wrap: anywhere;
 }
+.mm .demo-preferences {
+  margin: 12px 0;
+}
+.mm .demo-preferences summary,
+.mm .lesson-catalog summary {
+  cursor: pointer;
+  color: #096e69;
+  font-weight: 800;
+  padding-block: 9px;
+}
+.mm .lesson-custom,
+.mm .lesson-travel,
+.mm .lesson-compare {
+  position: relative;
+  isolation: isolate;
+  background: #e9e5ff;
+  color: #513d9a;
+}
+.mm .lesson-travel {
+  background: #daf2ff;
+  color: #0c597b;
+}
+.mm .lesson-compare {
+  background: #f9edd2;
+  color: #754f17;
+}
+.mm .tile strong,
+.mm .hero h1 {
+  overflow-wrap: anywhere;
+}
+
 .mm .lesson-emotions,
 .mm .lesson-routine {
   position: relative;

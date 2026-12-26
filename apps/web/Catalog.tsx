@@ -1,0 +1,117 @@
+import { useEffect, useState } from 'react'
+import type { SchoolSession } from '../../packages/contracts'
+import type { Created, Review } from '../../packages/contracts/builder'
+const names = {
+  draft: 'Черновик',
+  pending: 'На проверке',
+  published: 'Опубликован',
+  returned: 'Возвращён',
+}
+export default function Catalog({
+  session,
+  expire,
+  select,
+}: {
+  session: SchoolSession
+  expire: () => void
+  select?: (lesson: Created) => void
+}) {
+  const [items, list] = useState<Review[]>([])
+  const [busy, lock] = useState(true)
+  const [error, warn] = useState('')
+  async function sync(kind?: string, item?: Review, signal?: AbortSignal) {
+    lock(true)
+    warn('')
+    try {
+      const r = await fetch('/api/catalog', {
+        signal,
+        method: kind ? 'POST' : 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Context': session.context,
+          'X-School': String(session.profile.schoolId),
+        },
+        body: kind ? JSON.stringify({ kind, id: item?.id, version: item?.version }) : undefined,
+      })
+      if (r.status === 401 || r.status === 403) return expire()
+      if (!r.ok) throw Error()
+      const rows = await r.json()
+      if (!signal?.aborted) list(rows)
+    } catch {
+      if (!signal?.aborted) warn('Не удалось обновить список. Проверьте подключение и версию урока.')
+    } finally {
+      if (!signal?.aborted) lock(false)
+    }
+  }
+  useEffect(() => {
+    const abort = new AbortController()
+    void sync(undefined, undefined, abort.signal)
+    return () => abort.abort()
+  }, [session.context])
+  return (
+    <section className="lesson-catalog">
+      <h2>Школьная библиотека</h2>
+      <p>
+        {select
+          ? 'Здесь видны ваши материалы и опубликованные уроки школы. Редактирование в конструкторе снимает урок с публикации.'
+          : 'Проверьте содержание, подсказки и ответы. Публикация открывает урок учителям вашей школы.'}{' '}
+        Не включайте данные учеников.
+      </p>
+      {error && <p role="alert">{error}</p>}
+      <button disabled={busy} onClick={() => sync()}>
+        Обновить список
+      </button>
+      {!busy && !items.length && (
+        <p>{select ? 'Создайте первый урок в конструкторе.' : 'Пока нет материалов для проверки.'}</p>
+      )}
+      {items.map((item) => (
+        <article className="panel" style={{ marginTop: 16, overflowWrap: 'anywhere' }} key={item.id}>
+          <span className="over">
+            {item.mine ? 'Мой урок · ' : ''}
+            {names[item.state]} · версия {item.version}
+          </span>
+          <h3>{item.title}</h3>
+          <details>
+            <summary>Задания и ответы · {item.scenes.length}</summary>
+            <p>{item.topic}</p>
+            <ol>
+              {item.scenes.map((s, i) => (
+                <li key={i}>
+                  <strong>{s.question}</strong>
+                  <p>
+                    {s.mode === 'order' ? 'Порядок ответа' : 'Варианты'} ·{' '}
+                    {s.options.join(s.mode === 'order' ? ' → ' : ' / ')}
+                  </p>
+                  {s.mode !== 'order' && <p>Ответ · {s.options[s.correct]}</p>}
+                  {s.hint && <p>Подсказка · {s.hint}</p>}
+                </li>
+              ))}
+            </ol>
+          </details>
+          <div className="row" style={{ marginTop: 16 }}>
+            {select && (
+              <button disabled={busy} className="primary" onClick={() => select(item)}>
+                Выбрать для занятия
+              </button>
+            )}
+            {item.mine && ['draft', 'returned'].includes(item.state) && (
+              <button disabled={busy} onClick={() => sync('submit', item)}>
+                Отправить на проверку
+              </button>
+            )}
+            {!select && item.state === 'pending' && (
+              <button className="primary" disabled={busy} onClick={() => sync('approve', item)}>
+                Опубликовать в школе
+              </button>
+            )}
+            {!select && (
+              <button disabled={busy} onClick={() => sync('return', item)}>
+                {item.state === 'pending' ? 'Вернуть автору' : 'Снять с публикации'}
+              </button>
+            )}
+          </div>
+        </article>
+      ))}
+    </section>
+  )
+}

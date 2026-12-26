@@ -33,6 +33,14 @@ export const symbols = {
   pack: 'Рюкзак',
   shoes: 'Тапочки',
   sandals: 'Сандалии',
+  left: 'Слева',
+  right: 'Справа',
+  sameSize: 'Одинаковые',
+  sameCount: 'Поровну',
+  bus: 'Автобус',
+  train: 'Поезд',
+  ship: 'Корабль',
+  plane: 'Самолёт',
 }
 export type Picture = keyof typeof symbols
 export type Word = 'МАК' | 'СОМ' | 'ДОМ' | 'СОК' | 'ДЫМ' | 'МОСТ' | 'СЫР'
@@ -49,7 +57,20 @@ export type StoryImage =
   | 'boots'
   | 'pack'
 export type StoryCard = { image: StoryImage; cue: string }
-export type Prompt = { word: Word } | { toy: Toy; amount: 1 | 2 | 3 | 4 | 5 } | StoryCard
+export type TracksCard = {
+  cue: string
+  compare: 'size' | 'count'
+  seek: 'more' | 'less'
+  left: number
+  right: number
+}
+export type RoadCard = { cue: string; road: 'street' | 'sea' | 'sky' | 'rails' }
+export type Prompt =
+  | { word: Word }
+  | { toy: Toy; amount: 1 | 2 | 3 | 4 | 5 }
+  | StoryCard
+  | TracksCard
+  | RoadCard
 export type Challenge = {
   title: string
   text: string
@@ -378,6 +399,141 @@ const routine: Challenge[] = [
     ],
   },
 ]
+function tracks(title: string, hint: string, praise: string, ...prompt: TracksCard[]): Challenge {
+  const size = prompt[0].compare === 'size'
+  const equal = size ? 'sameSize' : 'sameCount'
+  return {
+    title,
+    text: prompt[0].cue,
+    hint,
+    praise,
+    prompt,
+    options: ['left', equal, 'right'],
+    solution: prompt.map((card) =>
+      card.left === card.right
+        ? equal
+        : card.left > card.right === (card.seek === 'more')
+          ? 'left'
+          : 'right',
+    ),
+  }
+}
+const compare: Challenge[] = [
+  tracks(
+    'Следы у реки',
+    'Нажми «Наложить следы». Большой след выступает за края маленького.',
+    'Верно! Слева след крупнее.',
+    {
+      cue: 'Дино ищет большой след. С какой он стороны?',
+      compare: 'size',
+      seek: 'more',
+      left: 90,
+      right: 48,
+    },
+  ),
+  tracks('След малыша', 'Маленький след помещается внутри большого.', 'Справа след поменьше!', {
+    cue: 'Теперь покажи, где след меньше.',
+    compare: 'size',
+    seek: 'less',
+    left: 76,
+    right: 42,
+  }),
+  tracks(
+    'Две дорожки',
+    'Соедини следы в пары. Где остался след без пары?',
+    'Три больше двух. Справа на один след больше.',
+    { cue: 'На какой дорожке больше следов?', compare: 'count', seek: 'more', left: 2, right: 3 },
+  ),
+  tracks(
+    'У каменной арки',
+    'Составь пары. Если следы без пары не остались, их поровну.',
+    'По три следа с каждой стороны. Поровну!',
+    {
+      cue: 'Где больше следов? Или их поровну?',
+      compare: 'count',
+      seek: 'more',
+      left: 3,
+      right: 3,
+    },
+  ),
+  tracks(
+    'Путь домой',
+    'Сравни дорожки по парам. Слушай, где нужно найти больше, а где меньше.',
+    'Дино нашёл дорогу домой. Спасибо!',
+    { cue: 'Где меньше следов?', compare: 'count', seek: 'less', left: 1, right: 3 },
+    {
+      cue: 'Здесь на какой дорожке больше следов?',
+      compare: 'count',
+      seek: 'more',
+      left: 2,
+      right: 4,
+    },
+    {
+      cue: 'Посмотри на последнюю пару дорожек. Где больше или их поровну?',
+      compare: 'count',
+      seek: 'more',
+      left: 2,
+      right: 2,
+    },
+  ),
+]
+const vehicle = { street: 'bus', sea: 'ship', sky: 'plane', rails: 'train' } as const
+function trip(
+  title: string,
+  hint: string,
+  praise: string,
+  options: Picture[],
+  ...prompt: RoadCard[]
+): Challenge {
+  return {
+    title,
+    text: prompt[0].cue,
+    hint,
+    praise,
+    options,
+    prompt,
+    solution: prompt.map((card) => vehicle[card.road]),
+  }
+}
+const travel: Challenge[] = [
+  trip(
+    'На остановке',
+    'Ищи транспорт с колёсами и окошками для пассажиров.',
+    'Автобус едет по улице. Поехали!',
+    ['plane', 'bus', 'ship'],
+    { cue: 'На чём поедем по дороге к парку?', road: 'street' },
+  ),
+  trip(
+    'На пристани',
+    'Найди транспорт, который держится на воде.',
+    'Корабль плывёт по морю!',
+    ['ship', 'train', 'bus'],
+    { cue: 'На чём поплывём по морю?', road: 'sea' },
+  ),
+  trip(
+    'Выше облаков',
+    'Лететь помогают крылья.',
+    'У самолёта есть крылья. Мы летим!',
+    ['train', 'ship', 'plane'],
+    { cue: 'На чём полетим над горами?', road: 'sky' },
+  ),
+  trip(
+    'На вокзале',
+    'Найди транспорт с вагонами.',
+    'Поезд катится по рельсам!',
+    ['plane', 'train', 'bus'],
+    { cue: 'Что поедет по рельсам?', road: 'rails' },
+  ),
+  trip(
+    'Путешествие на остров',
+    'Сначала нужен автобус, потом поезд. Последнюю часть пути плывём на корабле.',
+    'Вот и остров! Мы ехали по дороге, по рельсам и плыли по морю.',
+    ['ship', 'bus', 'train'],
+    { cue: 'От дома до вокзала едем по улице. Выбирай транспорт.', road: 'street' },
+    { cue: 'С вокзала до пристани едем по рельсам. На чём?', road: 'rails' },
+    { cue: 'Осталось доплыть от пристани до острова. Что выберем?', road: 'sea' },
+  ),
+]
 export const adventures = {
   shapes: { version: 1, scenes: shapes, homeCount: 4 },
   habitats: { version: 1, scenes: habitats, homeCount: 3 },
@@ -385,4 +541,6 @@ export const adventures = {
   counting: { version: 1, scenes: counting, homeCount: 4 },
   emotions: { version: 1, scenes: emotions, homeCount: 5 },
   routine: { version: 1, scenes: routine, homeCount: 4 },
+  compare: { version: 1, scenes: compare, homeCount: 4 },
+  travel: { version: 1, scenes: travel, homeCount: 4 },
 }

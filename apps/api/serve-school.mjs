@@ -13,7 +13,7 @@ const version = await pool.query(
 )
 if (!version.rows[0].ready) throw Error('Выполните pnpm db:setup')
 const check = await pool.query(
-  "SELECT bool_and(row_security_active(t::regclass)) AS rls FROM unnest(ARRAY['entries','diary_versions','route_goals','route_updates','diary_files','specialist_notes','scheduled_lessons','school_closures','classbook_history','private_messages','notification_reads','notification_settings','push_devices']) t",
+  "SELECT bool_and(row_security_active(t::regclass)) AS rls FROM unnest(ARRAY['entries','diary_versions','route_goals','route_updates','diary_files','specialist_notes','scheduled_lessons','school_closures','classbook_history','private_messages','notification_reads','notification_settings','push_devices','lesson_drafts','learner_preferences']) t",
 )
 if (!check.rows[0].rls) throw Error('Требуется роль PostgreSQL с активной защитой строк')
 const server = await preview({

@@ -52,6 +52,20 @@ for (const [id, choice, title, actions, extra] of [
     ['Дождевик', 'Дальше', 'Носки', 'Дальше', 'Сапоги', 'Дальше', 'Рюкзак'],
     ['Носки', 'Сапоги', 'Рюкзак'],
   ],
+  [
+    'compare',
+    'Сравнение',
+    'Дино сравнивает следы',
+    ['Слева', 'Дальше', 'Справа', 'Дальше', 'Справа', 'Дальше', 'Поровну'],
+    ['Слева', 'Справа', 'Поровну'],
+  ],
+  [
+    'travel',
+    'Транспорт',
+    'На чём поедем?',
+    ['Автобус', 'Дальше', 'Корабль', 'Дальше', 'Самолёт', 'Дальше', 'Поезд'],
+    ['Автобус', 'Поезд', 'Корабль'],
+  ],
 ] as const) {
   test('интерактивный урок в классе и дома · ' + title, async ({ page }) => {
     const click = async (...labels: string[]) => {
@@ -76,9 +90,25 @@ for (const [id, choice, title, actions, extra] of [
       await click('Повторить задание')
     }
     await page.screenshot({ path: 'test-results/' + id + '.png' })
+    if (id === 'compare') {
+      await click('Наложить следы')
+      await expect(page.locator('.foot-merge')).toBeVisible()
+      await click('Как было')
+    }
+    if (id === 'travel') {
+      await click('Корабль')
+      await expect(page.getByRole('button', { name: 'Дальше', exact: true })).toBeDisabled()
+      await click('Автобус')
+      await expect(page.locator('.journey-pass')).toBeVisible()
+      await click('Повторить задание')
+    }
     await play()
     await click('Дальше')
-    if (id === 'emotions' || id === 'routine') {
+    if (id === 'compare') {
+      await click('Составить пары')
+      await expect(page.locator('.foot-pair')).toHaveCount(1)
+    }
+    if (id === 'emotions' || id === 'routine' || id === 'travel' || id === 'compare') {
       await click(extra[0])
       await expect(page.locator('.story-sequence svg')).toHaveCount(1)
       await page.screenshot({ path: 'test-results/' + id + '-sequence.png' })
