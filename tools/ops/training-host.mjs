@@ -10,6 +10,7 @@ const types = {
   '.js': 'text/javascript; charset=utf-8',
   '.woff2': 'font/woff2',
   '.woff': 'font/woff',
+  '.bin': 'application/octet-stream',
   '.glb': 'model/gltf-binary',
   '.wasm': 'application/wasm',
   '.png': 'image/png',

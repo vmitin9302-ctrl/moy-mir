@@ -48,16 +48,47 @@ const numbers = [
   'девять',
   'десять',
 ]
+// Keep decimal numbers and calendar dates intact.
+export function sentences(line: string) {
+  return line.split(/(?<=[.!?…]»?)\s+/u).filter(Boolean)
+}
 export function spokenLine(line: string) {
   return line
     .trim()
     .replace(/([?!.])\./gu, '$1')
     .replace(
-      /(букв[ауые]|буквой)\s+[«“"]?([а-яё])[»”"]?(?=$|[\s!?,.])/giu,
-      (_, intro: string, ch: string) => intro + ' ' + names[alphabet.indexOf(ch.toUpperCase())],
+      /(звук[аиу]? )[[«“"]?([мсшфжзрнлв])[»”"\]]?(?=$|[\s!?,.])/giu,
+      (source, head: string, sound: string, at: number, full: string) =>
+        /[вс]/u.test(sound) &&
+        !/[«“"\[]/u.test(source) &&
+        /^\s+\p{L}/u.test(full.slice(at + source.length))
+          ? source
+          : head + sound.toLowerCase().repeat(3),
     )
     .replace(
-      /(^|(?:цифр[ауы]|полка|номер|число|ответ)\s+)(10|\d)(?=$|[!?.](?:\s|$))/giu,
+      /([вВ]ыбери |[бБ]укв[ауые] — )([МСД])(?=[.!?]|$)/gu,
+      (_, intro: string, ch: string) => intro + names[alphabet.indexOf(ch)],
+    )
+    .replace(
+      /(букв[ауые]|буквой)\s+[«“"]?([а-яё])[»”"]?(?=$|[\s!?,.])/giu,
+      (source, intro: string, ch: string, at: number, full: string) =>
+        /[вксоуиая]/u.test(ch) &&
+        !/[«“"]/u.test(source) &&
+        /^\s+\p{L}/u.test(full.slice(at + source.length))
+          ? source
+          : intro + ' ' + names[alphabet.indexOf(ch.toUpperCase())],
+    )
+    .replace(/от 1 до 3/gu, 'от одного до трёх')
+    .replace(/из 4(?=\.|$)/gu, 'из четырёх')
+    .replace(/из 5 досок/gu, 'из пяти досок')
+    .replace(/(?<!\d)1 (?=доска|мерка)/gu, 'одна ')
+    .replace(/(?<!\d)2 (?=ложки|мерки)/gu, 'две ')
+    .replace(
+      /(?<!\d)(10|\d)(?= (?:доск|мер|чаш|лож|ут|печенья|гостя|морков|жетона|из |[Мм]инус |—))/gu,
+      (_, n: string) => numbers[+n],
+    )
+    .replace(
+      /(^|(?<=[.!?,]\s)|(?:цифр[ауы]|полка|номер|число|ответ|строка|столбец|затем|минус|—|этаж|начало|конец|,)\s+)(10|\d)(?=$|[!?,.](?:\s|$))/giu,
       (_, intro: string, n: string) => intro + numbers[Number(n)],
     )
 }

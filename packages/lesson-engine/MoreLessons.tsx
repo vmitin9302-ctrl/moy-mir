@@ -1,10 +1,27 @@
 import { useNarration, NarrationSettings } from './Narration'
+import { classicLine, joinSentences, lessonNote } from '../../content/lessons/lessonLines'
+import { LessonModel } from './LessonModel'
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, Check, Lightbulb, Maximize, Pause, Play, RotateCcw, Volume2, X } from 'lucide-react'
+import {
+  ArrowRight,
+  Check,
+  Lightbulb,
+  Maximize,
+  Pause,
+  Play,
+  RotateCcw,
+  Volume2,
+  X,
+} from 'lucide-react'
 import { library } from '../../content/lessons/library'
 import { symbols, type Picture } from '../../content/lessons/adventures'
 import { adventure, choose, initial, resume, solved } from './adventure'
-import { loadPreferences, preferencesStorageKey, savePreferences, type Preferences } from './preferences'
+import {
+  loadPreferences,
+  preferencesStorageKey,
+  savePreferences,
+  type Preferences,
+} from './preferences'
 import { PromptArt, Rocket, TileArt, Workshop, model } from './AdventureArt'
 import { qualityLevel } from './preferences'
 import Graphics from './Graphics'
@@ -103,7 +120,11 @@ function Journey({
   const volume = rich && !prefs.quiet && !reduce && !!globalThis.WebGL2RenderingContext
   const art = scene.prompt?.[Math.min(current, scene.prompt.length - 1)]
   const season =
-    art && 'season' in art ? (done && art.next ? scene.solution[current - 1] : art.season) : undefined
+    art && 'season' in art
+      ? done && art.next
+        ? scene.solution[current - 1]
+        : art.season
+      : undefined
   const background = season && season !== 'winter' ? season : id
   // Only request the next assembly stage. Existing lessons keep their offline cache.
   useEffect(() => {
@@ -156,8 +177,10 @@ function Journey({
       dialog.current?.showModal()
     } else dialog.current?.close()
   }, [paused])
+  const start = !p.index && !current
+  const line = classicLine(id, scene.title, task, start)
   const audio = useNarration(
-    feedback || (done ? scene.praise : scene.title + '. ' + task),
+    feedback || (done ? joinSentences(scene.praise, lessonNote(id, false, last, home)) : line),
     paused,
     prefs,
     speaker,
@@ -165,7 +188,10 @@ function Journey({
   function select(item: Picture, source: HTMLButtonElement) {
     const result = choose(scene, p, item)
     if (result === p)
-      tell('Попробуем ещё раз. ' + (difficulty.level === 'challenge' && !prefs.simple ? '' : scene.hint))
+      tell(
+        'Попробуем ещё раз. ' +
+          (difficulty.level === 'challenge' && !prefs.simple ? '' : scene.hint),
+      )
     else {
       if (live && space && scene.part && !quiet)
         stage.current?.dispatchEvent(new CustomEvent('fit-part', { detail: { item, source } }))
@@ -243,7 +269,12 @@ function Journey({
           <Pause />
           <span>Пауза</span>
         </button>
-        <Help pause={() => pause(true)} rate={prefs.rate} volume={prefs.volume} voice={prefs.voice} />
+        <Help
+          pause={() => pause(true)}
+          rate={prefs.rate}
+          volume={prefs.volume}
+          voice={prefs.voice}
+        />
         <div
           className="mm-track"
           role="progressbar"
@@ -288,7 +319,10 @@ function Journey({
               speechWord: audio.word,
             }}
             onHero={(hero) =>
-              tell((hero === 'fox' ? 'Лучик. ' : 'Тоша. ') + (done ? scene.praise : scene.hint), hero)
+              tell(
+                (hero === 'fox' ? 'Лучик. ' : 'Тоша. ') + (done ? scene.praise : scene.hint),
+                hero,
+              )
             }
           />
         )}
@@ -299,9 +333,12 @@ function Journey({
               <h1 ref={heading} tabIndex={-1}>
                 {scene.title}
               </h1>
+              {start && <LessonModel id={id} />}
+              {feedback && !done && <div className="mm-task">{task}</div>}
               <div className={done ? 'mm-good' : ''} role="status">
                 {message}
               </div>
+              {last && done && <LessonModel id={id} closing home={home} />}
             </div>
             {space ? (
               <div className={'rocket-box' + (scene.pattern ? ' small' : '')}>
@@ -351,7 +388,9 @@ function Journey({
                 <button
                   key={item}
                   className="mm-tile"
-                  data-example={!done && difficulty.level === 'guided' && choose(scene, p, item) !== p}
+                  data-example={
+                    !done && difficulty.level === 'guided' && choose(scene, p, item) !== p
+                  }
                   aria-label={symbols[item]}
                   disabled={done}
                   onClick={(event) => select(item, event.currentTarget)}
@@ -377,7 +416,7 @@ function Journey({
       <div className="mm-bar mm-bottom">
         <button
           aria-label={audio.speaking ? 'Остановить озвучку' : 'Повторить инструкцию'}
-          onClick={audio.speaking ? audio.stop : audio.play}
+          onClick={audio.speaking ? audio.stop : () => audio.replay(done ? scene.praise : line)}
         >
           {audio.speaking ? <Pause /> : <Volume2 />}
           <span>{audio.speaking ? 'Стоп' : 'Слушать'}</span>

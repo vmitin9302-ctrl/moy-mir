@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Preferences } from './preferences'
+import { playPrepared } from './voiceClips'
+import { claimVoice } from './voiceBus'
 import { spokenLine } from './spoken'
 import { narrationClock, type SpeechWord } from '../character-system/expression'
 
@@ -20,41 +22,70 @@ export function useNarration(
   const [clockFor] = useState(narrationClock)
   const [speaking, mark] = useState(false)
   const [failed, fail] = useState(false)
-  const active = useRef<SpeechSynthesisUtterance | null>(null)
+  const active = useRef<(() => void) | null>(null)
   const [word, setWord] = useState<SpeechWord | null>(null)
   const main = voices.find((v) => v.voiceURI === prefs.voice) ?? voices[0]
   const second =
     voices.find((v) => v.voiceURI === prefs.secondVoice) ?? voices.find((v) => v !== main) ?? main
-  const selected = hero === 'tractor' ? second : main
+  const alternate = hero === 'tractor'
+  const system = alternate ? second : main
+  const chosen = alternate ? prefs.secondVoice : prefs.voice
+  const selected = chosen ? system?.voiceURI : ''
   function stop() {
-    const phrase = active.current
-    if (!phrase) return
-    active.current = null
-    setWord(null)
-    phrase.onboundary = null
-    phrase.onstart = phrase.onend = phrase.onerror = null
-    window.speechSynthesis?.cancel()
-    mark(false)
+    active.current?.()
   }
   function play() {
-    speak(text, selected)
+    speak(text, alternate)
   }
-  function speak(line: string, voice: SpeechSynthesisVoice | undefined) {
+  function speak(line: string, tractor: boolean) {
     stop()
+    fail(false)
+    const preferSystem = tractor ? prefs.secondVoice : prefs.voice
+    const local = () => synthesize(line, tractor ? second : main)
+    if (preferSystem && (tractor ? second : main)) local()
+    else {
+      active.current = playPrepared(line, prefs.rate, prefs.volume, {
+        onFrame(word) {
+          setWord(word)
+          mark(!!word)
+        },
+        onFinish() {
+          active.current = null
+          mark(false)
+        },
+        fallback: local,
+      })
+    }
+  }
+  function synthesize(line: string, voice: SpeechSynthesisVoice | undefined) {
     if (!voice || !window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') {
       fail(true)
       return
     }
-    fail(false)
     const phrase = new SpeechSynthesisUtterance(spokenLine(line))
-    active.current = phrase
+    const release = claimVoice(cancel)
+    function finish() {
+      if (active.current !== cancel) return
+      active.current = null
+      release()
+      setWord(null)
+      phrase.onboundary = null
+      phrase.onstart = phrase.onend = phrase.onerror = null
+      mark(false)
+    }
+    function cancel() {
+      if (active.current !== cancel) return
+      finish()
+      window.speechSynthesis?.cancel()
+    }
+    active.current = cancel
     phrase.voice = voice
     phrase.lang = voice.lang
     phrase.rate = prefs.rate
     phrase.volume = prefs.volume
     const clock = clockFor(phrase.text, phrase.rate, voice.voiceURI)
     function anchor(index: number, provisional = false) {
-      if (active.current !== phrase) return
+      if (active.current !== cancel) return
       const word = clock(index, performance.now(), provisional)
       if (word) setWord(word)
       mark(true)
@@ -64,16 +95,12 @@ export function useNarration(
     }
     phrase.onstart = () => anchor(0, true)
     phrase.onend = () => {
-      if (active.current !== phrase) return
-      setWord(null)
-      mark(false)
-      active.current = null
+      if (active.current !== cancel) return
+      finish()
     }
     phrase.onerror = (e) => {
-      if (active.current !== phrase) return
-      setWord(null)
-      mark(false)
-      active.current = null
+      if (active.current !== cancel) return
+      finish()
       if (!['canceled', 'interrupted'].includes(e.error)) fail(true)
     }
     try {
@@ -99,22 +126,23 @@ export function useNarration(
   }, [])
   useEffect(() => {
     fail(false)
-    if (!paused && prefs.narrate && selected && !document.hidden) play()
+    if (!paused && prefs.narrate && !document.hidden) play()
     return stop
-  }, [text, paused, prefs.narrate, prefs.rate, prefs.volume, selected?.voiceURI, second?.voiceURI])
+  }, [text, paused, prefs.narrate, prefs.rate, prefs.volume, alternate, selected, chosen])
   return {
     speaking,
     word,
     voices,
-    selected: main,
-    second,
+    selected: (prefs.voice ? main : null) ?? { voiceURI: '' },
+    second: (prefs.secondVoice ? second : null) ?? { voiceURI: '' },
     play,
     stop,
     failed,
+    replay: (line: string) => speak(line, alternate),
     preview: (tractor: boolean) =>
       speak(
         tractor ? 'Привет! Я Тоша. Давай собирать урожай!' : 'Привет! Давай начнём занятие.',
-        tractor ? second : main,
+        tractor,
       ),
   }
 }
@@ -140,62 +168,64 @@ export function NarrationSettings({
         />
         Озвучивать задания и подсказки
       </label>
-      {audio.selected ? (
-        <label>
-          Голос
-          <select value={audio.selected.voiceURI} onChange={(e) => change({ voice: e.target.value })}>
-            {audio.voices.map((v) => (
-              <option key={v.voiceURI} value={v.voiceURI}>
-                {v.name.replace(/ - Russian.*$/, '')}
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : (
-        <small>Для озвучки нужен русский голос на устройстве. Все задания доступны в тексте.</small>
-      )}
-      {audio.selected && (
-        <>
-          {farm && (
-            <label>
-              Голос Тоши
-              <select
-                value={audio.second?.voiceURI}
-                onChange={(e) => change({ secondVoice: e.target.value })}
-              >
-                {audio.voices.map((v) => (
-                  <option key={v.voiceURI} value={v.voiceURI}>
-                    {v.name.replace(/ - Russian.*$/, '')}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
+
+      <label>
+        Голос
+        <select
+          value={audio.selected?.voiceURI ?? ''}
+          onChange={(e) => change({ voice: e.target.value })}
+        >
+          <option value="">Встроенная озвучка</option>
+          {audio.voices.map((v) => (
+            <option key={v.voiceURI} value={v.voiceURI}>
+              {v.name.replace(/ - Russian.*$/, '')}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      {!audio.voices.length && <small>Для своих текстов установите русский голос на устройстве.</small>}
+      <>
+        {farm && (
           <label>
-            Громкость
-            <input
-              type="range"
-              min="0.1"
-              max="1"
-              step="0.1"
-              value={prefs.volume}
-              onChange={(e) => change({ volume: Number(e.target.value) })}
-            />
-            {Math.round(prefs.volume * 100)}%
+            Голос Тоши
+            <select
+              value={audio.second?.voiceURI ?? ''}
+              onChange={(e) => change({ secondVoice: e.target.value })}
+            >
+              <option value="">Встроенная озвучка</option>
+              {audio.voices.map((v) => (
+                <option key={v.voiceURI} value={v.voiceURI}>
+                  {v.name.replace(/ - Russian.*$/, '')}
+                </option>
+              ))}
+            </select>
           </label>
-          {audio.speaking ? (
-            <button onClick={audio.stop}>Остановить пример</button>
-          ) : (
-            <div className="voice-samples">
-              <button onClick={() => audio.preview(false)}>
-                {farm ? 'Послушать Лучика' : 'Послушать голос'}
-              </button>
-              {farm && <button onClick={() => audio.preview(true)}>Послушать Тошу</button>}
-            </div>
-          )}
-          {audio.failed && <small>Голос не отвечает. Выберите другой.</small>}
-        </>
-      )}
+        )}
+        <label>
+          Громкость
+          <input
+            type="range"
+            min="0.1"
+            max="1"
+            step="0.1"
+            value={prefs.volume}
+            onChange={(e) => change({ volume: Number(e.target.value) })}
+          />
+          {Math.round(prefs.volume * 100)}%
+        </label>
+        {audio.speaking ? (
+          <button onClick={audio.stop}>Остановить пример</button>
+        ) : (
+          <div className="voice-samples">
+            <button onClick={() => audio.preview(false)}>
+              {farm ? 'Послушать Лучика' : 'Послушать голос'}
+            </button>
+            {farm && <button onClick={() => audio.preview(true)}>Послушать Тошу</button>}
+          </div>
+        )}
+        {audio.failed && <small>Голос не отвечает. Выберите другой.</small>}
+      </>
     </>
   )
 }

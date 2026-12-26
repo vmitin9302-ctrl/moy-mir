@@ -1,4 +1,6 @@
 import { useNarration, NarrationSettings } from './Narration'
+import { classicLine, joinSentences, lessonNote } from '../../content/lessons/lessonLines'
+import { LessonModel } from './LessonModel'
 import { useState, useRef, useEffect } from 'react'
 import {
   ArrowRight,
@@ -18,7 +20,12 @@ import Farm from '../character-system/Farm'
 import { harvest } from '../../content/lessons/harvest'
 import { answer, complete, course, restore, start } from './engine'
 import { names, Produce } from './Produce'
-import { loadPreferences, preferencesStorageKey, savePreferences, type Preferences } from './preferences'
+import {
+  loadPreferences,
+  preferencesStorageKey,
+  savePreferences,
+  type Preferences,
+} from './preferences'
 import Graphics from './Graphics'
 import Board from './Board'
 import AAC, { Help } from './AAC'
@@ -110,8 +117,11 @@ function Session({ home, progressKey, profile, onExit, onFinish }: Props & { pro
     } else dialog.current?.close()
   }, [paused])
 
+  const line = classicLine(harvest.id, s.title, instruction, s.kind === 'intro')
+  const replay =
+    s.kind === 'end' ? joinSentences(line, lessonNote(harvest.id, false, true, home)) : line
   const audio = useNarration(
-    note || (done && 'items' in s ? s.praise : s.title + '. ' + instruction),
+    note || (done && 'items' in s ? s.praise : replay),
     paused,
     preferences,
     note.startsWith('Тоша') ? 'tractor' : 'fox',
@@ -218,7 +228,9 @@ function Session({ home, progressKey, profile, onExit, onFinish }: Props & { pro
           reduced={quiet || preferences.theme !== 'normal'}
           onHero={(hero) =>
             tell(
-              harvest.heroes[hero] + ': ' + (s.kind === 'intro' || s.kind === 'end' ? s.praise : s.hint),
+              harvest.heroes[hero] +
+                ': ' +
+                (s.kind === 'intro' || s.kind === 'end' ? s.praise : s.hint),
             )
           }
         />
@@ -227,9 +239,12 @@ function Session({ home, progressKey, profile, onExit, onFinish }: Props & { pro
             <h1 tabIndex={-1} ref={heading}>
               {s.title}
             </h1>
+            {s.kind === 'intro' && <LessonModel id={harvest.id} />}
+            {note && 'items' in s && !done && <div className="mm-task">{instruction}</div>}
             <div role="status" className={done && 'items' in s ? 'mm-good' : ''}>
               {message}
             </div>
+            {s.kind === 'end' && <LessonModel id={harvest.id} home={home} closing />}
             {(simple || difficulty.level === 'guided') && !done && !note && <small>{s.hint}</small>}
           </div>
           {s.kind === 'sort' ? (
@@ -242,7 +257,12 @@ function Session({ home, progressKey, profile, onExit, onFinish }: Props & { pro
               </div>
               <div className="mm-line">
                 {s.groups.map((g, i) => (
-                  <button disabled={done} key={g} data-example={example(i)} onClick={() => choose(i)}>
+                  <button
+                    disabled={done}
+                    key={g}
+                    data-example={example(i)}
+                    onClick={() => choose(i)}
+                  >
                     {g}
                   </button>
                 ))}
@@ -299,7 +319,7 @@ function Session({ home, progressKey, profile, onExit, onFinish }: Props & { pro
       <div className="mm-bar mm-bottom">
         <button
           aria-label={audio.speaking ? 'Остановить озвучку' : 'Повторить инструкцию'}
-          onClick={audio.speaking ? audio.stop : audio.play}
+          onClick={audio.speaking ? audio.stop : () => audio.replay(replay)}
         >
           {audio.speaking ? <Pause /> : <Volume2 />}
           <span>{audio.speaking ? 'Стоп' : 'Слушать'}</span>
@@ -366,7 +386,10 @@ function Session({ home, progressKey, profile, onExit, onFinish }: Props & { pro
           </label>
           <label>
             Скорость речи
-            <select value={rate} onChange={(e) => changePreferences({ rate: Number(e.target.value) })}>
+            <select
+              value={rate}
+              onChange={(e) => changePreferences({ rate: Number(e.target.value) })}
+            >
               <option value="0.65">Медленно</option>
               <option value="0.9">Обычно</option>
               <option value="1.1">Быстрее</option>

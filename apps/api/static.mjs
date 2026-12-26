@@ -10,6 +10,7 @@ const mime = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.webp': 'image/webp',
+  '.bin': 'application/octet-stream',
   '.glb': 'model/gltf-binary',
   '.woff2': 'font/woff2',
   '.woff': 'font/woff',

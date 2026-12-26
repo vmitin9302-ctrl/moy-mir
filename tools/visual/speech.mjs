@@ -31,6 +31,12 @@ await withDemo(async (browser, url) => {
     () => speechSynthesis.getVoices().filter((v) => v.localService && /^ru/i.test(v.lang)).length,
   )
   if (!local) throw Error('Для этой проверки нужен локальный голос с русским языком')
+  await tap('Пауза и настройки')
+  for (const name of ['Голос', 'Голос Тоши']) {
+    const field = page.getByRole('combobox', { name, exact: true })
+    if (await field.count()) await field.selectOption({ index: 1 })
+  }
+  await tap('Продолжить')
   for (const hero of ['fox', 'tractor']) {
     if (hero === 'tractor') await tap('Трактор Тоша')
     for (let take = 1; take <= 2; take++) {

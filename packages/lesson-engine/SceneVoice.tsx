@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Volume2, Square } from 'lucide-react'
+import { claimVoice } from './voiceBus'
 import { wave } from './personal'
 import { audioWord, type SpeechWord } from '../character-system/expression'
 type Props = {
@@ -16,6 +17,11 @@ export default function SceneVoice({ pcm, rate, volume, paused, onPlay, onWord }
   const [failed, warn] = useState(false)
   const ref = useRef<HTMLButtonElement>(null)
   const publish = useRef(onWord)
+  const release = useRef<(() => void) | null>(null)
+  function free() {
+    release.current?.()
+    release.current = null
+  }
   const generation = useRef(0)
   useEffect(() => {
     publish.current = onWord
@@ -27,6 +33,7 @@ export default function SceneVoice({ pcm, rate, volume, paused, onPlay, onWord }
     warn(false)
     const end = () => {
       if (!live) return
+      free()
       generation.current++
       set(false)
       publish.current?.(null)
@@ -64,6 +71,7 @@ export default function SceneVoice({ pcm, rate, volume, paused, onPlay, onWord }
     document.addEventListener('click', stop, true)
     return () => {
       live = false
+      free()
       generation.current++
       publish.current?.(null)
       sound.onplaying = sound.onwaiting = sound.onerror = null
@@ -89,6 +97,12 @@ export default function SceneVoice({ pcm, rate, volume, paused, onPlay, onWord }
           return
         }
         onPlay()
+        release.current = claimVoice(() => {
+          generation.current++
+          sound.pause()
+          set(false)
+          publish.current?.(null)
+        })
         sound.volume = volume
         sound.playbackRate = rate / 0.9
         sound.currentTime = 0
@@ -97,6 +111,7 @@ export default function SceneVoice({ pcm, rate, volume, paused, onPlay, onWord }
         const serial = ++generation.current
         void sound.play().catch((error) => {
           if (generation.current !== serial) return
+          free()
           publish.current?.(null)
           set(false)
           if (error?.name !== 'AbortError') warn(true)

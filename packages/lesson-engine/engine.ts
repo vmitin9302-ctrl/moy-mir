@@ -46,7 +46,10 @@ export function answer(s: Scene, p: Progress, n: number): Progress {
   } else {
     if (!s.items[n] || p.picked.includes(n)) return p
     if (s.kind === 'choose' && s.items[n] !== s.answer) return p
-    if (s.kind === 'pair' && p.picked.length && s.items[n] !== s.items[p.picked[0]]) return p
+    if (s.kind === 'pair') {
+      if (p.picked.length && s.items[n] !== s.items[p.picked[0]]) return p
+      if (!p.picked.length && !s.items.some((item, i) => item === s.items[n] && i !== n)) return p
+    }
   }
   return { ...p, picked: [...p.picked, n] }
 }

@@ -127,6 +127,7 @@ public final class LessonActivity extends Activity {
     if(path.endsWith(".html"))return "text/html";
     if(path.endsWith(".css"))return "text/css";
     if(path.endsWith(".txt"))return "text/plain";
+    if(path.endsWith(".bin"))return "application/octet-stream";
     if(path.endsWith(".glb"))return "model/gltf-binary";
     if(path.endsWith(".wasm"))return "application/wasm";
     if(path.endsWith(".webmanifest"))return "application/manifest+json";

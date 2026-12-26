@@ -20,7 +20,7 @@ for (const file of [
 ]) {
   assert.match(
     file,
-    /^(assets\/)?[a-zA-Z0-9_.-]+\.(webmanifest|txt|js|css|svg|png|webp|woff2?|glb|wasm)$/,
+    /^(assets\/)?[a-zA-Z0-9_.-]+\.(webmanifest|txt|js|css|svg|png|webp|woff2?|glb|wasm|bin)$/,
   )
   copyFileSync(join('apps/web/dist', file), join(site, file))
 }

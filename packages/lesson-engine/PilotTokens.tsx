@@ -1,28 +1,7 @@
 import { toyPic } from '../character-system/worlds'
 import { useId } from 'react'
 
-const icons: Record<string, string> = {
-  '↑': 'Вверх',
-  '↓': 'Вниз',
-  '←': 'Влево',
-  '→': 'Вправо',
-  '●': 'Круг',
-  '■': 'Квадрат',
-  '▲': 'Треугольник',
-  '★': 'Звезда',
-  '◆': 'Ромб',
-  '?': 'Вопросительный знак',
-  '!': 'Восклицательный знак',
-  '.': 'Точка',
-  '○': 'Пустой круг',
-  '□': 'Пустой квадрат',
-  '△': 'Пустой треугольник',
-  '+': 'Плюс',
-  '−': 'Минус',
-  '=': 'Равно',
-  '<': 'Меньше',
-  '>': 'Больше',
-}
+import { icons, pron, symbol } from '../../content/lessons/lessonLines'
 const toys: Record<string, string> = {
   мяч: 'ball',
   мишка: 'bear',
@@ -78,16 +57,6 @@ const colors: Record<string, string[]> = {
   '◆': ['#d9a2fa', '#9054cb', '#6332ac'],
   '★': ['#fff5ac', '#f8b133', '#bd6c13'],
 }
-const symbol = /^[●■▲★◆○□△ ]+$/u
-export function pron(text: string) {
-  if (icons[text]) return icons[text]
-  if (symbol.test(text))
-    return [...text]
-      .filter((t) => t !== ' ')
-      .map((t) => icons[t])
-      .join(', ')
-  return text.replace(/[●■▲★◆○□△←↑↓→]/gu, (c) => ' ' + icons[c] + ' ')
-}
 function Bead({ code }: { code: string }) {
   const id = useId()
   const shape = empty[code] ?? code
@@ -128,6 +97,18 @@ function Hand({ open }: { open: boolean }) {
         )}
       </g>
     </svg>
+  )
+}
+export function Sides({ code }: { code: string }) {
+  return (
+    <span className="pi-sides" aria-hidden>
+      <span data-lit={code !== '→'}>
+        <Hand open />
+      </span>
+      <span data-lit={code !== '←'}>
+        <Hand open />
+      </span>
+    </span>
   )
 }
 function Pizza({ piece }: { piece: string }) {
@@ -171,7 +152,7 @@ export function Token({ text, showArt = true }: { text: string; showArt?: boolea
         {[...text].map((c, i) => (c === ' ' ? <i key={i} /> : <Bead key={i} code={c} />))}
       </span>
     )
-  if (icons[text])
+  if (Object.hasOwn(icons, text))
     return (
       <span className="pi-token" role="img" aria-label={icons[text]}>
         {text}

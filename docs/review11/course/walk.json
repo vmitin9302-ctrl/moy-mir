@@ -1,0 +1,906 @@
+{
+  "browser": "160.0.8195.44",
+  "results": [
+    {
+      "id": "harvest",
+      "school": 8,
+      "home": 6,
+      "actions": 18,
+      "spoken": 2,
+      "layouts": 28,
+      "rejected": 2
+    },
+    {
+      "id": "shapes",
+      "school": 5,
+      "home": 4,
+      "actions": 12,
+      "spoken": 2,
+      "layouts": 18,
+      "rejected": 2
+    },
+    {
+      "id": "habitats",
+      "school": 4,
+      "home": 3,
+      "actions": 9,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "letters",
+      "school": 5,
+      "home": 4,
+      "actions": 11,
+      "spoken": 2,
+      "layouts": 18,
+      "rejected": 2
+    },
+    {
+      "id": "counting",
+      "school": 5,
+      "home": 4,
+      "actions": 11,
+      "spoken": 2,
+      "layouts": 18,
+      "rejected": 2
+    },
+    {
+      "id": "emotions",
+      "school": 6,
+      "home": 5,
+      "actions": 13,
+      "spoken": 2,
+      "layouts": 22,
+      "rejected": 2
+    },
+    {
+      "id": "routine",
+      "school": 5,
+      "home": 4,
+      "actions": 11,
+      "spoken": 2,
+      "layouts": 18,
+      "rejected": 2
+    },
+    {
+      "id": "compare",
+      "school": 5,
+      "home": 4,
+      "actions": 11,
+      "spoken": 2,
+      "layouts": 18,
+      "rejected": 2
+    },
+    {
+      "id": "travel",
+      "school": 5,
+      "home": 4,
+      "actions": 11,
+      "spoken": 2,
+      "layouts": 18,
+      "rejected": 2
+    },
+    {
+      "id": "market",
+      "school": 5,
+      "home": 4,
+      "actions": 11,
+      "spoken": 2,
+      "layouts": 18,
+      "rejected": 2
+    },
+    {
+      "id": "seasons",
+      "school": 5,
+      "home": 4,
+      "actions": 11,
+      "spoken": 2,
+      "layouts": 18,
+      "rejected": 2
+    },
+    {
+      "id": "palette",
+      "school": 5,
+      "home": 4,
+      "actions": 11,
+      "spoken": 2,
+      "layouts": 18,
+      "rejected": 2
+    },
+    {
+      "id": "reef",
+      "school": 5,
+      "home": 4,
+      "actions": 11,
+      "spoken": 2,
+      "layouts": 18,
+      "rejected": 2
+    },
+    {
+      "id": "jetty",
+      "school": 4,
+      "home": 3,
+      "actions": 14,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "lift",
+      "school": 4,
+      "home": 3,
+      "actions": 15,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "ducklings",
+      "school": 4,
+      "home": 3,
+      "actions": 13,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "banquet",
+      "school": 4,
+      "home": 3,
+      "actions": 14,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "measure",
+      "school": 4,
+      "home": 3,
+      "actions": 11,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "podium",
+      "school": 4,
+      "home": 3,
+      "actions": 13,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "cargo",
+      "school": 4,
+      "home": 3,
+      "actions": 11,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "pizza",
+      "school": 4,
+      "home": 3,
+      "actions": 11,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "vowels",
+      "school": 4,
+      "home": 3,
+      "actions": 16,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "syllable",
+      "school": 4,
+      "home": 3,
+      "actions": 11,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "wagon",
+      "school": 4,
+      "home": 3,
+      "actions": 13,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "tail",
+      "school": 4,
+      "home": 3,
+      "actions": 15,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "swap",
+      "school": 4,
+      "home": 3,
+      "actions": 13,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "sign",
+      "school": 4,
+      "home": 3,
+      "actions": 14,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "rhymes",
+      "school": 4,
+      "home": 3,
+      "actions": 13,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "names",
+      "school": 4,
+      "home": 3,
+      "actions": 18,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "spaceword",
+      "school": 4,
+      "home": 3,
+      "actions": 14,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "note",
+      "school": 4,
+      "home": 3,
+      "actions": 11,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "dots",
+      "school": 4,
+      "home": 3,
+      "actions": 15,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "verbs",
+      "school": 4,
+      "home": 3,
+      "actions": 16,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "taste",
+      "school": 4,
+      "home": 3,
+      "actions": 15,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "many",
+      "school": 4,
+      "home": 3,
+      "actions": 15,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "reverse",
+      "school": 4,
+      "home": 3,
+      "actions": 16,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "question",
+      "school": 4,
+      "home": 3,
+      "actions": 15,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "cause",
+      "school": 4,
+      "home": 3,
+      "actions": 13,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "retell",
+      "school": 4,
+      "home": 3,
+      "actions": 17,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "small",
+      "school": 4,
+      "home": 3,
+      "actions": 16,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "category",
+      "school": 4,
+      "home": 3,
+      "actions": 13,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "sprout",
+      "school": 4,
+      "home": 3,
+      "actions": 17,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "rain",
+      "school": 4,
+      "home": 3,
+      "actions": 13,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "birds",
+      "school": 4,
+      "home": 3,
+      "actions": 11,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "spacewalk",
+      "school": 4,
+      "home": 3,
+      "actions": 13,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "materials",
+      "school": 4,
+      "home": 3,
+      "actions": 13,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "helpers",
+      "school": 4,
+      "home": 3,
+      "actions": 15,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "tracks",
+      "school": 4,
+      "home": 3,
+      "actions": 9,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "machine",
+      "school": 4,
+      "home": 3,
+      "actions": 17,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "bridges",
+      "school": 4,
+      "home": 3,
+      "actions": 15,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "locker",
+      "school": 4,
+      "home": 3,
+      "actions": 11,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "rules",
+      "school": 4,
+      "home": 3,
+      "actions": 11,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "chain",
+      "school": 4,
+      "home": 3,
+      "actions": 13,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "mirror",
+      "school": 4,
+      "home": 3,
+      "actions": 18,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "orders",
+      "school": 4,
+      "home": 3,
+      "actions": 19,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "matrix",
+      "school": 4,
+      "home": 3,
+      "actions": 15,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "why",
+      "school": 4,
+      "home": 3,
+      "actions": 12,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "stash",
+      "school": 4,
+      "home": 3,
+      "actions": 8,
+      "spoken": 2,
+      "layouts": 21,
+      "rejected": 2
+    },
+    {
+      "id": "echo",
+      "school": 4,
+      "home": 3,
+      "actions": 20,
+      "spoken": 2,
+      "layouts": 21,
+      "rejected": 2
+    },
+    {
+      "id": "search",
+      "school": 4,
+      "home": 3,
+      "actions": 11,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "errands",
+      "school": 4,
+      "home": 3,
+      "actions": 11,
+      "spoken": 2,
+      "layouts": 21,
+      "rejected": 2
+    },
+    {
+      "id": "places",
+      "school": 4,
+      "home": 3,
+      "actions": 10,
+      "spoken": 2,
+      "layouts": 21,
+      "rejected": 2
+    },
+    {
+      "id": "switch",
+      "school": 4,
+      "home": 3,
+      "actions": 12,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "reversecode",
+      "school": 4,
+      "home": 3,
+      "actions": 22,
+      "spoken": 2,
+      "layouts": 21,
+      "rejected": 2
+    },
+    {
+      "id": "editor",
+      "school": 4,
+      "home": 3,
+      "actions": 12,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "body",
+      "school": 4,
+      "home": 3,
+      "actions": 13,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "cloud",
+      "school": 4,
+      "home": 3,
+      "actions": 9,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "spark",
+      "school": 4,
+      "home": 3,
+      "actions": 7,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "storm",
+      "school": 4,
+      "home": 3,
+      "actions": 11,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "newday",
+      "school": 4,
+      "home": 3,
+      "actions": 9,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "scale",
+      "school": 4,
+      "home": 3,
+      "actions": 11,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "twofeelings",
+      "school": 4,
+      "home": 3,
+      "actions": 12,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "hello",
+      "school": 4,
+      "home": 3,
+      "actions": 13,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "queue",
+      "school": 4,
+      "home": 3,
+      "actions": 11,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "ask",
+      "school": 4,
+      "home": 3,
+      "actions": 9,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "stop",
+      "school": 4,
+      "home": 3,
+      "actions": 9,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "invite",
+      "school": 4,
+      "home": 3,
+      "actions": 9,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "repair",
+      "school": 4,
+      "home": 3,
+      "actions": 11,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "together",
+      "school": 4,
+      "home": 3,
+      "actions": 13,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "listen",
+      "school": 4,
+      "home": 3,
+      "actions": 11,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "desk",
+      "school": 4,
+      "home": 3,
+      "actions": 15,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "laundry",
+      "school": 4,
+      "home": 3,
+      "actions": 15,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "clock",
+      "school": 4,
+      "home": 3,
+      "actions": 15,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "table",
+      "school": 4,
+      "home": 3,
+      "actions": 15,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "packing",
+      "school": 4,
+      "home": 3,
+      "actions": 14,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "clean",
+      "school": 4,
+      "home": 3,
+      "actions": 13,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "shopping",
+      "school": 4,
+      "home": 3,
+      "actions": 12,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "street",
+      "school": 4,
+      "home": 3,
+      "actions": 11,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "lost",
+      "school": 4,
+      "home": 3,
+      "actions": 11,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "hot",
+      "school": 4,
+      "home": 3,
+      "actions": 13,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "water",
+      "school": 4,
+      "home": 3,
+      "actions": 11,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "secret",
+      "school": 4,
+      "home": 3,
+      "actions": 11,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "mystery",
+      "school": 4,
+      "home": 3,
+      "actions": 12,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "mosaic",
+      "school": 4,
+      "home": 3,
+      "actions": 20,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "story",
+      "school": 4,
+      "home": 3,
+      "actions": 15,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "beat",
+      "school": 4,
+      "home": 3,
+      "actions": 26,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "hands",
+      "school": 4,
+      "home": 3,
+      "actions": 12,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "trail",
+      "school": 4,
+      "home": 3,
+      "actions": 22,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "dance",
+      "school": 4,
+      "home": 3,
+      "actions": 18,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    },
+    {
+      "id": "both",
+      "school": 4,
+      "home": 3,
+      "actions": 18,
+      "spoken": 2,
+      "layouts": 14,
+      "rejected": 2
+    }
+  ],
+  "errors": []
+}

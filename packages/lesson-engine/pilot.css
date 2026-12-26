@@ -386,3 +386,87 @@
     min-width: min(8em, 100%);
   }
 }
+
+.pilot .pi-sides {
+  display: inline-flex;
+  gap: 0.1em;
+  margin-right: 0.2em;
+}
+.pi-sides [data-lit='false'] {
+  opacity: 0.32;
+  filter: grayscale(1);
+}
+.pi-sides svg {
+  display: block;
+  width: 1.6em;
+  height: 1.7em;
+}
+.pi-sides > :first-child {
+  transform: scaleX(-1);
+}
+.pilot .pi-trail > :is(button:not(.farm-hit), span) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: max(50px, 2.5em, var(--target, 0px));
+  height: max(50px, 2.5em, var(--target, 0px));
+  min-width: 0;
+  min-height: 0;
+  padding: 0.1em;
+}
+.pilot .pi-trail button:not(.farm-hit) {
+  background: var(--paper);
+  border: 0.12em dashed var(--sea);
+  color: var(--ink);
+}
+.pilot .pi-trail button:enabled:not(.farm-hit) {
+  background: var(--picked);
+  border-style: solid;
+}
+.pilot .pi-trail [data-visited='true'] {
+  color: var(--sea);
+  background: var(--picked);
+}
+.pilot[data-id='measure'] .pi-beads {
+  gap: 0;
+  flex-wrap: nowrap;
+}
+.pilot[data-id='measure'] .pi-beads i {
+  width: 0.6em;
+}
+.pilot[data-id='measure'] .pi-beads svg + svg {
+  margin-left: -0.145em;
+}
+.pilot[data-id='search'] .pi-beads {
+  flex-wrap: nowrap;
+}
+.pilot[data-id='search'] .pi-beads svg {
+  width: min(1.25em, 7.2vw);
+}
+.pilot .pi-cue span {
+  max-width: 100%;
+}
+.pilot .pi-feedback:empty {
+  display: none;
+}
+
+/* Four directions fit on a single row even on a phone. Keep the markers
+   and the controls together so a learner can finish without losing the grid. */
+@media (max-width: 750px) {
+  .mm-lesson.pilot .pi-stage[data-kind='grid'] .pi-choices:has(button:nth-child(4)) button {
+    flex-basis: 18%;
+    min-width: 48px;
+  }
+  .pilot .pi-stage[data-kind='grid'] .pi-card {
+    gap: 0.42em;
+  }
+  .pilot .pi-stage[data-kind='grid'] .pilot-sky {
+    min-height: max(162px, 23dvh);
+  }
+}
+@media (min-width: 751px) and (max-height: 830px) {
+  .pilot .pi-stage[data-kind='grid'] .pi-card {
+    padding-block: 0.55em 0.4em;
+    gap: 0.38em;
+  }
+}

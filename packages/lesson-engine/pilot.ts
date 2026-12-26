@@ -1,5 +1,5 @@
 import type { Step, Story } from '../../content/lessons/steps'
-export type State = { index: number; picks: string[]; hidden: boolean }
+export type State = { index: number; picks: string[]; hidden: boolean; round?: number }
 export type Level = 'guided' | 'normal' | 'challenge'
 export const fresh = (index = 0): State => ({ index, picks: [], hidden: false })
 export function program(story: Story, home: boolean) {
@@ -21,14 +21,18 @@ export function possible(s: Step, p: State) {
   }
 }
 export function tap(s: Step, p: State, tile: string): State {
-  if ((s.kind === 'recall' && !p.hidden) || !s.tiles.includes(tile) || !possible(s, p).includes(tile))
+  if (
+    (s.kind === 'recall' && !p.hidden) ||
+    !s.tiles.includes(tile) ||
+    !possible(s, p).includes(tile)
+  )
     return p
   return { ...p, picks: [...p.picks, tile] }
 }
 export function restore(story: Step[], raw: string | null) {
   if (raw)
     try {
-      const { index, picks, hidden } = JSON.parse(raw)
+      const { index, picks, hidden, round } = JSON.parse(raw)
       if (
         !Number.isInteger(index) ||
         !story[index] ||
@@ -40,7 +44,8 @@ export function restore(story: Step[], raw: string | null) {
       const s = story[index]
       if (s.kind !== 'recall' && hidden) return fresh()
       // A learner can peek at the model again after part of a sequence.
-      const p = { ...fresh(index), hidden: s.kind === 'recall' }
+      const p: State = { ...fresh(index), hidden: s.kind === 'recall' }
+      if (Number.isSafeInteger(round) && round > 0 && round < 2 ** 32) p.round = round
       const result = picks.reduce((prev, tile) => tap(s, prev, tile), p)
       if (result.picks.length === picks.length)
         return { ...result, hidden: complete(s, result) && s.kind === 'recall' ? true : hidden }
@@ -50,7 +55,7 @@ export function restore(story: Step[], raw: string | null) {
 export function arrangement(s: Step, p: State, level: Level, round: number) {
   const choices = (s.pages?.[Math.min(p.picks.length, s.slots - 1)] ?? s.tiles).slice()
   // Deterministic so that a restored activity keeps the same button positions.
-  let seed = round + 12345
+  let seed = (p.round ?? round) + 12345
   for (const c of s.task) seed = (Math.imul(seed, 31) + c.charCodeAt(0)) >>> 0
   for (let i = choices.length - 1; i > 0; i--) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
@@ -61,6 +66,12 @@ export function arrangement(s: Step, p: State, level: Level, round: number) {
   const others = choices.filter((c) => !s.answers.includes(c))
   return choices.filter((c) => s.answers.includes(c) || others[0] === c)
 }
+export function trailCells(s: Step) {
+  return s.answers.map((_, i) => position(s, { ...fresh(), picks: s.answers.slice(0, i + 1) }))
+}
 export function position(s: Step, p: State) {
-  return p.picks.reduce((n, v) => n + ({ '↑': -3, '↓': 3, '←': -1, '→': 1 }[v] ?? 0), Number(s.cue[0]))
+  return p.picks.reduce(
+    (n, v) => n + ({ '↑': -3, '↓': 3, '←': -1, '→': 1 }[v] ?? 0),
+    Number(s.cue[0]),
+  )
 }

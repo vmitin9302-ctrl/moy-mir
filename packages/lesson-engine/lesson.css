@@ -526,3 +526,56 @@
     translate: none;
   }
 }
+
+/* A worked example and a closing takeaway, outside the answer controls. */
+.mm-lesson .mm-model {
+  display: flex;
+  gap: 0.48em;
+  align-items: center;
+  max-width: min(100%, 58em);
+  font-size: max(16px, 0.88em);
+  font-weight: 650;
+  line-height: 1.27;
+  text-align: left;
+  border-radius: 0.82em;
+  padding: 0.36em 0.7em;
+  background: #e5f5ef;
+  color: #174f51;
+}
+.mm-model > svg {
+  flex: none;
+  width: 1.27em;
+  height: 1.27em;
+}
+.mm-model > span > strong {
+  font-weight: 900;
+}
+.mm-lesson .mm-review {
+  background: #fff1cd;
+  color: #60431f;
+}
+.mm-lesson[data-theme='contrast'] .mm-model {
+  color: #fff;
+  background: #102333;
+  border: 2px solid currentColor;
+}
+.mm-lesson[data-theme='calm'] .mm-model {
+  color: #29433c;
+  background: #e4eee9;
+}
+.farm-prompt .mm-model {
+  margin-block: 0.4em;
+}
+.mm-lesson .mm-task {
+  font-weight: 800;
+}
+
+.mm-example-label {
+  display: inline-block;
+  padding: 0.02em 0.45em;
+  margin-inline: 0.14em;
+  border: 1px solid currentColor;
+  border-radius: 0.7em;
+  font-size: 0.9em;
+  font-weight: 850;
+}

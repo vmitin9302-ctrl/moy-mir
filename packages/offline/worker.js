@@ -8,7 +8,8 @@ const allow = new Set(resources)
 // All stories have lightweight illustrations even before the optional full download.
 const boot = resources.filter(
   (path) =>
-    !path.endsWith('.glb') ||
+    (!path.endsWith('.glb') && !path.endsWith('.bin')) ||
+    /\/voice-(urgent|sample)-/.test(path) ||
     /\/(luchik|tosha|poppy|catfish|house|juice|smoke|bridge|cheese|em|es|de)\.web-/.test(path),
 )
 self.addEventListener('install', (event) => {

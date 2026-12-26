@@ -1,14 +1,16 @@
-import { PersonalCards, photoUrl, wave, packagedSets, demoSets } from './personal'
+import { useCardVoice } from './AACVoice'
+import { PersonalCards, photoUrl, packagedSets, demoSets } from './personal'
 import {
   byId,
   dictionary,
+  essential,
   findCards,
   groupNames,
   vocabulary,
   type Picture,
 } from '../contracts/communication'
 import { AACPicture } from './AACPicture'
-import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import {
   BookOpen,
@@ -100,7 +102,7 @@ export const topics: typeof groups = [
     name: 'На уроке',
     cards: [
       ['читать', BookOpen],
-      ['писать', Pencil],
+      ['писать в тетради', Pencil],
       ['считать', Calculator],
       ['вырезать', Scissors],
       ['слушать', Ear],
@@ -163,68 +165,109 @@ export default function AAC(props: Props) {
   return <Cards key={profile} {...props} storage={profile ? profile + ':aac' : ''} />
 }
 
-// Put the request above (and outside) the lesson's own pause dialog. Nothing is
-// sent over the network; the learner shows the card to the adult beside them.
-export function Help({ pause, rate = 0.9, volume = 0.7, voice }: Props & { pause?: () => void }) {
+type Favorite = { phrase: string; cardId: number | null }
+
+function QuickIcon({ value }: { value: string }) {
+  const picture = cardByText.get(value)
+  return picture ? <AACPicture card={picture} /> : <Check aria-hidden className="aac-yes" />
+}
+
+function QuickPanel({
+  audio,
+  large,
+  request,
+  close,
+  ...speech
+}: Flags & Props & { request?: boolean; close: () => void }) {
   const panel = useRef<HTMLDialogElement>(null)
-  const profile = useContext(AACProfile)
-  const speech = useRef<SpeechSynthesisUtterance | null>(null)
-  function stop() {
-    if (speech.current) {
-      window.speechSynthesis?.cancel()
-      speech.current = null
-    }
-  }
-  useEffect(() => stop, [])
-  function request() {
-    if (pause) flushSync(pause)
+  const [line, show] = useState<string>(request ? 'Помоги мне, пожалуйста' : '')
+  const { silent, say, stop } = useCardVoice(speech)
+  useLayoutEffect(() => {
     panel.current?.showModal()
-    const flags = readFlags(profile ? profile + ':aac' : '')
-    if (!flags.audio) return
-    try {
-      const synth = window.speechSynthesis
-      const voices = synth?.getVoices().filter((v) => v.localService && /^ru(?:-|_|$)/i.test(v.lang))
-      const local = voices?.find((v) => v.voiceURI === voice) ?? voices?.[0]
-      if (!local) return
-      const line = new SpeechSynthesisUtterance('Помоги мне, пожалуйста.')
-      line.voice = local
-      line.lang = local.lang
-      line.rate = rate
-      line.volume = volume
-      speech.current = line
-      line.onend = line.onerror = () => {
-        if (speech.current === line) speech.current = null
-      }
-      synth.cancel()
-      synth.speak(line)
-    } catch {
+    if (audio && request) say('Помоги мне, пожалуйста.', true)
+    return () => {
       stop()
     }
-  }
+  }, [])
+  return createPortal(
+    <dialog
+      ref={panel}
+      className="aac-request"
+      data-large={large}
+      aria-label={request ? 'Просьба о помощи' : 'Быстрые фразы'}
+      onCancel={(event) => event.stopPropagation()}
+      onClose={(event) => {
+        event.stopPropagation()
+        stop()
+        close()
+      }}
+    >
+      <div className="aac-request-top">
+        <div>
+          <strong role="status" aria-atomic="true">
+            {line || 'Что сказать?'}
+          </strong>
+          <small>
+            {silent ? 'Нет озвучки. Покажи текст взрослому.' : 'Покажи эту карточку взрослому рядом.'}
+          </small>
+        </div>
+        <button type="button" aria-label="Закрыть" onClick={() => panel.current?.close()}>
+          <X aria-hidden />
+        </button>
+      </div>
+      <div className="aac-priority" role="group" aria-label="Быстрые фразы">
+        {essential.map((value) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={line === value}
+            onClick={() => {
+              show(value)
+              if (audio) say(value, true)
+            }}
+          >
+            <QuickIcon value={value} />
+            {value}
+          </button>
+        ))}
+        <button
+          type="button"
+          className="aac-again"
+          aria-label="Повторить быструю фразу"
+          disabled={!line || !audio}
+          onClick={() => say(line === 'Помоги мне, пожалуйста' ? line + '.' : line, true)}
+        >
+          <Volume2 aria-hidden />
+          Повтор
+        </button>
+      </div>
+    </dialog>,
+    document.body,
+  )
+}
+
+// A visible request is local to this screen. It does not notify an absent adult.
+export function Help({ pause, ...speech }: Props & { pause?: () => void }) {
+  const profile = useContext(AACProfile)
+  const [open, set] = useState<{ profile: string; flags: Flags }>()
   return (
     <>
       <button
         className="aac-help"
         type="button"
         aria-label="Позвать взрослого"
-        title="Позвать взрослого"
-        onClick={request}
+        title="Позвать взрослого и показать быстрые фразы"
+        onClick={() => {
+          if (pause) flushSync(pause)
+          set({ profile, flags: readFlags(profile ? profile + ':aac' : '') })
+        }}
       >
         <HandHelping aria-hidden />
         <span>Помощь</span>
       </button>
-      {typeof document !== 'undefined' &&
-        createPortal(
-          <dialog ref={panel} className="aac-request" aria-label="Просьба о помощи" onClose={stop}>
-            <HandHelping aria-hidden />
-            <strong role="status">Помоги мне, пожалуйста</strong>
-            <p>Покажи эту карточку взрослому рядом.</p>
-            <button type="button" onClick={() => panel.current?.close()}>
-              Закрыть
-            </button>
-          </dialog>,
-          document.body,
-        )}
+      {open && open.profile === profile && (
+        <QuickPanel {...speech} {...open.flags} request close={() => set(undefined)} />
+      )}
     </>
   )
 }
@@ -235,17 +278,17 @@ function Cards({ rate = 0.9, volume = 0.7, voice = '', onOpen, storage }: Props 
   const sets = packagedSets.get(personal) ?? demoSets.get(profile) ?? []
   const [category, chooseCategory] = useState('')
   const [query, search] = useState('')
-  const player = useRef<HTMLAudioElement | null>(null)
-  const current = useRef<number | null>(null)
+  const [fast, priority] = useState(false)
+  const [current, selectedCard] = useState<number | null>(null)
   const panel = useRef<HTMLDialogElement>(null)
   const [phrase, show] = useState('')
   const [mode, setMode] = useState<Mode>('quick')
   const [start, setStart] = useState('')
   const [topic, setTopic] = useState(topics[0])
-  const [favorites, save] = useState<string[]>([])
+  const [favorites, save] = useState<Favorite[]>([])
   const [{ audio, large }, setFlags] = useState(() => readFlags(storage))
-  const [silent, fallback] = useState(false)
-  const utterance = useRef<SpeechSynthesisUtterance | null>(null)
+  const { say, stop, silent } = useCardVoice({ rate, volume, voice })
+  const matches = mode === 'dictionary' ? findCards(category, query) : []
 
   function configure(flags: Flags) {
     setFlags(flags)
@@ -258,62 +301,15 @@ function Cards({ rate = 0.9, volume = 0.7, voice = '', onOpen, storage }: Props 
     }
   }
 
-  function stop() {
-    if (player.current) {
-      player.current.pause()
-      player.current = null
-    }
-    if (utterance.current) {
-      utterance.current.onerror = null
-      utterance.current.onend = null
-      window.speechSynthesis?.cancel()
-      utterance.current = null
-    }
-  }
-  useEffect(() => stop, [])
   function select(message: string, speak = true, cardId: number | null = null) {
-    current.current = cardId
+    selectedCard(cardId)
     show(message)
-    stop()
-    fallback(false)
-    if (!audio || !message || !speak) return
-    try {
-      const clip = personal.find((c) => c.id === cardId)?.pcm
-      if (clip) {
-        const audio = new Audio(wave(clip))
-        audio.volume = volume
-        player.current = audio
-        void audio.play().catch(() => {
-          if (player.current === audio) fallback(true)
-        })
-        return
-      }
-      const synth = window.speechSynthesis
-      const voices = synth?.getVoices().filter((v) => v.localService && /^ru(?:-|_|$)/i.test(v.lang))
-      const local = voices?.find((v) => v.voiceURI === voice) ?? voices?.[0]
-      if (!local) {
-        fallback(true)
-        return
-      }
-      const speech = new SpeechSynthesisUtterance(message)
-      utterance.current = speech
-      speech.voice = local
-      speech.lang = local.lang
-      speech.rate = rate
-      speech.volume = volume
-      speech.onend = () => {
-        utterance.current = null
-      }
-      speech.onerror = () => {
-        utterance.current = null
-        fallback(true)
-      }
-      synth.cancel()
-      synth.speak(speech)
-    } catch {
-      utterance.current = null
-      fallback(true)
-    }
+    const recording = personal.find((c) => c.id === cardId)?.pcm
+    const prepared =
+      cardId === null &&
+      mode !== 'build' &&
+      (cardByText.has(message) || message === 'Да' || message === 'Ещё')
+    say(audio && speak ? message : '', prepared, recording)
   }
 
   function reset(next: Mode) {
@@ -325,7 +321,7 @@ function Cards({ rate = 0.9, volume = 0.7, voice = '', onOpen, storage }: Props 
     search('')
     if (panel.current) panel.current.scrollTop = 0
   }
-  const saved = favorites.includes(phrase)
+  const saved = favorites.find((entry) => entry.phrase === phrase && entry.cardId === current)
   const partial = !!start && start === phrase
   function pictures(items: Picture[]) {
     return (
@@ -357,13 +353,7 @@ function Cards({ rate = 0.9, volume = 0.7, voice = '', onOpen, storage }: Props 
               aria-pressed={prefix ? start === message : phrase === result}
               onClick={() => {
                 if (prefix) setStart(message)
-                select(
-                  result,
-                  !prefix,
-                  mode === 'saved'
-                    ? (personal.find((card) => card.phrase === result)?.id ?? null)
-                    : null,
-                )
+                select(result, !prefix)
               }}
             >
               {cardByText.has(message) ? (
@@ -400,50 +390,85 @@ function Cards({ rate = 0.9, volume = 0.7, voice = '', onOpen, storage }: Props 
         onCancel={(e) => e.stopPropagation()}
         onClose={(e) => {
           e.stopPropagation()
+          priority(false)
           reset('quick')
         }}
       >
+        {fast && (
+          <QuickPanel
+            rate={rate}
+            voice={voice}
+            volume={volume}
+            audio={audio}
+            large={large}
+            close={() => priority(false)}
+          />
+        )}
         <div className="mm-aac-top">
           <div>
+            <button
+              type="button"
+              className="aac-priority-button"
+              aria-label="Быстрые фразы"
+              aria-haspopup="dialog"
+              onClick={() => {
+                stop()
+                priority(true)
+              }}
+            >
+              <HandHelping aria-hidden /> <span>Сказать</span>
+            </button>
             <button
               aria-label="Озвучивать карточки"
               aria-pressed={audio}
               onClick={() => {
                 stop()
                 configure({ audio: !audio, large })
-                fallback(false)
+                say('', false)
               }}
             >
-              {audio ? <Volume2 /> : <VolumeX />}Звук
+              {audio ? <Volume2 /> : <VolumeX />}
+              <span>Звук</span>
             </button>
-            <button aria-pressed={large} onClick={() => configure({ audio, large: !large })}>
-              Крупнее
+            <button
+              aria-pressed={large}
+              aria-label="Крупнее"
+              onClick={() => configure({ audio, large: !large })}
+            >
+              <span aria-hidden="true" className="aac-zoom">
+                А+
+              </span>
+              <span>Крупнее</span>
             </button>
             <button aria-label="Закрыть карточки" onClick={() => panel.current?.close()}>
               <X />
             </button>
           </div>
           <div className="aac-phrase">
-            <div role="status" aria-atomic="true">
-              <strong>
+            <div className="aac-message">
+              <strong role="status" aria-atomic="true">
                 {phrase || (mode === 'build' ? 'Выбери начало фразы' : 'Что ты хочешь сказать?')}
               </strong>
-              {silent && <small>Нет озвучки. Покажи текст взрослому.</small>}
+              {silent && <small aria-live="polite">Нет озвучки. Покажи текст взрослому.</small>}
             </div>
             <div>
               <button
                 aria-label="Сказать ещё раз"
                 disabled={!phrase || !audio}
-                onClick={() => select(phrase, true, current.current)}
+                onClick={() => select(phrase, true, current)}
               >
                 <Volume2 />
               </button>
               <button
                 aria-label={saved ? 'Убрать из избранного' : 'Добавить в избранное'}
                 disabled={!phrase || partial}
-                aria-pressed={saved}
+                aria-pressed={!!saved}
                 onClick={() =>
-                  save(saved ? favorites.filter((x) => x !== phrase) : [phrase, ...favorites])
+                  save(
+                    saved
+                      ? favorites.filter((x) => x !== saved)
+                      : [{ phrase, cardId: current }, ...favorites],
+                  )
                 }
               >
                 <Star fill={saved ? 'currentColor' : 'none'} />
@@ -531,8 +556,8 @@ function Cards({ rate = 0.9, volume = 0.7, voice = '', onOpen, storage }: Props 
                     </button>
                   ))}
                 </div>
-              ) : findCards(category, query).length ? (
-                pictures(findCards(category, query))
+              ) : matches.length ? (
+                pictures(matches)
               ) : (
                 <p>Нет подходящих карточек. Попробуй другое слово.</p>
               )}
@@ -555,7 +580,7 @@ function Cards({ rate = 0.9, volume = 0.7, voice = '', onOpen, storage }: Props 
                 {personal.map((card) => (
                   <button
                     key={card.id}
-                    aria-pressed={current.current === card.id}
+                    aria-pressed={current === card.id}
                     onClick={() => select(card.phrase, true, card.id)}
                   >
                     {card.photo ? (
@@ -570,13 +595,37 @@ function Cards({ rate = 0.9, volume = 0.7, voice = '', onOpen, storage }: Props 
               </div>
             </section>
           )}
-          {mode === 'quick' &&
-            groups.map(({ name, cards }) => (
-              <section key={name}>
-                <h2>{name}</h2>
-                {grid(cards)}
+          {mode === 'quick' && (
+            <>
+              <section>
+                <h2>Быстрые фразы</h2>
+                <div className="aac-essentials">
+                  {essential.map((value) => (
+                    <button
+                      type="button"
+                      key={value}
+                      aria-pressed={phrase === value}
+                      onClick={() => select(value)}
+                    >
+                      <QuickIcon value={value} />
+                      {value}
+                    </button>
+                  ))}
+                </div>
               </section>
-            ))}
+              {groups.map(({ name, cards }) => {
+                const extra = cards.filter(([text]) => !essential.some((value) => value === text))
+                return (
+                  extra.length > 0 && (
+                    <section key={name}>
+                      <h2>{name}</h2>
+                      {grid(extra)}
+                    </section>
+                  )
+                )
+              })}
+            </>
+          )}
           {mode === 'build' && (
             <>
               <section>
@@ -600,15 +649,36 @@ function Cards({ rate = 0.9, volume = 0.7, voice = '', onOpen, storage }: Props 
             <section>
               <h2>Избранное на время урока</h2>
               {!favorites.length && <p>Выбери фразу и нажми звёздочку рядом с ней.</p>}
-              {grid(
-                favorites.map((text) => [
-                  text,
-                  groups
-                    .concat(topics)
-                    .flatMap((g) => g.cards)
-                    .find(([value]) => text === value || text.endsWith(' ' + value))?.[1] ?? Star,
-                ]),
-              )}
+              <div>
+                {favorites.map(({ phrase: text, cardId }) => {
+                  const card = personal.find((item) => item.id === cardId)
+                  const picture = cardByText.get(text)
+                  const Icon =
+                    groups
+                      .concat(topics)
+                      .flatMap((g) => g.cards)
+                      .find(([value]) => text === value || text.endsWith(' ' + value))?.[1] ?? Star
+                  return (
+                    <button
+                      type="button"
+                      key={String(cardId) + ':' + text}
+                      aria-pressed={phrase === text && current === cardId}
+                      aria-label={card ? text + ' · моя карточка' : text}
+                      onClick={() => select(text, true, cardId)}
+                    >
+                      {card?.photo ? (
+                        <img className="aac-photo" src={photoUrl(card.photo)} alt="" />
+                      ) : picture ? (
+                        <AACPicture card={picture} />
+                      ) : (
+                        <Icon aria-hidden />
+                      )}
+                      {text}
+                      {card && <small>Моя карточка</small>}
+                    </button>
+                  )
+                })}
+              </div>
             </section>
           )}
         </div>

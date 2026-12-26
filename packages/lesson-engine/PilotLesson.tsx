@@ -15,11 +15,24 @@ import {
 } from 'lucide-react'
 import { heroes, library, type LibraryItem } from '../../content/lessons/library'
 import { stories } from '../../content/lessons/stories'
-import { Token, pron, illustrated } from './PilotTokens'
+import { Token, Sides, illustrated } from './PilotTokens'
+import {
+  joinSentences,
+  lessonNote,
+  promptLine,
+  sayToken,
+  spot,
+} from '../../content/lessons/lessonLines'
+import { LessonModel } from './LessonModel'
 import type { Step } from '../../content/lessons/steps'
 import PilotWorld from '../character-system/PilotWorld'
 import { useNarration, NarrationSettings } from './Narration'
-import { loadPreferences, preferencesStorageKey, savePreferences, type Preferences } from './preferences'
+import {
+  loadPreferences,
+  preferencesStorageKey,
+  savePreferences,
+  type Preferences,
+} from './preferences'
 import Graphics from './Graphics'
 import Board from './Board'
 import AAC, { Help } from './AAC'
@@ -33,6 +46,7 @@ import {
   possible,
   program,
   position,
+  trailCells,
   type State,
 } from './pilot'
 import './lesson.css'
@@ -68,16 +82,19 @@ export default function PilotLesson(props: Props) {
   )
 }
 
-function spot(n: number) {
-  return 'строка ' + (Math.floor(n / 3) + 1) + ', столбец ' + ((n % 3) + 1)
-}
-function cueLine(value: string) {
-  return value
-    .split(' ')
-    .map((piece) => (piece === '?' ? 'пропуск' : pron(piece)))
-    .join(' ')
-}
-function Cue({ s, p, hidden }: { s: Step; p: State; hidden: boolean }) {
+function Cue({
+  id,
+  s,
+  p,
+  hidden,
+  select,
+}: {
+  id: string
+  s: Step
+  p: State
+  hidden: boolean
+  select: (value: string) => void
+}) {
   // Keep columns aligned, including when the text is enlarged.
   if (s.cue.every((row) => /^[123?] [123?] [123?]$/.test(row))) {
     let slot = 0
@@ -107,6 +124,39 @@ function Cue({ s, p, hidden }: { s: Step; p: State; hidden: boolean }) {
   }
   if (s.kind === 'grid') {
     const cell = position(s, p)
+    if (id === 'trail') {
+      const marks = trailCells(s)
+      return (
+        <div className="pi-grid pi-trail" role="group" aria-label={'Дорожка. Сейчас ' + spot(cell)}>
+          {Array.from({ length: 9 }, (_, i) => {
+            const index = marks.indexOf(i)
+            if (i === cell)
+              return (
+                <span key={i} data-current="true">
+                  <Token text="●" />
+                </span>
+              )
+            if (index < p.picks.length)
+              return (
+                <span key={i} data-visited={index >= 0}>
+                  {index >= 0 && <Check aria-hidden />}
+                </span>
+              )
+            return (
+              <button
+                key={i}
+                data-marker={index + 1}
+                aria-label={'Метка ' + (index + 1) + ', ' + spot(i)}
+                disabled={index !== p.picks.length}
+                onClick={() => select(s.answers[index])}
+              >
+                {i === +s.cue[1] ? <Token text="★" /> : index + 1}
+              </button>
+            )
+          })}
+        </div>
+      )
+    }
     return (
       <div
         className="pi-grid"
@@ -135,6 +185,7 @@ function Cue({ s, p, hidden }: { s: Step; p: State; hidden: boolean }) {
             '?'
           ) : (
             <>
+              {id === 'both' && ['←', '→', '↔'].includes(c) && <Sides code={c} />}
               {c === '?' ? <span aria-label="Пропуск">?</span> : <Token text={c} />}
               {s.kind === 'match' && p.picks[i] && <b> → {p.picks[i]}</b>}
             </>
@@ -161,7 +212,7 @@ function Session({
     }
   })
   const [paused, pause] = useState(false)
-  const [round, restart] = useState(0)
+  const round = p.round ?? 0
   const [feedback, tell] = useState('')
   const [error, warn] = useState(false)
   const [media] = useState(() => matchMedia('(prefers-reduced-motion: reduce)'))
@@ -181,14 +232,6 @@ function Session({
   const memory = s.kind === 'recall'
   const hidden = p.hidden && !done
   const preview = memory && !p.hidden
-  const cue = hidden
-    ? ''
-    : s.kind === 'grid'
-      ? 'Сейчас ' + spot(position(s, p)) + '. Цель — ' + spot(+s.cue[1])
-      : s.cue.map(cueLine).join(', ')
-  const task = preview ? 'Запомни образец. Спрячь его, когда захочешь.' : s.task
-  const focused =
-    (s.kind === 'match' || s.pages) && !done ? 'Сейчас — ' + cueLine(s.cue[p.picks.length]) + '.' : ''
   const choices = arrangement(s, p, diff.level, round)
   // An isolated picture on just one option would give a misleading cue.
   const uniformArt = choices.every(illustrated)
@@ -206,13 +249,20 @@ function Session({
       : 'Выбор сделан!'
   const autoHint = (prefs.simple || guided) && !preview && !done
   const message = done ? praise : feedback || (autoHint ? s.hint : '')
+  const { task, focus, example, line } = promptLine(
+    lesson.id,
+    s,
+    p,
+    choices,
+    autoHint ? s.hint : '',
+  )
+  const resultLine = joinSentences(
+    s.pages ? p.picks.join(' ') : '',
+    praise,
+    lessonNote(lesson.id, false, last, home),
+  )
   const audio = useNarration(
-    done
-      ? (s.pages ? p.picks.join(' ') + '. ' : '') + praise
-      : feedback ||
-          [task, cue, focused, preview ? '' : choices.map(pron).join(', '), message]
-            .filter(Boolean)
-            .join('. '),
+    done ? resultLine : feedback || line,
     paused,
     prefs,
     lesson.hero === 'tosha' ? 'tractor' : 'fox',
@@ -239,7 +289,9 @@ function Session({
   }, [p.index, done, preview, round])
   useEffect(() => {
     if (!done && p.picks.length && !preview && (s.kind === 'set' || s.pages))
-      tiles.current?.querySelector<HTMLButtonElement>('button:enabled')?.focus({ preventScroll: true })
+      tiles.current
+        ?.querySelector<HTMLButtonElement>('button:enabled')
+        ?.focus({ preventScroll: true })
   }, [p.picks.length, done, preview, s])
   function setPref(changes: Partial<Preferences>) {
     const value = { ...prefs, ...changes }
@@ -247,9 +299,8 @@ function Session({
     if (!savePreferences(profile, value)) warn(true)
   }
   function go(index: number) {
-    set(fresh(index))
+    set({ ...fresh(index), round: (round + 1) >>> 0 })
     tell('')
-    restart((r) => r + 1)
     pause(false)
   }
   function select(tile: string) {
@@ -311,7 +362,12 @@ function Session({
           <Pause />
           <span>Пауза</span>
         </button>
-        <Help pause={() => pause(true)} rate={prefs.rate} volume={prefs.volume} voice={prefs.voice} />
+        <Help
+          pause={() => pause(true)}
+          rate={prefs.rate}
+          volume={prefs.volume}
+          voice={prefs.voice}
+        />
         <div
           className="mm-track"
           role="progressbar"
@@ -354,11 +410,12 @@ function Session({
           />
         </div>
         <div className="pi-card">
+          {example && <LessonModel id={lesson.id} />}
           <h1 ref={heading} tabIndex={-1}>
             {task}
           </h1>
           <div className="pi-demo">
-            <Cue s={s} p={p} hidden={hidden} />
+            <Cue id={lesson.id} s={s} p={p} hidden={hidden} select={select} />
             {memory && !done && (
               <button
                 className="pi-reveal"
@@ -407,7 +464,7 @@ function Session({
                     key={tile}
                     data-choice={tile}
                     data-example={guided && s.answers.length > 0 && possible(s, p).includes(tile)}
-                    aria-label={pron(tile)}
+                    aria-label={sayToken(lesson.id, tile)}
                     disabled={done || picked}
                     data-token={tile}
                     data-picked={picked}
@@ -422,8 +479,9 @@ function Session({
           )}
           <div role="status" className={'pi-feedback' + (done ? ' mm-good' : '')}>
             {done && <Check />}
-            {message || focused}
+            {message || focus}
           </div>
+          {done && last && <LessonModel id={lesson.id} closing home={home} />}
         </div>
       </main>
       {error && <small role="alert">Браузер не сохранил изменения.</small>}
@@ -433,7 +491,7 @@ function Session({
       <div className="mm-bar mm-bottom">
         <button
           aria-label={audio.speaking ? 'Остановить озвучку' : 'Повторить инструкцию'}
-          onClick={audio.speaking ? audio.stop : audio.play}
+          onClick={audio.speaking ? audio.stop : () => audio.replay(done ? resultLine : line)}
         >
           {audio.speaking ? <Pause /> : <Volume2 />}
           <span>{audio.speaking ? 'Стоп' : 'Слушать'}</span>
