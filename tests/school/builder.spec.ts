@@ -2,6 +2,48 @@ import { test, expect } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { createSchool } from './fixture'
 
+test.describe('Сопоставление', () => {
+  test.use({ hasTouch: true })
+  test('Перетаскивание, выбор касанием и пары с клавиатуры', async ({ page }) => {
+    const invite = await createSchool('Следопыты')
+    const code = await invite('tracks.teacher', 'teacher')
+    const password = randomUUID()
+    const label = (name: string) => page.getByLabel(name, { exact: true })
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    const click = async (...items: string[]) => {
+      for (const name of items) await button(name).click()
+    }
+    await page.goto('/school')
+    await click('Первый вход')
+    await label('Код приглашения').fill(code)
+    await label('Новый пароль').fill(password)
+    await label('Повторите пароль').fill(password)
+    await click('Активировать', 'Конструктор', 'Чей след?', 'Добавить пару')
+    await label('Карточка 4').fill('🐕 Собака')
+    await label('Место 4').fill('Блестящая дорожка')
+    await click('Сохранить урок')
+    await expect(page.locator('.builder [role="alert"]')).toContainText('без повторов')
+    await click('Удалить ответ 4', 'Сохранить урок')
+    await expect(page.getByText('Урок сохранён.', { exact: true })).toBeVisible()
+    await click('Предпросмотр')
+    const cat = button('🐈 Кошка')
+    await cat.dragTo(button('Блестящая дорожка'))
+    await expect(page.locator('.mm-paper [role="status"]')).toContainText('Попробуем ещё раз')
+    await cat.dragTo(button('Отпечаток лапки'))
+    await expect(cat).toBeDisabled()
+    await expect(button('Дальше')).toBeDisabled()
+    await button('🐌 Улитка').tap()
+    await button('Блестящая дорожка').tap()
+    await expect(button('🐌 Улитка')).toBeDisabled()
+    await page.screenshot({ path: 'test-results/builder-drag.png' })
+    await button('🐦 Птица').press('Enter')
+    await button('Три пальца на песке').press('Space')
+    await expect(page.locator('.mm-paper [role="status"]')).toContainText('Все пары на месте')
+    await click('Дальше')
+    await expect(page.locator('.custom-lesson h1')).toContainText('Кто оставил дорожку')
+  })
+})
+
 test('Конструктор, предпросмотр, доска и неизменный урок для семьи', async ({ page }) => {
   const invite = await createSchool('Маяк')
   const teacher = await invite('build.teacher', 'teacher')

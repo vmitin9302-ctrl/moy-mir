@@ -32,6 +32,8 @@
   font-weight: 800;
   padding-block: 9px;
 }
+.mm .lesson-palette,
+.mm .lesson-reef,
 .mm .lesson-market,
 .mm .lesson-seasons {
   position: relative;
@@ -43,8 +45,15 @@
   background: #dcf6eb;
   color: #106542;
 }
-.mm .lesson-options button:nth-child(10),
-.mm .lesson-options button:nth-child(11) {
+.mm .lesson-palette {
+  background: #ffe5ec;
+  color: #922b62;
+}
+.mm .lesson-reef {
+  background: #cff4fe;
+  color: #045872;
+}
+.mm .lesson-options button:nth-child(n + 10) {
   grid-column: span 3;
 }
 .mm .lesson-custom,

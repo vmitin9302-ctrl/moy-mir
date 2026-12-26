@@ -1,3 +1,5 @@
+import Exchange from './Exchange'
+import { photoUrl, wave } from '../../packages/lesson-engine/personal'
 import { useEffect, useState } from 'react'
 import type { SchoolSession } from '../../packages/contracts'
 import type { Created, Review } from '../../packages/contracts/builder'
@@ -57,6 +59,7 @@ export default function Catalog({
           : 'Проверьте содержание, подсказки и ответы. Публикация открывает урок учителям вашей школы.'}{' '}
         Не включайте данные учеников.
       </p>
+      {select && <Exchange session={session} expire={expire} lessons={items} refresh={() => sync()} />}
       {error && <p role="alert">{error}</p>}
       <button disabled={busy} onClick={() => sync()}>
         Обновить список
@@ -78,11 +81,32 @@ export default function Catalog({
               {item.scenes.map((s, i) => (
                 <li key={i}>
                   <strong>{s.question}</strong>
+                  {s.photo && (
+                    <figure>
+                      <img
+                        style={{ maxWidth: '100%', maxHeight: 220 }}
+                        src={photoUrl(s.photo)}
+                        alt={s.alt}
+                      />
+                      <figcaption>{s.alt}</figcaption>
+                    </figure>
+                  )}
+                  {s.pcm && (
+                    <audio
+                      style={{ display: 'block', maxWidth: '100%' }}
+                      controls
+                      preload="none"
+                      aria-label={'Озвучка сцены ' + (i + 1)}
+                      src={wave(s.pcm)}
+                    />
+                  )}
                   <p>
                     {s.mode === 'order' ? 'Порядок ответа' : 'Варианты'} ·{' '}
                     {s.options.join(s.mode === 'order' ? ' → ' : ' / ')}
                   </p>
-                  {s.mode === 'multiple' ? (
+                  {s.mode === 'drag' ? (
+                    <p>Пары · {s.options.map((v, k) => v + ' → ' + s.targets?.[k]).join(', ')}</p>
+                  ) : s.mode === 'multiple' ? (
                     <p>Ответы · {s.answers?.map((k) => s.options[k]).join(', ')}</p>
                   ) : (
                     s.mode !== 'order' && <p>Ответ · {s.options[s.correct]}</p>

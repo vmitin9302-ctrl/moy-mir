@@ -145,3 +145,28 @@ it('показывает все сезоны в домашнем уроке, в 
   ])
   expect(calendar.solution).toEqual(['spring', 'summer', 'autumn'])
 })
+
+import { mixtures } from '../../content/lessons/adventures'
+it('смешивает заданные пары красок и даёт все четыре оттенка дома', () => {
+  const colors = adventure('palette', true)!.scenes.flatMap((s) => s.solution)
+  expect(colors).toEqual(['orange', 'green', 'violet', 'pink'])
+  expect(mixtures).toEqual({
+    orange: ['red', 'yellow'],
+    green: ['yellow', 'blue'],
+    violet: ['blue', 'red'],
+    pink: ['white', 'red'],
+  })
+  const last = adventure('palette', false)!.scenes.at(-1)!
+  expect(last.solution).toEqual(['green', 'violet', 'orange'])
+})
+it('проверяет соответствие всех положений рыбки вариантам ответа и продолжает прятки', () => {
+  const scenes = adventure('reef', false)!.scenes
+  for (const scene of scenes) {
+    expect(scene.prompt!.map((card) => 'position' in card && card.position)).toEqual(scene.solution)
+  }
+  const last = scenes.at(-1)!
+  const progress = choose(last, initial(scenes.length - 1), 'below')
+  const restored = resume(scenes, JSON.stringify(progress))
+  expect(choose(last, restored, 'inside')).toBe(restored)
+  expect(solved(last, choose(last, choose(last, restored, 'above'), 'inside'))).toBe(true)
+})

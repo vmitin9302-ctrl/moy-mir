@@ -48,6 +48,8 @@ export const lessonIds = [
   'travel',
   'market',
   'seasons',
+  'palette',
+  'reef',
 ] as const
 export type Entry = {
   lesson?: string | null

@@ -7,6 +7,7 @@ import { admin } from './admin.ts'
 import { challenge, complete, mandatory, getTicket, verify, type Account as Identity } from './mfa.ts'
 import { calendar } from './calendar.ts'
 import { history } from './history.ts'
+import { exchange } from './exchange.ts'
 import { cards } from './cards.ts'
 import { builder, learning, revisions } from './builder.ts'
 import { notifications } from './notifications.ts'
@@ -190,6 +191,7 @@ async function route(
       'routes',
       'schedule',
       'calendar',
+      'exchange',
       'cards',
       'revisions',
       'builder',
@@ -224,6 +226,7 @@ async function route(
       actor = member
     }
     if (path === 'revisions') return revisions(c, actor, data)
+    if (path === 'exchange') return exchange(c, actor, data)
     if (path === 'cards') return cards(c, actor, data)
     if (path === 'builder' || path === 'catalog') return builder(c, actor, path === 'catalog', data)
     if (path === 'learning') return learning(c, actor, data)
@@ -322,7 +325,7 @@ export function schoolApi(pool: Pool): Connect.NextHandleFunction {
             (path === 'cards' || path === 'journal'
               ? 1_410_000
               : path === 'builder'
-                ? 64000
+                ? 12_600_000
                 : path === 'routes'
                   ? 24000
                   : 8000)

@@ -133,6 +133,8 @@ test('Переписка и уведомления отдельного учен
       'travel',
       'market',
       'seasons',
+      'palette',
+      'reef',
     ]) {
       const [entry] = await api('journal', teacher, { kind: 'task', child: 0, body: 'Урок', lesson })
       assert.equal(entry.lesson, lesson)

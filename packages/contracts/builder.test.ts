@@ -1,6 +1,60 @@
 import { describe, it, expect } from 'vitest'
 import { type Draft, nextScene, validDraft, rearrange } from './builder'
 const single = { question: 'Выбери', options: ['лево', 'право'], correct: 1, hint: '' }
+describe('Парные карточки и медиа', () => {
+  const drag = { ...single, correct: 0, mode: 'drag', targets: ['А', 'Б'] }
+  const valid = (patch: Record<string, unknown>) =>
+    validDraft({ title: 'Пары', scenes: [{ ...drag, ...patch }] })
+  it('проверяет уникальность обеих сторон и количество пар', () => {
+    expect(valid({})).toBe(true)
+    expect(
+      valid({ options: ['один', 'два', 'три', 'четыре'], targets: ['а', 'б', 'в', 'г'] }),
+    ).toBe(true)
+    for (const targets of [
+      null,
+      undefined,
+      ['А'],
+      ['А', 'Б', 'В'],
+      ['', 'б'],
+      ['еж', 'ЁЖ '],
+      ['а'.repeat(51), 'Б'],
+      ['а', 1],
+    ])
+      expect(valid({ targets })).toBe(false)
+    expect(valid({ correct: 1 })).toBe(false)
+    expect(valid({ answers: [0, 1] })).toBe(false)
+    expect(valid({ mode: 'order' })).toBe(false)
+  })
+  it('требует описание фотографии и проверяет границы размера', () => {
+    expect(
+      valid({ photo: 'A'.repeat(400000), alt: 'Я'.repeat(100), pcm: 'A'.repeat(640000) }),
+    ).toBe(true)
+    expect(valid({ photo: 'AQ==' })).toBe(false)
+    expect(valid({ alt: 'Рисунок' })).toBe(false)
+    for (const alt of ['', '   ', 'Я'.repeat(101), null])
+      expect(valid({ photo: 'AQ==', alt })).toBe(false)
+    expect(valid({ photo: 'A'.repeat(400004), alt: 'Фото' })).toBe(false)
+    expect(valid({ pcm: 'A'.repeat(640004) })).toBe(false)
+  })
+  it('проверяет алфавит, выравнивание и неиспользованные биты base64', () => {
+    for (const pcm of ['AQ==', 'AAE=', '////', '+/8=', '/w==']) expect(valid({ pcm })).toBe(true)
+    for (const pcm of [
+      null,
+      12,
+      '',
+      '\nAAA',
+      'AA==AAAA',
+      'AAA',
+      'AQ',
+      'AZ==',
+      'AAF=',
+      'AAAA====',
+      '====',
+      'AA__',
+    ])
+      expect(valid({ pcm })).toBe(false)
+  })
+})
 const multi = {
   question: 'Что растёт?',
   options: ['лес', 'луг', 'дом'],

@@ -625,3 +625,140 @@
     padding: 0.6em 0;
   }
 }
+
+.adventure.reef .adventure-stage {
+  background:
+    radial-gradient(circle at 32px 24px, #ffffff24 0 9px, #ffffff80 10px 11px, transparent 12px) 0
+      0/143px 156px,
+    radial-gradient(circle at 51px 77px, #ffffff36 0 5px, #ffffff80 6px, transparent 7px) 0 0/157px
+      208px,
+    linear-gradient(#a6e7ee, #50b6c7 50%, #347d9e);
+}
+.adventure.reef .adventure-stage:before {
+  width: 150%;
+  height: 30%;
+  bottom: -16%;
+  left: -23%;
+  border-radius: 50%;
+  background: #f3d29f;
+}
+.adventure.palette .adventure-stage {
+  background:
+    radial-gradient(ellipse 21% 37% at 3% 11%, #f8bbbb 99%, transparent),
+    radial-gradient(ellipse 27% 33% at 89% 108%, #8dcad4 99%, transparent),
+    linear-gradient(145deg, #f9dc90, #fae6df, #b8cce8);
+}
+.adventure.palette .adventure-stage:before,
+.adventure.palette .adventure-stage:after {
+  width: 14vw;
+  height: 55%;
+  left: 0;
+  bottom: 0;
+  background: #e5a951;
+  clip-path: polygon(50% 0, 68% 12%, 70% 100%, 32% 100%, 32% 12%);
+  background: linear-gradient(#554e79 0 4%, #efd0a2 4% 12%, #6d98cd 12%);
+  transform: rotate(15deg);
+}
+.adventure.palette .adventure-stage:after {
+  left: auto;
+  right: 0;
+  transform: rotate(-12deg);
+  height: 67%;
+  background: linear-gradient(#714b50 0 4%, #fbd5a6 4% 12%, #e98b66 12%);
+}
+.adventure:is(.reef, .palette) .mm-paper .mm-tile > div > svg {
+  max-height: 11dvh;
+}
+.adventure:is(.reef, .palette) .mm-paper .mm-tile:not(.farm-hit) {
+  width: min(31%, 8em);
+  aspect-ratio: auto;
+  align-self: stretch;
+}
+.adventure:is(.reef, .palette) .mm-line {
+  gap: 0.35em;
+}
+.adventure:is(.reef, .palette) .story-caption {
+  font-size: clamp(12px, 3.55vw, 0.89em);
+}
+.coral-reef,
+.colour-studio {
+  display: grid;
+  gap: 0.35em;
+  width: 100%;
+  justify-items: center;
+}
+.reef-view {
+  height: clamp(126px, 23dvh, 11em);
+  width: 100%;
+}
+.adventure .coral-reef .foot-control:not(.farm-hit) {
+  pointer-events: auto;
+  font-size: 0.86em;
+  padding: 0.45em 1em;
+  min-height: 46px;
+}
+.colour-studio > svg {
+  width: 100%;
+  height: clamp(85px, 16dvh, 9em);
+}
+.paint-line,
+.paint-line > div {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  font-size: 0.95em;
+}
+.mm-lesson .paint-line .pigment:not(.farm-hit),
+.paint-result {
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+  pointer-events: auto;
+  padding: 0.25em 0.4em;
+  line-height: 1.15;
+  font-size: clamp(13px, 3.5vw, 0.9em);
+}
+.mm-lesson .paint-line .pigment[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 3px #2a786e;
+  background: #e0f6e8;
+}
+.paint-result {
+  width: 6.4em;
+  gap: 0.35em;
+}
+.paint-line i {
+  display: block;
+  width: 2.9em;
+  height: 2.9em;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 0 3px #172d551e,
+    inset 0 -5px 0 #31175220;
+  background: #e6e7e9;
+}
+.paint-line i.paint-splash {
+  animation: homecoming 0.5s ease;
+}
+.reef-guide {
+  animation: homecoming 0.35s ease;
+}
+.reef-view .swimmer {
+  animation: reef-swim 0.65s ease-out;
+}
+@keyframes reef-swim {
+  from {
+    transform: translateX(10px);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@media (max-width: 460px) {
+  .paint-line,
+  .paint-line > div {
+    gap: 3px;
+  }
+  .mm-lesson .paint-line .pigment:not(.farm-hit) {
+    padding-inline: 5px;
+  }
+}

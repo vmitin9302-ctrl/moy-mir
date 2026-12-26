@@ -22,6 +22,7 @@ import {
   type Draft,
 } from '../../packages/contracts/builder'
 import History from './BuilderHistory'
+import SceneMedia from './SceneMedia'
 import './builder.css'
 import { createPortal } from 'react-dom'
 const CustomLesson = lazy(() => import('../../packages/lesson-engine/CustomLesson'))
@@ -42,6 +43,30 @@ const blank = (): Scene => ({
 })
 const templates: Draft[] = [
   { title: '', scenes: [blank()], hero: 'fox', world: 'forest' },
+  {
+    title: 'Чей след?',
+    topic: 'Животные и их следы',
+    hero: 'fox',
+    world: 'forest',
+    scenes: [
+      {
+        question: 'Найди пару для каждого животного.',
+        mode: 'drag',
+        options: ['🐦 Птица', '🐈 Кошка', '🐌 Улитка'],
+        targets: ['Три пальца на песке', 'Отпечаток лапки', 'Блестящая дорожка'],
+        correct: 0,
+        hint: 'Улитка оставляет блестящую дорожку.',
+        action: 'wave',
+      },
+      {
+        question: 'Кто оставил дорожку на листе?',
+        options: ['🐌 Улитка', '🐦 Птица'],
+        correct: 0,
+        hint: 'Её домик всегда с ней.',
+        action: 'jump',
+      },
+    ],
+  },
   {
     title: 'Лесная корзинка',
     topic: 'Сравнение и обобщение',
@@ -189,8 +214,13 @@ export default function Builder({ changedDraft, session, select, expire }: Props
   const [notice, tell] = useState('')
   const [busy, lock] = useState(true)
   const [preview, show] = useState(false)
+  const [mediaBusy, setMediaBusy] = useState(false)
+  const [mediaKeys] = useState(() => new WeakMap<Scene, number>())
+  const serial = useRef(0)
+  if (!mediaKeys.has(s)) mediaKeys.set(s, ++serial.current)
+  const mediaKey = mediaKeys.get(s)!
   const pending = useRef<AbortController | null>(null)
-  const dirty = past.length > 0 || (!editing && draft !== templates[0])
+  const dirty = mediaBusy || past.length > 0 || (!editing && draft !== templates[0])
   const activeEditor = useRef(editing)
   activeEditor.current = dirty ? undefined : editing
   useEffect(() => {
@@ -216,8 +246,12 @@ export default function Builder({ changedDraft, session, select, expire }: Props
     set({ draft: { ...draft, ...patch }, pos: index })
   }
   function scene(patch: Partial<Scene>) {
-    change({ scenes: scenes.map((item, i) => (i === pos ? { ...s, ...patch } : item)) })
+    const replacement = { ...s, ...patch }
+    mediaKeys.set(replacement, mediaKey)
+    change({ scenes: scenes.map((item, i) => (i === pos ? replacement : item)) })
   }
+  const applyMedia = useRef({ mediaKey, scene })
+  applyMedia.current = { mediaKey, scene }
   function reorder(order: number[], index: number, append?: Scene) {
     const result = rearrange(scenes, order, append)
     change({ scenes: result.scenes }, index)
@@ -237,10 +271,17 @@ export default function Builder({ changedDraft, session, select, expire }: Props
       scene({
         mode,
         correct: 0,
+        targets: undefined,
         answers: [0, 1],
         options: s.options.length === 2 ? [...s.options, ''] : s.options,
       })
-    else scene({ mode, correct: 0, answers: undefined })
+    else
+      scene({
+        mode,
+        correct: 0,
+        answers: undefined,
+        targets: mode === 'drag' ? s.options.map(() => '') : undefined,
+      })
   }
   function toggleAnswer(i: number) {
     const selected = s.answers ?? []
@@ -253,6 +294,7 @@ export default function Builder({ changedDraft, session, select, expire }: Props
     const answers = s.answers?.filter((n) => n !== i).map((n) => (n > i ? n - 1 : n))
     scene({
       answers,
+      targets: s.targets?.filter((_, j) => j !== i),
       options: s.options.filter((_, j) => j !== i),
       correct: answers?.[0] ?? (s.correct === i ? 0 : s.correct > i ? s.correct - 1 : s.correct),
     })
@@ -265,7 +307,7 @@ export default function Builder({ changedDraft, session, select, expire }: Props
     const { title, scenes, topic, world, hero } = data
     set({ draft: data === templates[0] ? data : { title, scenes, topic, world, hero }, pos: 0 })
   }
-  const discard = () => !dirty || confirm('Отменить несохранённые изменения?')
+  const discard = () => !mediaBusy && (!dirty || confirm('Отменить несохранённые изменения?'))
   function ready() {
     clear()
     if (!draft.title.trim() || (draft.topic && !draft.topic.trim())) {
@@ -278,7 +320,11 @@ export default function Builder({ changedDraft, session, select, expire }: Props
       warn(
         'Сцена ' +
           (invalid + 1) +
-          '. Проверьте вопрос и варианты ответа. Заполните все поля ответов без повторов.' +
+          (scenes[invalid].photo && !scenes[invalid].alt?.trim()
+            ? '. Добавьте описание фотографии.'
+            : scenes[invalid].mode === 'drag'
+              ? '. Заполните вопрос и каждую пару. Карточки и места должны быть без повторов.'
+              : '. Проверьте вопрос и варианты ответа. Заполните все поля ответов без повторов.') +
           (scenes[invalid].mode === 'multiple'
             ? ' Отметьте хотя бы два правильных ответа и оставьте один неверный.'
             : ''),
@@ -292,7 +338,7 @@ export default function Builder({ changedDraft, session, select, expire }: Props
     return true
   }
   async function sync(kind: 'load' | 'save' | 'delete', item?: Created) {
-    if (pending.current) return
+    if (pending.current || mediaBusy) return
     if (kind === 'save' && !ready()) return
     if (kind === 'delete' && !confirm('Удалить урок «' + item?.title + '» из личной библиотеки?'))
       return
@@ -369,7 +415,7 @@ export default function Builder({ changedDraft, session, select, expire }: Props
           {templates.map((t, i) => (
             <button
               key={i}
-              disabled={busy}
+              disabled={busy || mediaBusy}
               onClick={() => {
                 if (discard()) reset(t)
               }}
@@ -396,7 +442,7 @@ export default function Builder({ changedDraft, session, select, expire }: Props
             <div className="build-tools">
               <button
                 aria-label="Отменить изменение"
-                disabled={!past.length}
+                disabled={mediaBusy || !past.length}
                 onClick={() => {
                   clear()
                   forward([frame, ...future])
@@ -408,7 +454,7 @@ export default function Builder({ changedDraft, session, select, expire }: Props
               </button>
               <button
                 aria-label="Повторить изменение"
-                disabled={!future.length}
+                disabled={mediaBusy || !future.length}
                 onClick={() => {
                   clear()
                   back([...past, frame])
@@ -419,6 +465,7 @@ export default function Builder({ changedDraft, session, select, expire }: Props
                 <Redo2 />
               </button>
               <button
+                disabled={mediaBusy}
                 onClick={() => {
                   if (ready()) show(true)
                 }}
@@ -474,6 +521,7 @@ export default function Builder({ changedDraft, session, select, expire }: Props
               <button
                 key={i}
                 aria-label={'Сцена ' + (i + 1)}
+                disabled={mediaBusy}
                 aria-pressed={i === pos}
                 title={v.question}
                 onClick={() => set({ ...frame, pos: i })}
@@ -482,7 +530,7 @@ export default function Builder({ changedDraft, session, select, expire }: Props
               </button>
             ))}
             <button
-              disabled={scenes.length >= 12}
+              disabled={mediaBusy || scenes.length >= 12}
               onClick={() => reorder(indices, scenes.length, blank())}
             >
               <Plus size={17} />
@@ -499,6 +547,7 @@ export default function Builder({ changedDraft, session, select, expire }: Props
                 <option value="single">Один ответ</option>
                 <option value="order">По порядку</option>
                 <option value="multiple">Несколько ответов</option>
+                <option value="drag">Соединить пары</option>
               </select>
             </label>
             <label>
@@ -523,16 +572,18 @@ export default function Builder({ changedDraft, session, select, expire }: Props
             />
           </label>
           <small>
-            {s.mode === 'order'
-              ? 'Введите ответы по порядку. В уроке карточки перемешаются.'
-              : s.mode === 'multiple'
-                ? 'Отметьте два или три правильных ответа. Оставьте хотя бы один неверный.'
-                : 'Отметьте кружком правильный ответ. Можно добавить эмодзи.'}
+            {s.mode === 'drag'
+              ? 'Слева введите карточку, справа её пару. Перед началом задания карточки перемешаются.'
+              : s.mode === 'order'
+                ? 'Введите ответы по порядку. В уроке карточки перемешаются.'
+                : s.mode === 'multiple'
+                  ? 'Отметьте два или три правильных ответа. Оставьте хотя бы один неверный.'
+                  : 'Отметьте кружком правильный ответ. Можно добавить эмодзи.'}
           </small>
-          <div className="build-pair">
+          <div className={s.mode === 'drag' ? 'build-matches' : 'build-pair'}>
             {s.options.map((option, i) => (
               <div className="build-option" key={i}>
-                {s.mode === 'order' ? (
+                {s.mode === 'order' || s.mode === 'drag' ? (
                   <b>{i + 1}</b>
                 ) : s.mode === 'multiple' ? (
                   <input
@@ -551,14 +602,28 @@ export default function Builder({ changedDraft, session, select, expire }: Props
                   />
                 )}
                 <input
-                  aria-label={'Ответ ' + (i + 1)}
-                  placeholder={'Ответ ' + (i + 1)}
+                  aria-label={(s.mode === 'drag' ? 'Карточка ' : 'Ответ ') + (i + 1)}
+                  placeholder={(s.mode === 'drag' ? 'Карточка ' : 'Ответ ') + (i + 1)}
                   maxLength={50}
                   value={option}
                   onChange={(e) =>
                     scene({ options: s.options.map((o, j) => (j === i ? e.target.value : o)) })
                   }
                 />
+                {s.mode === 'drag' && (
+                  <>
+                    <ArrowRight size={18} aria-hidden />
+                    <input
+                      maxLength={50}
+                      aria-label={'Место ' + (i + 1)}
+                      placeholder={'Место ' + (i + 1)}
+                      value={s.targets?.[i] ?? ''}
+                      onChange={(e) =>
+                        scene({ targets: s.targets?.map((t, j) => (j === i ? e.target.value : t)) })
+                      }
+                    />
+                  </>
+                )}
                 {s.options.length > (s.mode === 'multiple' ? 3 : 2) && (
                   <button aria-label={'Удалить ответ ' + (i + 1)} onClick={() => removeAnswer(i)}>
                     <Trash2 size={17} />
@@ -568,9 +633,17 @@ export default function Builder({ changedDraft, session, select, expire }: Props
             ))}
           </div>
           {s.options.length < 4 && (
-            <button className="back" onClick={() => scene({ options: [...s.options, ''] })}>
+            <button
+              className="back"
+              onClick={() =>
+                scene({
+                  options: [...s.options, ''],
+                  targets: s.targets ? [...s.targets, ''] : undefined,
+                })
+              }
+            >
               <Plus size={17} />
-              Добавить ответ
+              {s.mode === 'drag' ? 'Добавить пару' : 'Добавить ответ'}
             </button>
           )}
           <label>
@@ -620,25 +693,29 @@ export default function Builder({ changedDraft, session, select, expire }: Props
             </p>
           )}
           <div className="build-tools">
-            <button aria-label="Сдвинуть сцену влево" disabled={!pos} onClick={() => shift(-1)}>
+            <button
+              aria-label="Сдвинуть сцену влево"
+              disabled={mediaBusy || !pos}
+              onClick={() => shift(-1)}
+            >
               <ArrowLeft />
             </button>
             <button
               aria-label="Сдвинуть сцену вправо"
-              disabled={pos === scenes.length - 1}
+              disabled={mediaBusy || pos === scenes.length - 1}
               onClick={() => shift(1)}
             >
               <ArrowRight />
             </button>
             <button
-              disabled={scenes.length >= 12}
+              disabled={mediaBusy || scenes.length >= 12}
               onClick={() => reorder(indices, scenes.length, s)}
             >
               <Copy size={17} />
               Копировать сцену
             </button>
             <button
-              disabled={scenes.length === 1}
+              disabled={mediaBusy || scenes.length === 1}
               onClick={() =>
                 reorder(
                   indices.filter((i) => i !== pos),
@@ -650,6 +727,15 @@ export default function Builder({ changedDraft, session, select, expire }: Props
               Удалить сцену
             </button>
           </div>
+          <SceneMedia
+            key={mediaKey}
+            scene={s}
+            suspended={preview || busy}
+            onBusy={setMediaBusy}
+            change={(patch) => {
+              if (applyMedia.current.mediaKey === mediaKey) applyMedia.current.scene(patch)
+            }}
+          />
           {error && <p role="alert">{error}</p>}
           {notice && (
             <p role="status" className="success">
@@ -658,11 +744,15 @@ export default function Builder({ changedDraft, session, select, expire }: Props
           )}
           <div className="row build-save">
             {editing && (
-              <button className="back" onClick={() => void sync('save')}>
+              <button className="back" disabled={mediaBusy} onClick={() => void sync('save')}>
                 Сохранить копию
               </button>
             )}
-            <button className="primary" onClick={() => void sync('save', editing)}>
+            <button
+              className="primary"
+              disabled={mediaBusy}
+              onClick={() => void sync('save', editing)}
+            >
               <Save size={18} />
               Сохранить урок
             </button>
@@ -676,7 +766,7 @@ export default function Builder({ changedDraft, session, select, expire }: Props
             Выберите урок для доски или домашнего задания. Уже выданные задания сохранят свою
             версию.
           </p>
-          <button className="back" disabled={busy} onClick={() => void sync('load')}>
+          <button className="back" disabled={busy || mediaBusy} onClick={() => void sync('load')}>
             Обновить список
           </button>
           {editing &&
@@ -705,7 +795,7 @@ export default function Builder({ changedDraft, session, select, expire }: Props
               </small>
               <button
                 className="primary"
-                disabled={busy}
+                disabled={busy || mediaBusy}
                 onClick={() => {
                   if (discard()) select(row)
                 }}
@@ -714,7 +804,7 @@ export default function Builder({ changedDraft, session, select, expire }: Props
               </button>
               <div className="build-tools">
                 <button
-                  disabled={busy}
+                  disabled={busy || mediaBusy}
                   onClick={() => {
                     if (discard()) reset(row, row)
                   }}
@@ -722,7 +812,7 @@ export default function Builder({ changedDraft, session, select, expire }: Props
                   Изменить
                 </button>
                 <button
-                  disabled={busy}
+                  disabled={busy || mediaBusy}
                   aria-label="Копировать урок"
                   onClick={() => {
                     if (discard()) reset({ ...row, title: 'Копия · ' + row.title.slice(0, 72) })
@@ -731,7 +821,7 @@ export default function Builder({ changedDraft, session, select, expire }: Props
                   <Copy size={17} />
                 </button>
                 <button
-                  disabled={busy}
+                  disabled={busy || mediaBusy}
                   aria-label="Удалить урок"
                   onClick={() => void sync('delete', row)}
                 >

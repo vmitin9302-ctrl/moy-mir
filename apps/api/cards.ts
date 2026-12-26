@@ -1,14 +1,8 @@
 import type { PoolClient } from 'pg'
-import sharp from 'sharp'
+import { normalizeMedia } from './media.ts'
 import type { Identity } from './diary.ts'
 const positive = (value: unknown) =>
   Number.isInteger(value) && Number(value) > 0 && Number(value) < 2147483647
-function bytes(input: unknown, max: number) {
-  if (typeof input !== 'string' || input.length > 4 * Math.ceil(max / 3)) throw Error()
-  const data = Buffer.from(input, 'base64')
-  if (!data.length || data.length > max || data.toString('base64') !== input) throw Error()
-  return data
-}
 export async function cards(c: PoolClient, user: Identity, data?: unknown) {
   if (!['parent', 'teacher'].includes(user.role)) return { status: 403 }
   if (!data || typeof data !== 'object') return { status: 400 }
@@ -49,20 +43,7 @@ export async function cards(c: PoolClient, user: Identity, data?: unknown) {
       let audio = null,
         image = null
       try {
-        if (pcm != null) {
-          audio = bytes(pcm, 480000)
-          if (audio.length % 2) return { status: 400 }
-        }
-        if (photo != null) {
-          const source = bytes(photo, 300000)
-          if (source[0] !== 255 || source[1] !== 216) return { status: 400 }
-          image = await sharp(source, { limitInputPixels: 1024 * 1024 })
-            .rotate()
-            .resize(512, 512, { fit: 'inside', withoutEnlargement: true })
-            .jpeg({ quality: 82 })
-            .toBuffer()
-          if (image.length > 196608) return { status: 400 }
-        }
+        ;({ audio, image } = await normalizeMedia(photo, pcm))
       } catch {
         return { status: 400 }
       }

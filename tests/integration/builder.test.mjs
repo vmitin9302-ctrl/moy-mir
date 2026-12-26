@@ -144,6 +144,48 @@ test('Конструктор, проверка школы и профили об
   assert.equal(restored.title, draft.title)
   await api('builder', teacher, restore, 409)
   assert.equal((await api('revisions', teacher, history))[0].draft.title, 'Техника')
+  await manage('create', 'second.teacher', 'Сосна', 'teacher', '1')
+  const { code } = JSON.parse(readFileSync(join(localDir(), 'reset.json'), 'utf8'))
+  const peer = await api('activate', {}, { code, password: randomUUID() })
+  const scene = {
+    ...draft.scenes[0],
+    photo,
+    alt: 'Образец',
+    pcm: Buffer.alloc(480000).toString('base64'),
+    mode: 'drag',
+    targets: ['Небо', 'Река'],
+  }
+  const upload = (s) => ({ kind: 'save', draft: { ...draft, scenes: [s] } })
+  await api('builder', teacher, upload({ ...scene, photo: 'AQ==' }), 400)
+  await api('builder', teacher, upload({ ...scene, pcm: 'AQ==' }), 400)
+  const [media] = await api('builder', teacher, upload(scene))
+  const send = { kind: 'send', id: media.id, version: media.version, login: 'second.teacher' }
+  await api('exchange', home, send, 403)
+  await api('exchange', teacher, { ...send, login: users[4].login }, 409)
+  await api('exchange', teacher, { ...send, login: users[1].login }, 409)
+  await api('exchange', teacher, { ...send, version: 2 }, 409)
+  const [out] = await api('exchange', teacher, send)
+  await api('exchange', teacher, send, 409)
+  assert.deepEqual(await api('exchange', remote, { kind: 'list' }), [])
+  assert.equal((await pool.query('SELECT * FROM lesson_shares')).rowCount, 0)
+  await api('exchange', peer, { kind: 'revoke', id: out.id }, 409)
+  await api('exchange', teacher, { kind: 'revoke', id: out.id })
+  await api('exchange', peer, { kind: 'take', id: out.id }, 409)
+  const [again] = await api('exchange', teacher, send)
+  await api('exchange', peer, { kind: 'decline', id: again.id })
+  const [shared] = await api('exchange', teacher, send)
+  const take = { kind: 'take', id: shared.id }
+  await api('exchange', remote, take, 409)
+  await api('exchange', teacher, take, 409)
+  await api('builder', teacher, { kind: 'delete', id: media.id, version: 1 })
+  assert.deepEqual(await api('exchange', peer, take), [])
+  await api('exchange', peer, take, 409)
+  const [copy] = await api('builder', peer)
+  assert.notEqual(copy.id, media.id)
+  assert.deepEqual(copy.scenes, media.scenes)
+  const [task] = await api('journal', peer, { ...assign, child: 1, customId: copy.id, customVersion: 1 })
+  assert.deepEqual(task.custom.scenes, media.scenes)
+  assert.deepEqual((await api('journal', other))[0].custom.scenes, media.scenes)
   await api('family', home, { code: users[5].code })
   assert.deepEqual(await api('learning', { ...home, 'X-School': '2' }), [])
   assert.deepEqual(await api('cards', { ...home, 'X-School': '2' }, list), [])

@@ -1,6 +1,6 @@
 import { PersonalCards, type PersonalCard } from '../../packages/lesson-engine/personal'
 import { personalCards } from './cardMedia'
-import { Store, SunSnow } from 'lucide-react'
+import { Store, SunSnow, Palette, Fish } from 'lucide-react'
 const CardEditor = lazy(() => import('./CardEditor'))
 import type { Created } from '../../packages/contracts/builder'
 import Learning, { applyProfile, profileFor } from './Learning'
@@ -87,6 +87,8 @@ const topics: Record<string, { icon: typeof Apple; label: string; sample: string
   },
   compare: { icon: Footprints, label: 'Сравнение', sample: 'Сравнивали размеры и количество следов.' },
   market: { icon: Store, label: 'Магазин', sample: 'Считали монеты и выбирали покупки для Плюши.' },
+  palette: { icon: Palette, label: 'Краски', sample: 'Смешивали краски и называли получившиеся цвета.' },
+  reef: { icon: Fish, label: 'Риф', sample: 'Находили рыбку и описывали, где она находится.' },
   seasons: { icon: SunSnow, label: 'Сезоны', sample: 'Обсуждали времена года и изменения в природе.' },
   travel: { icon: Bus, label: 'Транспорт', sample: 'Узнавали виды транспорта.' },
 }

@@ -1,26 +1,13 @@
 import { useNarration, NarrationSettings } from './Narration'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Fox, Tractor } from '../character-system/Meadow'
-import {
-  ArrowRight,
-  Check,
-  Lightbulb,
-  Maximize,
-  Pause,
-  Play,
-  RotateCcw,
-  Volume2,
-  X,
-} from 'lucide-react'
-import {
-  loadPreferences,
-  preferencesStorageKey,
-  savePreferences,
-  type Preferences,
-} from './preferences'
+import { ArrowRight, Check, Lightbulb, Maximize, Pause, Play, RotateCcw, Volume2, X } from 'lucide-react'
+import { loadPreferences, preferencesStorageKey, savePreferences, type Preferences } from './preferences'
 import { nextScene, type Created } from '../contracts/builder'
 import AAC from './AAC'
 import Board from './Board'
+import { photoUrl } from './personal'
+import SceneVoice from './SceneVoice'
 import './lesson.css'
 import './custom-lesson.css'
 
@@ -67,11 +54,13 @@ function Player({
   const scene = scenes[index]
   const ordered = scene.mode === 'order'
   const multiple = scene.mode === 'multiple'
-  const expected = ordered ? scene.options.map((_, i) => i) : (scene.answers ?? [scene.correct])
+  const drag = scene.mode === 'drag'
+  const [attempt, restart] = useState(0)
+  const expected = ordered || drag ? scene.options.map((_, i) => i) : (scene.answers ?? [scene.correct])
   const done = count === expected.length
   const options = useMemo(() => {
     const ids = scene.options.map((_, i) => i)
-    if (ordered) {
+    if (ordered || drag) {
       for (let i = ids.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1))
         ;[ids[i], ids[j]] = [ids[j], ids[i]]
@@ -79,14 +68,18 @@ function Player({
       if (ids.every((id, i) => id === i)) ids.reverse()
     }
     return ids
-  }, [scene, ordered])
+  }, [scene, ordered, drag])
   const target = expected.find((i) => !chosen.includes(i)) ?? scene.correct
   const destination = nextScene(scenes, index, assisted)
   const last = destination === scenes.length
   const hint = done
     ? ''
-    : (count ? '' : scene.hint) || 'Подходит ответ «' + scene.options[target] + '».'
-  const praise = 'Верно! ' + expected.map((i) => scene.options[i]).join(', ')
+    : drag
+      ? 'Попробуй соединить «' + scene.options[target] + '» и «' + scene.targets![target] + '».'
+      : (count ? '' : scene.hint) || 'Подходит ответ «' + scene.options[target] + '».'
+  const praise = drag
+    ? 'Верно! Все пары на месте.'
+    : 'Верно! ' + expected.map((i) => scene.options[i]).join(', ')
   const [feedback, tell] = useState('')
   const [error, warn] = useState(false)
   const [paused, pause] = useState(false)
@@ -103,6 +96,7 @@ function Player({
     if (!savePreferences(profile, value)) warn(true)
   }
   function go(target: number) {
+    restart((n) => n + 1)
     move({ index: target, assisted: false })
     solve([])
     tell('')
@@ -155,6 +149,20 @@ function Player({
             : '',
       )
     } else help('Попробуем ещё раз. ' + hint)
+  }
+  function match(card: number, place: number) {
+    if (chosen.includes(card) || chosen.includes(place)) return
+    if (card !== place) {
+      help(
+        'Попробуем ещё раз. ' +
+          (!count && scene.hint
+            ? scene.hint
+            : 'Для «' + scene.options[card] + '» подходит «' + scene.targets![card] + '».'),
+      )
+      return
+    }
+    solve([...chosen, card])
+    tell('Верно! ' + scene.options[card] + ' — ' + scene.targets![card] + '.')
   }
   function leave(finish: boolean) {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
@@ -244,40 +252,69 @@ function Player({
         <Scenery world={lesson.world} />
         <div className="mm-paper">
           <small>{lesson.title}</small>
-          {lesson.hero && lesson.hero !== 'none' && (
-            <div key={index} className="custom-hero" data-action={scene.action} aria-hidden>
-              {lesson.hero === 'tractor' ? <Tractor /> : <Fox />}
-            </div>
-          )}
           <h1 ref={heading} tabIndex={-1}>
             {scene.question}
           </h1>
+          {(scene.photo || scene.pcm || (lesson.hero && lesson.hero !== 'none')) && (
+            <div className="custom-illustration">
+              {!scene.photo && lesson.hero && lesson.hero !== 'none' && (
+                <div key={index} className="custom-hero" data-action={scene.action} aria-hidden>
+                  {lesson.hero === 'tractor' ? <Tractor /> : <Fox />}
+                </div>
+              )}
+              {scene.photo && (
+                <img className="custom-photo" src={photoUrl(scene.photo)} alt={scene.alt} />
+              )}
+              {scene.pcm && (
+                <div className="custom-voice">
+                  <SceneVoice
+                    key={attempt}
+                    pcm={scene.pcm}
+                    volume={prefs.volume}
+                    paused={paused}
+                    onPlay={audio.stop}
+                  />
+                </div>
+              )}
+            </div>
+          )}
           {ordered && (
-            <small>
-              {count ? scene.options.slice(0, count).join(' → ') : 'Выбирай по порядку'}
-            </small>
+            <small>{count ? scene.options.slice(0, count).join(' → ') : 'Выбирай по порядку'}</small>
           )}
           {multiple && (
             <small>
               Выбери все подходящие карточки · {count} из {expected.length}
             </small>
           )}
-          <div className="custom-options">
-            {options.map((i) => {
-              const picked = chosen.includes(i)
-              return (
-                <button
-                  key={index + '-' + i}
-                  disabled={done || picked}
-                  aria-pressed={picked}
-                  onClick={() => select(i)}
-                >
-                  {picked && <Check aria-hidden />}
-                  <span>{scene.options[i]}</span>
-                </button>
-              )
-            })}
-          </div>
+          {drag ? (
+            <Matching
+              key={attempt}
+              options={scene.options}
+              targets={scene.targets!}
+              order={options}
+              solved={chosen}
+              match={match}
+              tell={tell}
+              paused={paused}
+            />
+          ) : (
+            <div className="custom-options">
+              {options.map((i) => {
+                const picked = chosen.includes(i)
+                return (
+                  <button
+                    key={index + '-' + i}
+                    disabled={done || picked}
+                    aria-pressed={picked}
+                    onClick={() => select(i)}
+                  >
+                    {picked && <Check aria-hidden />}
+                    <span>{scene.options[i]}</span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
           <div role="status" className={done ? 'mm-good' : ''}>
             {done ? praise : feedback || (prefs.simple ? hint : '')}
           </div>
@@ -390,14 +427,125 @@ function Player({
   )
 }
 
+type MatchProps = {
+  options: string[]
+  targets: string[]
+  order: number[]
+  solved: number[]
+  match: (card: number, place: number) => void
+  tell: (message: string) => void
+  paused: boolean
+}
+function Matching({ options, targets, order, solved, match, tell, paused }: MatchProps) {
+  const root = useRef<HTMLDivElement>(null)
+  const start = useRef<{ id: number; x: number; y: number } | null>(null)
+  const moved = useRef(false)
+  const [drag, track] = useState<{ card: number; x: number; y: number; over?: number }>()
+  const [selected, pick] = useState<number>()
+  function release() {
+    start.current = null
+    track(undefined)
+  }
+  useEffect(() => {
+    if (paused) release()
+  }, [paused])
+  function destination(x: number, y: number) {
+    const button = document.elementFromPoint(x, y)?.closest<HTMLButtonElement>('button[data-place]')
+    if (button && !button.disabled && root.current?.contains(button)) return Number(button.dataset.place)
+  }
+  function place(card: number, target: number) {
+    match(card, target)
+    pick(card === target ? undefined : card)
+    if (card === target && solved.length + 1 < options.length) {
+      root.current
+        ?.querySelector<HTMLButtonElement>('button[data-card]:enabled:not([data-card="' + card + '"])')
+        ?.focus({ preventScroll: true })
+    }
+  }
+  function choose(i: number) {
+    pick(i)
+    tell('Выбрано «' + options[i] + '». Найди пару справа.')
+  }
+  return (
+    <>
+      <small>Перетащи карточку вправо или нажми сначала на карточку, потом на её пару.</small>
+      <div className="match-grid" ref={root}>
+        <div role="group" aria-label="Карточки">
+          {order.map((i) => (
+            <button
+              key={i}
+              type="button"
+              data-card={i}
+              disabled={solved.includes(i)}
+              aria-label={options[i]}
+              aria-pressed={(drag?.card ?? selected) === i}
+              onPointerDown={(e) => {
+                if (!e.isPrimary || e.button !== 0 || paused) return
+                moved.current = false
+                e.currentTarget.setPointerCapture(e.pointerId)
+                start.current = { id: e.pointerId, x: e.clientX, y: e.clientY }
+              }}
+              onPointerMove={(e) => {
+                const p = start.current
+                if (!p || p.id !== e.pointerId || paused) return
+                if (!moved.current && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 6) return
+                moved.current = true
+                track({
+                  card: i,
+                  x: e.clientX,
+                  y: e.clientY,
+                  over: destination(e.clientX, e.clientY),
+                })
+              }}
+              onPointerUp={(e) => {
+                if (start.current?.id !== e.pointerId) return
+                release()
+                if (!moved.current || paused) return
+                const dest = destination(e.clientX, e.clientY)
+                if (dest === undefined) choose(i)
+                else place(i, dest)
+              }}
+              onLostPointerCapture={release}
+              onPointerCancel={release}
+              onClick={(e) => {
+                if (!e.detail || !moved.current) choose(i)
+              }}
+            >
+              {solved.includes(i) && <Check aria-hidden />}
+              {options[i]}
+            </button>
+          ))}
+        </div>
+        <div role="group" aria-label="Места для карточек">
+          {targets.map((name, i) => (
+            <button
+              type="button"
+              key={i}
+              data-place={i}
+              disabled={solved.includes(i)}
+              className={drag?.over === i ? 'match-over' : ''}
+              onClick={() =>
+                selected === undefined ? tell('Сначала выбери карточку слева.') : place(selected, i)
+              }
+            >
+              {solved.includes(i) && <small>✓ {options[i]}</small>}
+              {name}
+            </button>
+          ))}
+        </div>
+        {drag && (
+          <span aria-hidden="true" className="match-ghost" style={{ left: drag.x, top: drag.y }}>
+            {options[drag.card]}
+          </span>
+        )}
+      </div>
+    </>
+  )
+}
+
 function Scenery({ world }: { world: Created['world'] }) {
   return (
-    <svg
-      className="custom-scenery"
-      aria-hidden="true"
-      viewBox="0 0 1200 540"
-      preserveAspectRatio="none"
-    >
+    <svg className="custom-scenery" aria-hidden="true" viewBox="0 0 1200 540" preserveAspectRatio="none">
       {world === 'space' ? (
         <>
           <g transform="translate(1070 150) rotate(-24)">

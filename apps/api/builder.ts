@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg'
 import type { Identity } from './diary.ts'
+import { normalizeMedia } from './media.ts'
 import { validDraft } from '../../packages/contracts/builder.ts'
 import { validSettings } from '../../packages/contracts/learning.ts'
 const positive = (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v < 2147483647
@@ -49,6 +50,14 @@ export async function builder(c: PoolClient, user: Identity, catalog: boolean, d
         [user.school, user.id, id, version],
       )
     } else if (kind === 'save' && validDraft(draft)) {
+      try {
+        for (const scene of draft.scenes) {
+          const { image } = await normalizeMedia(scene.photo, scene.pcm)
+          if (image) scene.photo = image.toString('base64')
+        }
+      } catch {
+        return { status: 400 }
+      }
       result = create
         ? await c.query('INSERT INTO lesson_drafts(school,author,draft) VALUES ($1,$2,$3)', [
             user.school,
@@ -84,7 +93,8 @@ export async function revisions(c: PoolClient, user: Identity, data?: unknown) {
   if (!positive(id)) return { status: 400 }
   await c.query("SELECT set_config('mm.account',$1,true)", [String(user.id)])
   const result = await c.query(
-    `SELECT r.version,r.saved,r.draft FROM lesson_revisions r
+    `SELECT r.version,r.saved,jsonb_set(r.draft,'{scenes}',
+      (SELECT jsonb_agg(item-'pcm'-'photo' ORDER BY pos) FROM jsonb_array_elements(r.draft->'scenes') WITH ORDINALITY AS sc(item,pos))) AS draft FROM lesson_revisions r
  JOIN lesson_drafts d ON d.id=r.lesson WHERE d.author=$1 AND d.school=$2 AND d.id=$3 ORDER BY r.version DESC`,
     [user.id, user.school, id],
   )

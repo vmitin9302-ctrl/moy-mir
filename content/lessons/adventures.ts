@@ -49,6 +49,14 @@ export const symbols = {
   price3: '3 монеты',
   price4: '4 монеты',
   price5: '5 монет',
+  orange: 'Оранжевый',
+  green: 'Зелёный',
+  violet: 'Фиолетовый',
+  pink: 'Розовый',
+  above: 'Над',
+  below: 'Под',
+  inside: 'Внутри',
+  between: 'Между',
 }
 export type Picture = keyof typeof symbols
 export type Word = 'МАК' | 'СОМ' | 'ДОМ' | 'СОК' | 'ДЫМ' | 'МОСТ' | 'СЫР'
@@ -84,6 +92,17 @@ export const goods = {
 } as const
 export type Product = keyof typeof goods
 export type PurchaseCard = { cue: string; buy: [Product, Product] }
+export const paintNames = { red: 'Красная', blue: 'Синяя', yellow: 'Жёлтая', white: 'Белая' }
+export type Paint = keyof typeof paintNames
+export const mixtures = {
+  orange: ['red', 'yellow'],
+  green: ['yellow', 'blue'],
+  violet: ['blue', 'red'],
+  pink: ['white', 'red'],
+} as const satisfies Record<string, readonly [Paint, Paint]>
+export type Blend = keyof typeof mixtures
+export type PaletteCard = { cue: string; blend: Blend }
+export type ReefCard = { cue: string; position: 'above' | 'below' | 'inside' | 'between' }
 export type Prompt =
   | { word: Word }
   | { toy: Toy; amount: 1 | 2 | 3 | 4 | 5 }
@@ -92,6 +111,8 @@ export type Prompt =
   | RoadCard
   | SeasonCard
   | PurchaseCard
+  | PaletteCard
+  | ReefCard
 export type Challenge = {
   title: string
   text: string
@@ -673,6 +694,118 @@ const seasons: Challenge[] = [
     { season: 'summer', next: true, cue: 'Какое время года сменит лето?' },
   ),
 ]
+function paint(
+  title: string,
+  hint: string,
+  praise: string,
+  options: Blend[],
+  ...prompt: PaletteCard[]
+): Challenge {
+  return {
+    title,
+    text: prompt[0].cue,
+    hint,
+    praise,
+    options,
+    prompt,
+    solution: prompt.map((p) => p.blend),
+  }
+}
+const palette: Challenge[] = [
+  paint(
+    'Спелый апельсин',
+    'Нажми на красную и жёлтую краски. Получится оранжевый цвет.',
+    'Апельсин стал оранжевым!',
+    ['green', 'orange', 'violet'],
+    { blend: 'orange', cue: 'Смешай красную и жёлтую краски. Какой цвет получился?' },
+  ),
+  paint(
+    'Новый листочек',
+    'Жёлтая и синяя краски дают зелёный цвет.',
+    'Зелёный листочек готов!',
+    ['violet', 'pink', 'green'],
+    { blend: 'green', cue: 'Соедини жёлтую краску с синей. Выбери цвет листочка.' },
+  ),
+  paint(
+    'Гроздь винограда',
+    'На нашей палитре синяя и красная краски дают фиолетовый цвет.',
+    'Получился фиолетовый виноград!',
+    ['violet', 'green', 'orange'],
+    { blend: 'violet', cue: 'Смешай синюю и красную краски. Каким цветом раскрасим виноград?' },
+  ),
+  paint(
+    'Нежный цветок',
+    'К белой краске добавим немного красной. Получится розовый цвет.',
+    'Цветок стал розовым!',
+    ['orange', 'pink', 'violet'],
+    { blend: 'pink', cue: 'Добавь к белой краске красную. Выбери получившийся цвет.' },
+  ),
+  paint(
+    'Выставка Радуги',
+    'Листок зелёный, виноград фиолетовый, апельсин оранжевый.',
+    'Рисунки готовы для выставки!',
+    ['orange', 'green', 'violet'],
+    { blend: 'green', cue: 'Сначала листочек. Вспомни, какой цвет дают жёлтая и синяя краски.' },
+    { blend: 'violet', cue: 'Теперь виноград. Смешай синюю и красную краски.' },
+    { blend: 'orange', cue: 'Остался апельсин. Соедини красную краску с жёлтой.' },
+  ),
+]
+function reefGame(
+  title: string,
+  hint: string,
+  praise: string,
+  options: ReefCard['position'][],
+  ...prompt: ReefCard[]
+): Challenge {
+  return {
+    title,
+    text: prompt[0].cue,
+    hint,
+    praise,
+    options,
+    prompt,
+    solution: prompt.map((p) => p.position),
+  }
+}
+const reef: Challenge[] = [
+  reefGame(
+    'У поверхности',
+    'Рыбка выше обруча. Выбери «Над».',
+    'Рыбка плывёт над обручем.',
+    ['inside', 'above', 'below'],
+    { position: 'above', cue: 'Где рыбка? Выбери картинку с таким же расположением.' },
+  ),
+  reefGame(
+    'Ближе ко дну',
+    'Обруч выше рыбки. Выбери «Под».',
+    'Верно! Рыбка под обручем.',
+    ['below', 'inside', 'above'],
+    { position: 'below', cue: 'Рыбка нырнула глубже. Где она теперь?' },
+  ),
+  reefGame(
+    'В самом центре',
+    'Обруч окружает рыбку со всех сторон. Выбери «Внутри».',
+    'Рыбка внутри обруча!',
+    ['above', 'below', 'inside'],
+    { position: 'inside', cue: 'Посмотри на обруч. Какое слово подходит?' },
+  ),
+  reefGame(
+    'Два обруча',
+    'Один обруч слева, другой справа. Рыбка между ними.',
+    'Да! Рыбка между двумя обручами.',
+    ['inside', 'between', 'above'],
+    { position: 'between', cue: 'Где рыбка по отношению к двум обручам?' },
+  ),
+  reefGame(
+    'Игра в прятки',
+    'Рыбка сначала под обручем, затем над ним, а в конце внутри.',
+    'Нашли рыбку во всех трёх местах!',
+    ['above', 'inside', 'below'],
+    { position: 'below', cue: 'Выбери, где рыбка спряталась сначала.' },
+    { position: 'above', cue: 'Рыбка переплыла. Где она сейчас?' },
+    { position: 'inside', cue: 'Последнее укрытие. Где рыбка?' },
+  ),
+]
 export const adventures = {
   shapes: { version: 1, scenes: shapes, homeCount: 4 },
   habitats: { version: 1, scenes: habitats, homeCount: 3 },
@@ -684,4 +817,6 @@ export const adventures = {
   travel: { version: 1, scenes: travel, homeCount: 4 },
   market: { version: 1, scenes: market, homeCount: 4 },
   seasons: { version: 1, scenes: seasons, homeCount: 4 },
+  palette: { version: 1, scenes: palette, homeCount: 4 },
+  reef: { version: 1, scenes: reef, homeCount: 4 },
 }

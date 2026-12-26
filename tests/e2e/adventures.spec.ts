@@ -80,6 +80,20 @@ for (const [id, choice, title, actions, extra] of [
     ['Зима', 'Дальше', 'Весна', 'Дальше', 'Лето', 'Дальше', 'Осень'],
     ['Весна', 'Лето', 'Осень'],
   ],
+  [
+    'palette',
+    'Краски',
+    'Краски Радуги',
+    ['Оранжевый', 'Дальше', 'Зелёный', 'Дальше', 'Фиолетовый', 'Дальше', 'Розовый'],
+    ['Зелёный', 'Фиолетовый', 'Оранжевый'],
+  ],
+  [
+    'reef',
+    'Риф',
+    'Где рыбка?',
+    ['Над', 'Дальше', 'Под', 'Дальше', 'Внутри', 'Дальше', 'Между'],
+    ['Под', 'Над', 'Внутри'],
+  ],
 ] as const) {
   test('интерактивный урок в классе и дома · ' + title, async ({ page }) => {
     const click = async (...labels: string[]) => {
@@ -104,6 +118,23 @@ for (const [id, choice, title, actions, extra] of [
       await click('Повторить задание')
     }
     await page.screenshot({ path: 'test-results/' + id + '.png' })
+    if (id === 'palette') {
+      await click('Жёлтая краска', 'Красная краска')
+      await expect(page.locator('.paint-result')).toHaveText('Оранжевый')
+      await page.screenshot({ path: 'test-results/palette-mixing.png' })
+      await click('Жёлтая краска')
+      await expect(page.locator('.paint-result')).toHaveText('Красная')
+      await click('Повторить задание')
+      await expect(page.locator('.paint-result')).toHaveText('?')
+    }
+    if (id === 'reef') {
+      await click('Показать линию')
+      await expect(page.locator('.reef-guide')).toBeVisible()
+      await expect(page.locator('.coral-reef small')).toHaveText('Рыбка выше обруча.')
+      await page.screenshot({ path: 'test-results/reef-guide.png' })
+      await click('Скрыть линию')
+      await expect(page.locator('.reef-guide')).toHaveCount(0)
+    }
     if (id === 'market') {
       await click('Монета 1', 'Монета 2')
       await expect(page.locator('.purchase-purse')).toContainText('В кошельке · 2')
@@ -140,6 +171,8 @@ for (const [id, choice, title, actions, extra] of [
       id === 'travel' ||
       id === 'compare' ||
       id === 'seasons' ||
+      id === 'reef' ||
+      id === 'palette' ||
       id === 'market'
     ) {
       await click(extra[0])

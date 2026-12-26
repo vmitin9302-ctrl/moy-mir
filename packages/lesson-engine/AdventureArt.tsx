@@ -12,6 +12,11 @@ import {
   type Product,
   type Season,
   goods,
+  mixtures,
+  paintNames,
+  type Blend,
+  type Paint,
+  type ReefCard,
 } from '../../content/lessons/adventures'
 
 const palette = {
@@ -23,6 +28,13 @@ const palette = {
 export function TileArt({ item }: { item: Picture }) {
   const id = useId()
   const paint = 'url(#' + id + ')'
+  if (Object.hasOwn(mixtures, item) || ['above', 'below', 'between', 'inside'].includes(item))
+    return (
+      <>
+        <ArtToken item={item} />
+        <span className="story-caption">{symbols[item]}</span>
+      </>
+    )
   if (item.startsWith('price') || isSeason(item))
     return (
       <>
@@ -514,6 +526,25 @@ export function PromptArt({ scene, current }: { scene: Challenge; current: numbe
   const cards = scene.prompt!
   const done = current === cards.length
   const prompt = cards[Math.min(current, cards.length - 1)]
+  if ('blend' in prompt || 'position' in prompt)
+    return (
+      <div className="discovery-task">
+        {'blend' in prompt ? (
+          <Studio key={prompt.cue} blend={prompt.blend} done={done} />
+        ) : (
+          <CoralReef key={prompt.cue} position={prompt.position} done={done} />
+        )}
+        {cards.length > 1 && (
+          <div className="story-sequence" aria-label="Порядок ответов">
+            {scene.solution.map((item, i) => (
+              <span key={i} className={current === i ? 'next' : ''}>
+                {i < current ? <ArtToken item={item} /> : i + 1}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+    )
   if ('buy' in prompt || 'season' in prompt)
     return (
       <div className="discovery-task">
@@ -1744,6 +1775,316 @@ function ForestScene({ season, done }: { season: Season; done: boolean }) {
         {look ? 'Скрыть подсказку' : 'Что заметно?'}
       </button>
       {look && !done && <small role="status">{observations[season]}</small>}
+    </div>
+  )
+}
+
+const pigments: Record<Blend | Paint, string> = {
+  red: '#e23e49',
+  blue: '#3472d5',
+  yellow: '#ffcd21',
+  white: '#fff',
+  orange: '#f58821',
+  green: '#3d9b52',
+  violet: '#8948c0',
+  pink: '#f192bb',
+}
+
+function ArtToken({ item }: { item: Picture }) {
+  if (Object.hasOwn(mixtures, item))
+    return (
+      <svg viewBox="0 0 120 100" aria-hidden="true">
+        <path
+          d="M5 66Q9 55 25 52Q12 46 27 33Q42 20 60 25Q77 27 84 17Q112 5 102 32Q99 43 113 40Q119 53 99 61Q112 75 90 80L36 90Q21 94 23 78Q1 86 5 66"
+          fill={pigments[item as Blend]}
+        />
+        <path
+          d="M29 50L83 29M39 62L90 43"
+          fill="none"
+          stroke="white"
+          strokeOpacity=".28"
+          strokeWidth="7"
+          strokeLinecap="round"
+        />
+      </svg>
+    )
+  return (
+    <svg viewBox="0 0 120 104" aria-hidden="true">
+      <g transform="translate(60 52) scale(.55)">
+        <ReefPair position={item as ReefCard['position']} guide={false} />
+      </g>
+    </svg>
+  )
+}
+
+function Drawing({ blend, done }: { blend: Blend; done: boolean }) {
+  const fill = done ? pigments[blend] : '#faf6ef'
+  return (
+    <svg
+      viewBox="0 0 270 148"
+      role="img"
+      aria-label={done ? 'Радуга раскрасил рисунок' : 'Карандашик Радуга и рисунок'}
+    >
+      <ellipse cx="137" cy="138" rx="122" ry="6" fill="#765537" opacity=".15" />
+      <path
+        d="M110 136L155 9L202 136M155 12V138"
+        stroke="#a56437"
+        strokeWidth="10"
+        fill="none"
+        strokeLinecap="round"
+      />
+      <rect x="75" y="11" width="166" height="114" rx="6" fill="#ffe5b0" />
+      <rect x="80" y="14" width="156" height="106" rx="4" fill="white" />
+      <path d="M69 125H247" stroke="#d89a56" strokeWidth="7" strokeLinecap="round" />
+      <g
+        fill={fill}
+        stroke={done ? '#49342744' : '#869b9e'}
+        strokeWidth="3"
+        className={done ? 'ink-fill' : ''}
+      >
+        {blend === 'orange' ? (
+          <>
+            <circle cx="157" cy="75" r="37" />
+            <path d="M155 43Q153 16 193 25Q188 44 155 43" fill="#76b45a" />
+            <path
+              d="M136 68Q135 59 149 55"
+              stroke="#fff"
+              strokeWidth="7"
+              strokeLinecap="round"
+              fill="none"
+            />
+          </>
+        ) : blend === 'green' ? (
+          <>
+            <path d="M120 99Q102 40 191 23Q204 102 120 99" />
+            <path
+              d="M113 108L173 49M131 90L130 63M142 78L173 78"
+              fill="none"
+              strokeLinecap="round"
+              stroke={done ? '#c0e78d' : '#869b9e'}
+            />
+          </>
+        ) : blend === 'violet' ? (
+          <>
+            <path d="M157 48Q153 24 137 24" strokeWidth="6" fill="none" />
+            <path d="M157 35Q164 11 190 24Q177 41 157 35" fill="#89ba4a" />
+            {[
+              [131, 52],
+              [156, 50],
+              [181, 52],
+              [143, 73],
+              [168, 73],
+              [155, 94],
+            ].map(([cx, cy]) => (
+              <circle key={cx} cx={cx} cy={cy} r="14" />
+            ))}
+          </>
+        ) : (
+          <>
+            {[0, 60, 120, 180, 240, 300].map((deg) => (
+              <ellipse
+                key={deg}
+                transform={`rotate(${deg} 157 66)`}
+                cx="157"
+                cy="39"
+                rx="15"
+                ry="20"
+              />
+            ))}
+            <circle cx="157" cy="66" r="16" fill="#f7c94d" />
+          </>
+        )}
+      </g>
+      <g transform="rotate(-7 36 74)">
+        <path d="M16 54L37 5L58 54Z" fill="#f1c585" />
+        <path d="M29 25L37 5L46 25Z" fill="#4f6178" />
+        <rect x="16" y="49" width="42" height="86" rx="9" fill="#f6ba35" />
+        <rect x="16" y="49" width="8" height="73" rx="4" fill="#ff8b62" />
+        <rect x="49" y="49" width="9" height="73" rx="4" fill="#58c7b7" />
+        <rect x="15" y="115" width="44" height="11" rx="4" fill="#708aab" />
+        <rect x="17" y="124" width="40" height="13" rx="5" fill="#ef87a1" />
+        {[30, 44].map((x) => (
+          <circle key={x} cx={x} cy="71" r="4" fill="#243e50" />
+        ))}
+        <path
+          d="M28 82Q37 94 46 82"
+          stroke="#643f26"
+          strokeWidth="3"
+          fill="none"
+          strokeLinecap="round"
+        />
+      </g>
+    </svg>
+  )
+}
+
+function Studio({ blend, done }: { blend: Blend; done: boolean }) {
+  const [picked, select] = useState<Paint[]>([])
+  const mixed = done || picked.length === 2
+  const colour = mixed ? pigments[blend] : picked.length ? pigments[picked[0]] : undefined
+  return (
+    <div className="colour-studio">
+      <Drawing blend={blend} done={done} />
+      <div className="paint-line">
+        {mixtures[blend].map((paint, i) => {
+          const chosen = picked.includes(paint)
+          return (
+            <div key={paint}>
+              {i === 1 && <b aria-hidden="true">+</b>}
+              <button
+                className="pigment"
+                aria-pressed={done || chosen}
+                disabled={done}
+                aria-label={paintNames[paint] + ' краска'}
+                onClick={() =>
+                  select(chosen ? picked.filter((p) => p !== paint) : [...picked, paint])
+                }
+              >
+                <i style={{ background: pigments[paint] }} />
+                <span>{paintNames[paint]}</span>
+              </button>
+            </div>
+          )
+        })}
+        <b aria-hidden="true">=</b>
+        <div className="paint-result" aria-live="polite">
+          <i className={mixed ? 'paint-splash' : ''} style={{ background: colour }} />
+          <span>{mixed ? symbols[blend] : picked.length ? paintNames[picked[0]] : '?'}</span>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+type Location = ReefCard['position']
+const clue: Record<Location, string> = {
+  above: 'Рыбка выше обруча.',
+  below: 'Рыбка ниже обруча.',
+  inside: 'Обруч окружает рыбку.',
+  between: 'Один обруч слева, другой справа от рыбки.',
+}
+function ReefPair({ position, guide }: { position: Location; guide: boolean }) {
+  const above = position === 'above',
+    below = position === 'below',
+    both = position === 'between'
+  const fy = above ? -54 : below ? 54 : 0
+  const ry = above ? 27 : below ? -27 : 0
+  return (
+    <>
+      {(both ? [-71, 71] : [0]).map((x) => (
+        <g key={x} transform={`translate(${x} ${ry})`}>
+          <circle r={both ? 29 : 49} stroke="#443c7b" strokeWidth="14" fill="none" />
+          <circle r={both ? 29 : 49} stroke="#9474de" strokeWidth="8" fill="none" />
+          <circle
+            r={both ? 29 : 49}
+            stroke="white"
+            strokeWidth="9"
+            fill="none"
+            strokeDasharray={both ? '11 35' : '17 60'}
+          />
+        </g>
+      ))}
+      {guide && (
+        <g className="reef-guide">
+          <path d={`M-106 ${fy}H106`} stroke="#184e5c" strokeWidth="3" strokeDasharray="7 7" />
+          <ellipse cy={fy} rx="38" ry="29" fill="#fff3a4" opacity=".9" />
+        </g>
+      )}
+      <g transform={`translate(0 ${fy})`}>
+        <g className="swimmer">
+          <path
+            fill="#f6812a"
+            d="M14 0Q44 -28 34 -1Q46 24 14 0M-12 -13Q-10 -30 11 -14M-13 13Q-5 28 11 13"
+          />
+          <ellipse cx="-5" cy="0" rx="26" ry="18" fill="#ff9e31" stroke="#bf5422" strokeWidth="2" />
+          <path
+            d="M-5 -16Q3 0 -5 16M9 -13Q17 0 9 13"
+            fill="none"
+            stroke="#fff1cd"
+            strokeWidth="6"
+          />
+          <circle cx="-19" cy="-4" r="6" fill="white" />
+          <circle cx="-20" cy="-4" r="4" fill="#20334a" />
+          <path
+            d="M-23 6Q-19 10 -14 5"
+            stroke="#863c24"
+            strokeWidth="2.6"
+            strokeLinecap="round"
+            fill="none"
+          />
+        </g>
+      </g>
+    </>
+  )
+}
+function CoralReef({ position, done }: { position: Location; done: boolean }) {
+  const [guide, toggle] = useState(false)
+  const id = useId()
+  return (
+    <div className="coral-reef">
+      <svg viewBox="0 0 450 210" role="img" aria-label={clue[position]} className="reef-view">
+        <defs>
+          <linearGradient id={id} x2="0" y2="1">
+            <stop stopColor="#a2eaf5" />
+            <stop offset="1" stopColor="#44acc3" />
+          </linearGradient>
+          <clipPath id={id + '-frame'}>
+            <rect width="450" height="210" rx="23" />
+          </clipPath>
+        </defs>
+        <g clipPath={'url(#' + id + '-frame)'}>
+          <rect width="450" height="210" fill={'url(#' + id + ')'} />
+          <path d="M52 0L12 120L98 0M356 0L298 146L407 0M132 0L97 87L157 0" fill="#ffffff2b" />
+          <path d="M0 174Q73 149 151 186Q222 209 327 177Q399 151 450 182V210H0Z" fill="#f7d69b" />
+          <path d="M0 191Q59 161 139 203Q317 201 450 186V210H0Z" fill="#eebb80" />
+          <path
+            d="M55 176Q4 123 40 54Q43 135 62 133Q35 51 87 24Q56 78 83 144Q81 95 121 80Q87 136 83 175Z"
+            fill="#31967b"
+          />
+          <path
+            d="M385 175V85M385 155Q344 151 349 102M386 128Q420 128 412 76M353 130Q330 124 334 107M411 110Q433 106 427 91"
+            fill="none"
+            stroke="#ef7968"
+            strokeWidth="13"
+            strokeLinecap="round"
+          />
+          <path
+            d="M373 181Q340 163 365 135Q369 165 384 168Q393 136 424 142Q412 180 373 181"
+            fill="#2c876a"
+          />
+          {[
+            [71, 179, 39],
+            [98, 187, 19],
+            [348, 188, 32],
+            [27, 191, 28],
+            [433, 181, 26],
+          ].map(([cx, cy, r]) => (
+            <ellipse key={cx} cx={cx} cy={cy} rx={r} ry={r * 0.45} fill="#8e899c" />
+          ))}
+          {[
+            [108, 29, 9],
+            [120, 55, 5],
+            [330, 61, 8],
+            [352, 24, 6],
+            [24, 32, 4],
+          ].map(([cx, cy, r]) => (
+            <circle key={cx} cx={cx} cy={cy} r={r} fill="#fff3" stroke="#faffff" strokeWidth="2" />
+          ))}
+          <g transform="translate(225 100) scale(1.08)">
+            <ReefPair position={position} guide={guide || done} />
+          </g>
+        </g>
+      </svg>
+      <button
+        type="button"
+        aria-pressed={guide}
+        disabled={done}
+        className="foot-control"
+        onClick={() => toggle(!guide)}
+      >
+        {guide ? 'Скрыть линию' : 'Показать линию'}
+      </button>
+      {guide && !done && <small role="status">{clue[position]}</small>}
     </div>
   )
 }

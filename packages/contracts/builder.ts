@@ -9,7 +9,11 @@ export type Draft = {
     correct: number
     hint: string
     action?: 'wave' | 'jump' | 'still'
-    mode?: 'single' | 'order' | 'multiple'
+    mode?: 'single' | 'order' | 'multiple' | 'drag'
+    targets?: string[]
+    photo?: string
+    alt?: string
+    pcm?: string
     answers?: number[]
     // Forward-only scene indices. scenes.length ends the lesson.
     next?: number
@@ -23,6 +27,24 @@ export type Review = Created & {
 }
 function line(s: unknown, limit: number, optional = false) {
   return typeof s === 'string' && s.length <= limit && (optional || !!s.trim()) && !s.includes('\0')
+}
+// Standard padded base64. Unused bits in the last partial quartet must be zero.
+function canonical(value: unknown, limit: number) {
+  if (typeof value !== 'string' || !value.length || value.length > limit || value.length % 4 !== 0)
+    return false
+  const end = value.endsWith('==') ? 2 : value.endsWith('=') ? 1 : 0
+  const text = end ? value.slice(0, -end) : value
+  if (/[^A-Za-z0-9+/]/.test(text)) return false
+  return end === 2 ? /[AQgw]$/.test(text) : end === 1 ? /[AEIMQUYcgkosw048]$/.test(text) : true
+}
+function cards(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) &&
+    value.length >= 2 &&
+    value.length <= 4 &&
+    Array.from(value).every((o) => line(o, 50)) &&
+    new Set(value.map((o) => o.trim().toLowerCase().replaceAll('ё', 'е'))).size === value.length
+  )
 }
 function fields(d: unknown, keys: string[]): d is Record<string, unknown> {
   return (
@@ -59,6 +81,10 @@ export function validScene(s: unknown, index: number, total: number): s is Draft
       'mode',
       'action',
       'answers',
+      'targets',
+      'photo',
+      'alt',
+      'pcm',
       'next',
       'support',
     ]) ||
@@ -74,12 +100,14 @@ export function validScene(s: unknown, index: number, total: number): s is Draft
         v === undefined ||
         (typeof v === 'number' && Number.isInteger(v) && v > index && v <= total),
     ) &&
-    Array.isArray(options) &&
-    options.length >= 2 &&
-    options.length <= 4 &&
-    options.every((o) => line(o, 50)) &&
-    new Set(options.map((o) => o.trim().toLowerCase().replaceAll('ё', 'е'))).size ===
-      options.length &&
+    (s.photo === undefined
+      ? s.alt === undefined
+      : canonical(s.photo, 400000) && line(s.alt, 100)) &&
+    (s.pcm === undefined || canonical(s.pcm, 640000)) &&
+    cards(options) &&
+    (s.mode === 'drag'
+      ? cards(s.targets) && s.targets.length === options.length && s.correct === 0
+      : s.targets === undefined) &&
     typeof s.correct === 'number' &&
     Number.isInteger(s.correct) &&
     s.correct >= 0 &&
@@ -91,7 +119,8 @@ export function validScene(s: unknown, index: number, total: number): s is Draft
         new Set(answers).size === answers.length &&
         answers[0] === s.correct &&
         answers.every((v) => Number.isInteger(v) && v >= 0 && v < options.length)
-      : answers === undefined && [undefined, 'single', 'order'].some((v) => v === s.mode)) &&
+      : answers === undefined &&
+        [undefined, 'single', 'order', 'drag'].some((v) => v === s.mode)) &&
     [undefined, 'still', 'wave', 'jump'].some((v) => v === s.action)
   )
 }
