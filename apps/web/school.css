@@ -1,0 +1,155 @@
+.mm.school-access {
+  max-width: 1080px;
+  padding-bottom: 32px;
+}
+.school-access header {
+  justify-content: space-between;
+}
+.school-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(400px, 1fr);
+  border-radius: 32px;
+  background: white;
+  border: 1px solid #dfece8;
+  box-shadow: 0 12px 50px #24473f0b;
+  overflow: hidden;
+}
+.school-welcome {
+  background: #d9f4f8 url(/meadow.svg) 45% bottom / auto 53% no-repeat;
+  padding: 52px 10% 314px;
+}
+.school-welcome strong {
+  display: block;
+  font-size: clamp(36px, 4vw, 50px);
+  letter-spacing: -1.9px;
+  font-weight: 900;
+  line-height: 1.08;
+  margin-top: 12px;
+}
+.school-welcome p {
+  max-width: 27ch;
+}
+.school-fields {
+  padding: clamp(28px, 4vw, 52px);
+  align-self: center;
+}
+.school-fields h1 {
+  font-size: clamp(30px, 4vw, 36px);
+}
+.school-fields > .back {
+  margin-bottom: 10px;
+}
+.school-fields .row {
+  margin-top: 10px;
+}
+.school-fields p,
+.school-dialog p {
+  font-size: 16px;
+}
+.mm .school-form {
+  display: grid;
+  gap: 14px;
+  margin-top: 24px;
+}
+.school-form small {
+  margin-top: -9px;
+}
+.school-form p {
+  margin: 0;
+}
+.school-form input {
+  margin-bottom: 0;
+  min-height: 50px;
+  background: #fafcfc;
+  border-radius: 12px;
+}
+.school-form input:focus {
+  outline: 3px solid #096c89;
+  outline-offset: 2px;
+}
+.school-form .primary {
+  margin-top: 6px;
+  width: 100%;
+}
+.mm header .school-account + .back {
+  margin-left: 0;
+}
+.mm.school-dialog {
+  box-sizing: border-box;
+  width: min(94vw, 468px);
+  max-height: 94dvh;
+  margin: auto;
+  padding: clamp(18px, 3vw, 32px);
+  color: #19344a;
+  background: white;
+  border: none;
+  border-radius: 28px;
+  overscroll-behavior: contain;
+}
+.school-dialog::backdrop {
+  background: #112c42aa;
+}
+.school-dialog .row button {
+  min-width: 48px;
+  justify-content: center;
+}
+.school-dialog h1 {
+  font-size: 32px;
+}
+.school-id {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 16px;
+  background: #eaf6f3;
+  margin-top: 10px;
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+}
+.school-id small {
+  display: block;
+}
+.school-id svg {
+  color: #087467;
+  flex-shrink: 0;
+}
+.school-dialog .school-all {
+  margin: 12px auto 0;
+  color: #914226;
+}
+@media (max-width: 790px) {
+  .mm.school-access {
+    max-width: 530px;
+    padding-inline: 14px;
+  }
+  .school-card {
+    display: block;
+    border-radius: 24px;
+  }
+  .school-welcome {
+    display: none;
+  }
+  .school-fields {
+    padding: 24px 18px 18px;
+  }
+  .school-fields .row {
+    font-size: 16px;
+    gap: 4px;
+  }
+  .school-access header {
+    gap: 4px;
+  }
+  .school-access header .badge {
+    font-size: 13px;
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 390px) {
+  .mm header .school-account + .back {
+    gap: 4px;
+  }
+  .mm header:has(.school-account) .brand {
+    font-size: 20px;
+    gap: 4px;
+  }
+}

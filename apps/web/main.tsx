@@ -17,7 +17,7 @@ import {
 } from 'lucide-react'
 import '@fontsource-variable/nunito'
 import './style.css'
-import { School } from './School'
+import { School, type SchoolActions } from './School'
 import {
   roles,
   children,
@@ -46,8 +46,9 @@ const templates = {
   expert: 'Предложите ребёнку разложить яблоки и морковь по двум мискам. Сначала покажите один пример.',
   parent: 'Дома повторили счёт с настоящими яблоками.',
 }
-const key = localStorage.getItem('mm-space') || crypto.randomUUID()
-localStorage.setItem('mm-space', key)
+const schoolMode = location.pathname === '/school'
+const key = schoolMode ? '' : localStorage.getItem('mm-space') || crypto.randomUUID()
+if (!schoolMode) localStorage.setItem('mm-space', key)
 function Brand() {
   return (
     <strong className="brand">
@@ -56,7 +57,7 @@ function Brand() {
     </strong>
   )
 }
-function App({ session, logout }: { session?: SchoolSession; logout?: () => Promise<void> }) {
+function App({ session, logout, account, expire, refresh }: Partial<SchoolActions>) {
   const profile = session?.profile
   const [role, setRole] = useState<Role | undefined>(profile?.role)
   const [attempt, setAttempt] = useState<number>()
@@ -71,13 +72,13 @@ function App({ session, logout }: { session?: SchoolSession; logout?: () => Prom
   const [done, finish] = useState(false)
   const [gate, setGate] = useState('')
   const [wrong, miss] = useState(false)
-  async function sync(kind?: Kind, body?: string) {
+  async function sync(kind?: Kind, body?: string, current = session) {
     lock(true)
     try {
       const r = await fetch(session ? '/api/journal' : '/api/demo', {
         method: kind ? 'POST' : 'GET',
         headers: {
-          ...(session ? { 'X-Context': session.context } : { 'X-Demo': key }),
+          ...(session ? { 'X-Context': current!.context } : { 'X-Demo': key }),
           'Content-Type': 'application/json',
         },
         body: kind
@@ -91,7 +92,7 @@ function App({ session, logout }: { session?: SchoolSession; logout?: () => Prom
           : undefined,
       })
       if (session && [401, 403].includes(r.status)) {
-        await logout?.()
+        expire?.()
         return false
       }
       if (!r.ok) throw Error()
@@ -107,10 +108,6 @@ function App({ session, logout }: { session?: SchoolSession; logout?: () => Prom
   }
   useEffect(() => {
     void sync()
-    if (session) {
-      const timeout = setTimeout(() => void logout?.(), Math.max(0, session.until - Date.now()))
-      return () => clearTimeout(timeout)
-    }
   }, [])
   const teacher = role === 'teacher',
     home = role === 'parent'
@@ -132,6 +129,32 @@ function App({ session, logout }: { session?: SchoolSession; logout?: () => Prom
     finish(completed)
     show('gate')
   }
+  async function startLesson() {
+    if (session) {
+      lock(true)
+      try {
+        const r = await fetch('/api/logout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Context': session.context },
+          body: '{}',
+        })
+        if (!r.ok) {
+          if ([401, 403].includes(r.status)) expire?.()
+          else fail(true)
+          return
+        }
+        refresh?.({ ...session, context: '' })
+        setEntries([])
+        fail(false)
+      } catch {
+        fail(true)
+        return
+      } finally {
+        lock(false)
+      }
+    }
+    show('lesson')
+  }
   if (screen === 'lesson') {
     const id = practice ? 'practice' : home ? 'home-' + child + '-' + attempt : 'board'
     return (
@@ -151,6 +174,73 @@ function App({ session, logout }: { session?: SchoolSession; logout?: () => Prom
       </Suspense>
     )
   }
+  if (screen === 'gate' && session)
+    return (
+      <main className="mm gate">
+        <Brand />
+        <h1>{done ? 'Занятие завершено' : 'Перерыв'}</h1>
+        <p>
+          {teacher
+            ? 'Отключите трансляцию на доску перед входом.'
+            : 'Позови взрослого, чтобы вернуться в дневник.'}
+        </p>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault()
+            const password = String(new FormData(e.currentTarget).get('password'))
+            e.currentTarget.reset()
+            lock(true)
+            miss(false)
+            fail(false)
+            try {
+              const response = await fetch('/api/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ login: session.login, password }),
+              })
+              if (!response.ok) {
+                if (response.status === 401 || response.status === 429) miss(true)
+                else fail(true)
+                return
+              }
+              const next: SchoolSession = await response.json()
+              refresh?.(next)
+              if (
+                !(await sync(
+                  done ? (teacher ? 'school' : 'result') : undefined,
+                  teacher ? title : 'Домашний урок «' + title + '» пройден.',
+                  next,
+                ))
+              )
+                return
+              if (done && teacher) write(templates.teacher)
+              show('desk')
+            } catch {
+              fail(true)
+            } finally {
+              lock(false)
+            }
+          }}
+        >
+          <label>
+            Пароль взрослого
+            <input name="password" type="password" required autoComplete="off" />
+          </label>
+          {wrong && <p role="alert">Проверьте пароль. После нескольких ошибок подождите минуту.</p>}
+          {error && <p role="alert">Не удалось обновить дневник. Попробуйте снова.</p>}
+          <button disabled={busy} className="primary">
+            {teacher ? 'Открыть кабинет' : 'Вернуться в дневник'}
+          </button>
+        </form>
+        <button
+          disabled={busy}
+          className="back"
+          onClick={() => (session.context ? void logout?.() : expire?.())}
+        >
+          Выйти без сохранения
+        </button>
+      </main>
+    )
   if (screen === 'gate' && teacher)
     return (
       <main className="mm gate">
@@ -209,6 +299,11 @@ function App({ session, logout }: { session?: SchoolSession; logout?: () => Prom
       <header>
         <Brand />
         <span className="badge">{profile ? 'Школа «' + profile.school + '»' : 'Деморежим'}</span>
+        {account && (
+          <button className="back school-account" disabled={busy} onClick={account}>
+            Аккаунт
+          </button>
+        )}
         {role && (
           <button
             className="back"
@@ -296,7 +391,7 @@ function App({ session, logout }: { session?: SchoolSession; logout?: () => Prom
             Попросите детей помочь Тоше выбрать яблоки, разделить урожай и найти пары. Темп можно менять
             по ходу занятия.
           </p>
-          <button className="primary" onClick={() => show('lesson')}>
+          <button className="primary" disabled={busy} onClick={startLesson}>
             <Play />
             Начать урок
           </button>
@@ -342,9 +437,11 @@ function App({ session, logout }: { session?: SchoolSession; logout?: () => Prom
                   <h2>{teacher ? 'Библиотека уроков' : 'Занятие дома'}</h2>
                   <button
                     className="tile"
+                    disabled={busy}
                     onClick={() => {
                       setAttempt(last?.id)
-                      show(teacher ? 'detail' : 'lesson')
+                      if (teacher) show('detail')
+                      else void startLesson()
                     }}
                   >
                     <div className="cover" />
@@ -455,13 +552,8 @@ function App({ session, logout }: { session?: SchoolSession; logout?: () => Prom
     </main>
   )
 }
-const schoolMode = location.pathname === '/school'
 if (!schoolMode && import.meta.env.PROD && 'serviceWorker' in navigator)
   void navigator.serviceWorker.register('/sw.js').catch(() => console.warn('Офлайн-режим недоступен'))
 createRoot(document.getElementById('root')!).render(
-  schoolMode ? (
-    <School>{(session, logout) => <App session={session} logout={logout} />}</School>
-  ) : (
-    <App />
-  ),
+  schoolMode ? <School>{(actions) => <App {...actions} />}</School> : <App />,
 )

@@ -1,100 +1,185 @@
-import { randomBytes } from 'node:crypto'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { createHash, randomBytes } from 'node:crypto'
 import type { Connect } from 'vite'
-import type { Action, SchoolProfile, Role } from '../../packages/contracts'
-import { journal } from './demo.ts'
+import type { Pool, PoolClient } from 'pg'
+import { transaction } from '../../packages/database/connect.ts'
+import { encode, matches, validPassword } from './password.ts'
+import { diary, type Identity } from './diary.ts'
+import type { Action } from '../../packages/contracts/index.ts'
 
-type Account = SchoolProfile & { key: string }
-const token = () => randomBytes(32).toString('base64url')
-export function accounts(dir: string): Account[] {
-  const file = join(dir, 'school-keys.json')
-  if (!existsSync(file)) {
-    const rows: Account[] = []
-    for (const school of ['Сосна', 'Рябина']) {
-      const add = (role: Role, children: number[]) => rows.push({ school, role, children, key: token() })
-      add('teacher', [0, 1])
-      add('parent', [0])
-      add('parent', [1])
-      add('expert', [0])
-    }
-    writeFileSync(file, JSON.stringify(rows, null, 2), { flag: 'wx', mode: 0o600 })
-  }
-  return JSON.parse(readFileSync(file, 'utf8'))
+const digest = (s: string) => createHash('sha256').update(s).digest('hex')
+const context = (id: string) => digest('context:' + id)
+const ttl = 3600
+const accountSql = `SELECT a.id,a.school,a.login,a.role,a.password_hash,s.name,
+ ARRAY(SELECT child FROM membership m WHERE m.account=a.id ORDER BY child) AS children
+ FROM accounts a JOIN schools s ON s.id=a.school WHERE a.active AND `
+const view = (u: Identity, id: string, until: number) => ({
+  profile: { school: u.name, role: u.role, children: u.children },
+  login: u.login,
+  context: context(id),
+  until,
+})
+type Result = { status: number; value?: unknown; cookie?: string }
+type Input = Action & { login?: unknown; password?: unknown; currentPassword?: unknown; code?: unknown }
+async function audit(c: PoolClient, event: string, user?: Identity) {
+  await c.query('INSERT INTO audit(account,event) VALUES($1,$2)', [user?.id ?? null, event])
 }
-export function schoolApi(path: string, users: Account[], now = Date.now) {
-  const store = journal(path)
-  const sessions = new Map<string, { profile: SchoolProfile; until: number; context: string }>()
+async function issue(c: PoolClient, user: Identity, old: string, event: string): Promise<Result> {
+  const id = randomBytes(32).toString('base64url')
+  await c.query('DELETE FROM sessions WHERE digest=$1 OR expires<=now()', [digest(old)])
+  const { rows } = await c.query(
+    "INSERT INTO sessions(digest,account,expires) VALUES($1,$2,now()+interval '1 hour') RETURNING expires",
+    [digest(id), user.id],
+  )
+  await audit(c, event, user)
+  return { status: 200, cookie: id, value: view(user, id, rows[0].expires.getTime()) }
+}
+
+async function route(
+  c: PoolClient,
+  path: string,
+  id: string,
+  csrf: string | undefined,
+  data?: Input,
+): Promise<Result> {
+  if (path === 'login' || path === 'activate') {
+    if (!data || !validPassword(data.password)) return { status: path === 'login' ? 401 : 400 }
+    const activate = path === 'activate'
+    const input = activate ? data.code : data.login
+    if (typeof input !== 'string' || !input.trim() || input.length > 128) return { status: 400 }
+    const predicate = activate ? 'a.invite_hash=$1 AND a.invite_until>now()' : 'a.login=$1'
+    const user: Identity | undefined = (
+      await c.query(accountSql + predicate + ' FOR UPDATE OF a', [
+        activate ? digest(input.trim()) : input.trim().toLowerCase(),
+      ])
+    ).rows[0]
+    if (activate) {
+      if (!user) {
+        await audit(c, 'activate.failed')
+        return { status: 400 }
+      }
+      await c.query(
+        'UPDATE accounts SET password_hash=$1,invite_hash=NULL,invite_until=NULL WHERE id=$2',
+        [await encode(data.password), user.id],
+      )
+      await c.query('DELETE FROM sessions WHERE account=$1', [user.id])
+    } else if (!(await matches(data.password, user?.password_hash ?? null)) || !user) {
+      await audit(c, 'login.failed', user)
+      return { status: 401 }
+    }
+    return issue(c, user, id, path)
+  }
+  if (!id) return { status: 401 }
+  const lookup = await c.query(
+    accountSql + 'a.id=(SELECT account FROM sessions WHERE digest=$1) FOR UPDATE OF a',
+    [digest(id)],
+  )
+  const user: Identity | undefined = lookup.rows[0]
+  if (!user) return { status: 401 }
+  const { rows } = await c.query(
+    'SELECT expires FROM sessions WHERE digest=$1 AND account=$2 AND expires>clock_timestamp()',
+    [digest(id), user.id],
+  )
+  if (!rows.length) return { status: 401 }
+  if (path === 'session') return { status: 200, value: view(user, id, rows[0].expires.getTime()) }
+  if (csrf !== context(id)) return { status: 403 }
+  if (path === 'journal') return diary(c, user, data)
+  if (path === 'password') {
+    if (
+      !validPassword(data?.password) ||
+      !validPassword(data?.currentPassword) ||
+      data.password === data.currentPassword ||
+      !(await matches(data.currentPassword, user.password_hash))
+    ) {
+      await audit(c, 'password.failed', user)
+      return { status: 400 }
+    }
+    await c.query('UPDATE accounts SET password_hash=$1 WHERE id=$2', [
+      await encode(data.password),
+      user.id,
+    ])
+    await c.query('DELETE FROM sessions WHERE account=$1', [user.id])
+    return issue(c, user, id, path)
+  }
+  if (path === 'logout' || path === 'logout-all') {
+    if (path === 'logout') await c.query('DELETE FROM sessions WHERE digest=$1', [digest(id)])
+    else await c.query('DELETE FROM sessions WHERE account=$1', [user.id])
+    await audit(c, path, user)
+    return { status: 200, cookie: '' }
+  }
+  return { status: 404 }
+}
+
+export function schoolApi(pool: Pool): Connect.NextHandleFunction {
   const failures: number[] = []
-  const handle: Connect.NextHandleFunction = async (req, res, next) => {
+  let working = 0
+  return async (req, res, next) => {
     if (req.url === '/') {
       res.writeHead(302, { Location: '/school' }).end()
       return
     }
     if (!req.url?.startsWith('/api/')) return next()
-    res.setHeader('Cache-Control', 'no-store')
+    const path = req.url.slice(5)
     res.setHeader('Content-Type', 'application/json')
-    const reply = (status: number, value: unknown = {}) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const send = (status: number, value: unknown = {}) => {
       res.writeHead(status).end(JSON.stringify(value))
     }
-    const origin = req.headers.origin
-    if ((origin || req.method === 'POST') && origin !== 'http://' + req.headers.host) return reply(403)
-    if (req.headers['sec-fetch-site'] === 'cross-site') return reply(403)
-    const id = req.headers.cookie?.match(/(?:^|; *)mm_school=([A-Za-z0-9_-]+)/)?.[1] ?? ''
-    for (const [k, s] of sessions) if (s.until <= now()) sessions.delete(k)
-    const current = sessions.get(id)
-    try {
-      let data: (Omit<Action, 'role'> & { key?: string }) | undefined
-      if (req.method === 'POST') {
-        if (!req.headers['content-type']?.startsWith('application/json')) return reply(415)
-        req.setEncoding('utf8')
+    const post = req.method === 'POST'
+    if (
+      !['GET', 'POST'].includes(req.method ?? '') ||
+      (post && path === 'session') ||
+      (!post && !['journal', 'session'].includes(path))
+    )
+      return send(405)
+    if ((post || req.headers.origin) && req.headers.origin !== 'http://' + req.headers.host)
+      return send(403)
+    if (
+      req.headers['sec-fetch-site'] &&
+      !['same-origin', 'none'].includes(req.headers['sec-fetch-site'])
+    )
+      return send(403)
+    const id = req.headers.cookie?.match(/(?:^|; *)mm_school=([A-Za-z0-9_-]{43})(?:;|$)/)?.[1] ?? ''
+    let data: Input | undefined
+    if (post) {
+      if (req.headers['content-type']?.split(';')[0] !== 'application/json') return send(415)
+      try {
         let raw = ''
+        req.setEncoding('utf8')
         for await (const chunk of req) {
           raw += chunk
-          if (raw.length > 8000) return reply(413)
+          if (raw.length > 8000) return send(413)
         }
         data = JSON.parse(raw)
-      } else if (req.method !== 'GET') return reply(405)
-      if (req.url === '/api/login' && req.method === 'POST') {
-        while (failures.length && failures[0] <= now() - 60000) failures.shift()
-        if (failures.length >= 10) return reply(429)
-        const user = users.find((u) => u.key === data?.key)
-        if (!user) {
-          failures.push(now())
-          return reply(401)
-        }
-        sessions.delete(id)
-        const sid = token()
-        const { school, role, children } = user
-        const session = { profile: { school, role, children }, context: token(), until: now() + 3600000 }
-        sessions.set(sid, session)
+        if (!data || typeof data !== 'object' || Array.isArray(data)) return send(400)
+      } catch {
+        return send(400)
+      }
+    }
+    const auth = ['password', 'login', 'activate'].includes(path)
+    if (auth) {
+      while (failures.length && failures[0] < Date.now() - 60000) failures.shift()
+      if (failures.length >= 10 || working >= 2) return send(429)
+      working++
+    }
+    try {
+      const result = await transaction(pool, (c) =>
+        route(c, path, id, req.headers['x-context'] as string | undefined, data),
+      )
+      if (auth && result.status >= 400) failures.push(Date.now())
+      if (result.cookie !== undefined)
         res.setHeader(
           'Set-Cookie',
-          'mm_school=' + sid + '; HttpOnly; SameSite=Strict; Path=/api; Max-Age=3600',
+          'mm_school=' +
+            result.cookie +
+            '; HttpOnly; SameSite=Strict; Path=/api; Max-Age=' +
+            (result.cookie ? ttl : 0),
         )
-        return reply(200, session)
-      }
-      if (!current) return reply(401)
-      if (req.headers['x-context'] !== current.context) return reply(403)
-      if (req.url === '/api/logout' && req.method === 'POST') {
-        sessions.delete(id)
-        res.setHeader('Set-Cookie', 'mm_school=; HttpOnly; SameSite=Strict; Path=/api; Max-Age=0')
-        return reply(200)
-      }
-      if (req.url !== '/api/journal') return reply(404)
-      const { role, school, children } = current.profile
-      if (data !== undefined) {
-        if (!data || !children.includes(data.child) || 'role' in data || 'school' in data)
-          return reply(403)
-        store.add(school, { ...data, role })
-      }
-      return reply(
-        200,
-        store.read(school).filter((e) => children.includes(e.child)),
-      )
-    } catch {
-      return reply(400)
+      send(result.status, result.value)
+    } catch (e) {
+      console.error('PostgreSQL', (e as { code?: string }).code ?? 'request failed')
+      send(503)
+    } finally {
+      if (auth) working--
     }
   }
-  return { handle, close: store.close }
 }

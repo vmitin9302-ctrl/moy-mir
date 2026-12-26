@@ -14,4 +14,4 @@ export type Entry = {
 export type Action = { assignment?: number } & Pick<Entry, 'child' | 'kind' | 'role' | 'body'>
 
 export type SchoolProfile = { school: string; role: Role; children: number[] }
-export type SchoolSession = { profile: SchoolProfile; context: string; until: number }
+export type SchoolSession = { login: string; profile: SchoolProfile; context: string; until: number }

@@ -1,5 +1,4 @@
 import { defineConfig } from 'vite'
-import { schoolApi, accounts } from '../api/school.ts'
 import { demo } from '../api/demo.ts'
 import { offline } from '../../packages/offline/plugin.ts'
 import { resolve } from 'node:path'
@@ -11,8 +10,6 @@ function middleware() {
     /^school-test-[a-f0-9-]{36}$/.test(process.env.MM_TEST_DIR ?? '') ? process.env.MM_TEST_DIR! : '',
   )
   mkdirSync(dir, { recursive: true })
-  if (process.env.MM_SCHOOL === '1')
-    return schoolApi(resolve(dir, 'schools.sqlite'), accounts(dir)).handle
   return demo(resolve(dir, 'journal.sqlite'))
 }
 export default defineConfig({
@@ -25,10 +22,10 @@ export default defineConfig({
     {
       name: 'local-demo',
       configureServer(server) {
-        server.middlewares.use(middleware())
+        if (process.env.MM_SCHOOL !== '1') server.middlewares.use(middleware())
       },
       configurePreviewServer(server) {
-        server.middlewares.use(middleware())
+        if (process.env.MM_SCHOOL !== '1') server.middlewares.use(middleware())
       },
     },
   ],

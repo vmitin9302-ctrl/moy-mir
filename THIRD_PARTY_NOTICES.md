@@ -1,6 +1,6 @@
 # Сторонние компоненты
 
-Реестр охватывает зависимости веб-приложения, прямые инструменты разработки и подготовку 3D-моделей. Версии сверены с установленными пакетами. Полное дерево пакетов JavaScript зафиксировано в [pnpm-lock.yaml](pnpm-lock.yaml). Оригинальные тексты из поставок собраны в [docs/licenses](docs/licenses/).
+Реестр охватывает зависимости веб-приложения и сервера, прямые инструменты разработки и подготовку 3D-моделей. Версии сверены с установленными пакетами. Полное дерево пакетов JavaScript зафиксировано в [pnpm-lock.yaml](pnpm-lock.yaml). Оригинальные тексты из поставок собраны в [docs/licenses](docs/licenses/).
 
 ## Веб-приложение
 
@@ -14,6 +14,32 @@
 | [Nunito](https://github.com/googlefonts/nunito) в пакете [@fontsource-variable/nunito](https://github.com/fontsource/font-files) | 5.3.1 | Вариативный шрифт | [SIL OFL 1.1](docs/licenses/fontsource-variable-nunito.txt) |
 
 При передаче отдельной сборки сохраните этот реестр и файлы лицензий веб-компонентов вместе со сборкой. Для MIT и ISC сохраняйте уведомления об авторских правах, условия и отказ от гарантий. Для Nunito передавайте текст OFL и уведомление об авторах. Шрифт можно поставлять в составе приложения. Запрещена отдельная продажа самого шрифта. При изменении шрифта проверьте условия о зарезервированных именах и сохраните OFL.
+
+## Сервер и база данных
+
+Приложение обращается к PostgreSQL через pg. Ниже приведены драйвер, его зависимости из установленного дерева, включая опциональный адаптер pg-cloudflare, и типы TypeScript. Текущий сервер работает на Node.js.
+
+| Компонент и источник | Версия | Условия |
+| --- | --- | --- |
+| [@types/pg](https://github.com/DefinitelyTyped/DefinitelyTyped) | 8.23.1 | [MIT](docs/licenses/types-pg.txt) |
+| [pg-cloudflare](https://github.com/brianc/node-postgres) | 1.4.1 | [MIT](docs/licenses/pg-cloudflare.txt) |
+| [pg-connection-string](https://github.com/brianc/node-postgres) | 2.14.1 | [MIT](docs/licenses/pg-connection-string.txt) |
+| [pg-int8](https://github.com/charmander/pg-int8) | 1.0.1 | [ISC](docs/licenses/pg-int8.txt) |
+| [pg-pool](https://github.com/brianc/node-postgres) | 3.14.0 | [MIT](docs/licenses/pg-pool.txt) |
+| [pg-protocol](https://github.com/brianc/node-postgres) | 1.16.1 | [MIT](docs/licenses/pg-protocol.txt) |
+| [pg-types](https://github.com/brianc/node-pg-types) | 2.2.0 | [MIT](docs/licenses/pg-types.txt) |
+| [pg](https://github.com/brianc/node-postgres) | 8.23.1 | [MIT](docs/licenses/pg.txt) |
+| [pgpass](https://github.com/hoegaarden/pgpass) | 1.0.5 | [MIT](docs/licenses/pgpass.txt) |
+| [postgres-array](https://github.com/bendrucker/postgres-array) | 2.0.0 | [MIT](docs/licenses/postgres-array.txt) |
+| [postgres-bytea](https://github.com/bendrucker/postgres-bytea) | 1.0.1 | [MIT](docs/licenses/postgres-bytea.txt) |
+| [postgres-date](https://github.com/bendrucker/postgres-date) | 1.0.7 | [MIT](docs/licenses/postgres-date.txt) |
+| [postgres-interval](https://github.com/bendrucker/postgres-interval) | 1.2.0 | [MIT](docs/licenses/postgres-interval.txt) |
+| [split2](https://github.com/mcollina/split2) | 4.2.0 | [ISC](docs/licenses/split2.txt) |
+| [xtend](https://github.com/Raynos/xtend) | 4.0.2 | [MIT](docs/licenses/xtend.txt) |
+
+При распространении серверных пакетов приложите их тексты лицензий и уведомления об авторских правах. Для pg-types и pgpass тексты лицензий взяты из README соответствующих пакетов.
+
+[PostgreSQL](https://www.postgresql.org/download/windows/) 18.7 и утилиты командной строки установлены отдельно из [сборки EDB 18.7-4 для Windows x64](https://www.enterprisedb.com/download-postgresql-binaries). При распространении PostgreSQL сохраняйте [текст лицензии и уведомления](docs/licenses/postgresql.txt). При передаче самого дистрибутива EDB дополнительно сохраните уведомления о его сторонних компонентах. Бинарные файлы СУБД в репозиторий не включены.
 
 ## Разработка и тестирование
 

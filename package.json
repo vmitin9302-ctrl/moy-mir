@@ -4,6 +4,10 @@
   "type": "module",
   "packageManager": "pnpm@11.25.0",
   "scripts": {
+    "db:setup": "node packages/database/cli.mjs setup",
+    "account": "node packages/database/cli.mjs",
+    "db:invite": "node packages/database/cli.mjs invite",
+    "test:pg": "node --test tests/integration/postgres.test.mjs",
     "school": "node apps/api/serve-school.mjs",
     "dev": "vite apps/web",
     "build": "tsc --noEmit && vite build apps/web",
@@ -15,6 +19,7 @@
   "dependencies": {
     "@fontsource-variable/nunito": "5.3.1",
     "lucide-react": "1.96.0",
+    "pg": "8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "three": "0.188.0"
@@ -22,6 +27,7 @@
   "devDependencies": {
     "@playwright/test": "1.66.1",
     "@types/node": "26.6.12",
+    "@types/pg": "8.23.1",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@types/three": "0.188.0",
