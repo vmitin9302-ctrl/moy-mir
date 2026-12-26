@@ -1,9 +1,163 @@
 {
+  "detail": [
+    {
+      "lesson": "harvest",
+      "mode": "auto",
+      "drawingBuffer": [
+        1366,
+        606
+      ],
+      "ms": 1554.5,
+      "duration": 6001.4,
+      "frames": 360,
+      "fps": 59.986,
+      "p95ms": 21.3,
+      "heap": 24627124,
+      "workingSet": 804212736,
+      "dedicated": 11804672,
+      "shared": 152338432,
+      "max3DPercent": 36,
+      "paused": 0
+    },
+    {
+      "lesson": "harvest",
+      "mode": "low",
+      "drawingBuffer": [
+        1080,
+        479
+      ],
+      "ms": 846.8,
+      "duration": 6000.7,
+      "frames": 180,
+      "fps": 29.997,
+      "p95ms": 35.4,
+      "heap": 23835789,
+      "workingSet": 787292160,
+      "dedicated": 9609216,
+      "shared": 124289024,
+      "max3DPercent": 8,
+      "paused": 0
+    },
+    {
+      "lesson": "harvest",
+      "mode": "medium",
+      "drawingBuffer": [
+        1366,
+        606
+      ],
+      "ms": 907.1,
+      "duration": 6001.4,
+      "frames": 360,
+      "fps": 59.986,
+      "p95ms": 21.3,
+      "heap": 33105274,
+      "workingSet": 823078912,
+      "dedicated": 11239424,
+      "shared": 137920512,
+      "max3DPercent": 25,
+      "paused": 0
+    },
+    {
+      "lesson": "harvest",
+      "mode": "high",
+      "drawingBuffer": [
+        1366,
+        606
+      ],
+      "ms": 839.5,
+      "duration": 6001,
+      "frames": 359,
+      "fps": 59.823,
+      "p95ms": 21.3,
+      "heap": 28670264,
+      "workingSet": 824791040,
+      "dedicated": 11313152,
+      "shared": 160989184,
+      "max3DPercent": 36,
+      "paused": 0
+    },
+    {
+      "lesson": "shapes",
+      "mode": "auto",
+      "drawingBuffer": [
+        1366,
+        606
+      ],
+      "ms": 1906.8,
+      "duration": 6002.2,
+      "frames": 360,
+      "fps": 59.978,
+      "p95ms": 21.6,
+      "heap": 20467204,
+      "workingSet": 840728576,
+      "dedicated": 9428992,
+      "shared": 193986560,
+      "max3DPercent": 20,
+      "paused": 0
+    },
+    {
+      "lesson": "shapes",
+      "mode": "low",
+      "drawingBuffer": [
+        1056,
+        468
+      ],
+      "ms": 876,
+      "duration": 6001,
+      "frames": 180,
+      "fps": 29.995,
+      "p95ms": 35.6,
+      "heap": 26436255,
+      "workingSet": 782995456,
+      "dedicated": 9199616,
+      "shared": 131596288,
+      "max3DPercent": 6,
+      "paused": 0
+    },
+    {
+      "lesson": "shapes",
+      "mode": "medium",
+      "drawingBuffer": [
+        1366,
+        606
+      ],
+      "ms": 869.4,
+      "duration": 6002.2,
+      "frames": 360,
+      "fps": 59.978,
+      "p95ms": 21.3,
+      "heap": 18209768,
+      "workingSet": 821264384,
+      "dedicated": 9838592,
+      "shared": 164364288,
+      "max3DPercent": 12,
+      "paused": 0
+    },
+    {
+      "lesson": "shapes",
+      "mode": "high",
+      "drawingBuffer": [
+        1366,
+        606
+      ],
+      "ms": 830,
+      "duration": 6004.8,
+      "frames": 360,
+      "fps": 59.952,
+      "p95ms": 21.3,
+      "heap": 20572739,
+      "workingSet": 848015360,
+      "dedicated": 10002432,
+      "shared": 203948032,
+      "max3DPercent": 16,
+      "paused": 0
+    }
+  ],
   "viewport": [
     1366,
     768
   ],
-  "units": "startup, duration, p95, max in ms. Memory in bytes. End snapshots in run order low, auto.",
+  "units": "startup, duration, p95, max, ms and p95ms in milliseconds. Memory in bytes. End snapshots in run order low, auto.",
   "summary": {
     "auto": {
       "fps": {
@@ -53,7 +207,7 @@
       "max": {
         "min": 35.1,
         "mean": 40.025,
-        "median": 36.150000000000006,
+        "median": 36.15,
         "p95": 42.6,
         "max": 257.9
       },

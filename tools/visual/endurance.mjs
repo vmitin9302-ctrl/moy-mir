@@ -9,12 +9,15 @@ import { performance } from 'node:perf_hooks'
 
 process.env.MM_TEST_DIR = 'school-test-' + randomUUID()
 process.env.MM_SCHOOL = '0'
+const port = Number(process.env.MM_ENDURANCE_PORT || 5214)
+assert(Number.isInteger(port) && port > 1023 && port < 65536)
+const hold = process.env.MM_RAPID === '1' ? 0.075 : 1
 const duration = Number(process.argv[2] || 60) * 60000
 assert.ok(duration > 0 && Number.isFinite(duration))
 const server = await preview({
   root: 'apps/web',
   build: { outDir: resolve(process.argv[3] || 'apps/web/dist') },
-  preview: { host: '127.0.0.1', port: 5214, strictPort: true },
+  preview: { host: '127.0.0.1', port, strictPort: true },
 })
 let browser
 try {
@@ -40,13 +43,14 @@ try {
       return gl
     }
   })
-  await page.goto('http://127.0.0.1:5214/')
+  await page.goto('http://127.0.0.1:' + port + '/')
   console.log('start', new Date().toISOString(), browser.version(), duration)
   const tap = (name) =>
     page
       .getByRole('button', { name, exact: typeof name === 'string' })
       .first()
       .click()
+  const pause = (ms) => page.waitForTimeout(ms * hold)
   const start = performance.now()
   let rounds = 0
   do {
@@ -57,9 +61,9 @@ try {
       await tap(worlds[entry.worldId])
       await tap(entry.title)
       await page.locator('.pilot-world[data-live=true]').waitFor()
-      await page.waitForTimeout(1900)
+      await pause(1900)
       await tap('Помоги мне')
-      await page.waitForTimeout(2400)
+      await pause(2400)
       await tap(/^Рассмотреть предмет/)
     } else {
       const farm = rounds % 2 === 0
@@ -68,23 +72,23 @@ try {
       await page
         .locator(farm ? '.farm-world[data-live=true]' : '.adventure-stage[data-live=true]')
         .waitFor()
-      await page.waitForTimeout(2400)
+      await pause(2400)
       if (farm && !(await page.getByRole('button', { name: 'Красное яблоко', exact: true }).isVisible()))
         await tap('Дальше')
       await tap('Повторить задание')
       await tap(farm ? 'Красное яблоко' : 'Круг')
     }
-    await page.waitForTimeout(2200)
+    await pause(2200)
     await tap('Пауза и настройки')
     await tap('Выйти из урока')
     await page.locator('.arch-place').first().waitFor()
-    await page.waitForTimeout(2600)
+    await pause(2600)
     await tap('Назад')
     await tap(rounds % 2 === 0 ? /^Учитель/ : /^Родитель/)
     await page.getByRole('button', { name: 'Сменить роль' }).waitFor()
-    await page.waitForTimeout(2500)
+    await pause(2500)
     await tap('Сменить роль')
-    await page.waitForTimeout(550)
+    await pause(550)
     rounds++
     const stats = await page.evaluate(() => ({
       ...window.mm,
