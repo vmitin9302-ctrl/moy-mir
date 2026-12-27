@@ -2,7 +2,12 @@ import { randomInt } from 'node:crypto'
 import type { PoolClient } from 'pg'
 import type { Identity } from './diary.ts'
 import { encode } from './password.ts'
-import { firstGrade, type Roster, type RosterCommand } from '../../packages/contracts/roster.ts'
+import {
+  canonicalFirstGrade,
+  firstGrade,
+  type Roster,
+  type RosterCommand,
+} from '../../packages/contracts/roster.ts'
 
 const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789'
 function token(length: number) {
@@ -74,7 +79,8 @@ export async function roster(c: PoolClient, user: Identity, input?: unknown) {
       d.name.length > 100 ||
       /[\u0000-\u001f\u007f]/.test(d.name) ||
       typeof d.className !== 'string' ||
-      !firstGrade.test(d.className.trim()))
+      /[\u0000-\u001f\u007f]/.test(d.className) ||
+      !firstGrade.test(canonicalFirstGrade(d.className)))
   )
     return { status: 400 }
   // Serialize child numbering with the director. Reject duplicates before creating a pupil.
@@ -101,10 +107,12 @@ export async function roster(c: PoolClient, user: Identity, input?: unknown) {
     login = row.login
   }
   if (d.op === 'add') {
-    const name = d.className.trim().toUpperCase()
-    let group = (
-      await c.query('SELECT id,archived FROM classes WHERE school=$1 AND name=$2', [user.school, name])
-    ).rows[0]
+    const name = canonicalFirstGrade(d.className)
+    const matches = (
+      await c.query('SELECT id,name,archived FROM classes WHERE school=$1', [user.school])
+    ).rows.filter((g) => canonicalFirstGrade(g.name) === name)
+    if (matches.length > 1) return { status: 409 }
+    let group = matches[0]
     if (group) {
       if (group.archived || !(await list(c, scope)).classes.some((g) => g.id === group.id))
         return { status: 409 }

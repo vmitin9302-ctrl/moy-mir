@@ -15,7 +15,7 @@ const roles = [
   ['teacher', 'Кабинет учителя', 'Конструктор'],
   ['parent', 'Семейный дневник', 'Личные карточки'],
   ['director', 'Управление школой', 'Ученики'],
-  ['admin', 'Администрирование платформы', 'Директора'],
+  ['admin', 'Настройки школы', 'Директора'],
   ['expert', 'Кабинет дефектолога', 'Практика'],
   ['speech', 'Кабинет логопеда', 'Практика'],
   ['psychologist', 'Кабинет психолога', 'Практика'],
@@ -32,7 +32,7 @@ for (const [role, title, target] of roles) {
   test('Кабинеты · ' + title + ' · шесть размеров', async ({ page }) => {
     test.setTimeout(120000)
     const management = role === 'director' || role === 'admin'
-    const first = management ? (role === 'admin' ? 'Школы' : 'Классы') : 'Дневник'
+    const first = management ? (role === 'admin' ? 'Школа' : 'Классы') : 'Дневник'
     const issues = new Set<string>()
     page.on('pageerror', (err) => issues.add('Ошибка интерфейса ' + err.name))
     await activate(page, role)

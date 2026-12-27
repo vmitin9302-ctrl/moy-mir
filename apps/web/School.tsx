@@ -35,6 +35,7 @@ export type SchoolActions = {
   account: () => void
   expire: (context?: string) => void
   refresh: (session: SchoolSession) => void
+  replaceTemporary: (password: string) => void
 }
 const titles = {
   login: 'Вход в школу',
@@ -94,6 +95,15 @@ export function School({ children }: { children: (actions: SchoolActions) => Rea
   const authenticatingNow = useRef(false)
   const [leaving, setLeaving] = useState(false)
   function adopt(next?: SchoolSession, key?: string) {
+    // Successful hand-off to a child or password change revokes the old cookie.
+    // Close that adult's other tabs without leaving any pending logout behind.
+    if (active.current && next && active.current !== next.context) {
+      void fingerprint.current?.then((key) => {
+        if (!key) return
+        saveExit(key, 'logout')
+        saveExit(key)
+      })
+    }
     active.current = next?.context
     fingerprint.current = next?.context
       ? key
@@ -393,6 +403,14 @@ export function School({ children }: { children: (actions: SchoolActions) => Rea
           session,
           refresh: (next) => {
             if (active.current === session.context && !authenticatingNow.current) adopt(next)
+          },
+          replaceTemporary: (password) => {
+            if (session.context || active.current !== session.context || authenticatingNow.current)
+              return
+            adopt()
+            reset()
+            lock(false)
+            requestPrivate({ login: session.login, password, enroll: false })
           },
           logout: () => logout(),
           account: () => reset('change'),

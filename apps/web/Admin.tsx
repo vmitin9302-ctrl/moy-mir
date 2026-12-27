@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react'
 import type { AdminCommand, AdminState } from '../../packages/contracts/admin'
+import { canonicalFirstGrade } from '../../packages/contracts/roster'
 import type { SchoolActions } from './School'
 import './admin.css'
 
@@ -526,7 +527,9 @@ export default function Admin({ session, logout, account, expire }: SchoolAction
                         placeholder={section === 'class' ? 'Например, 1 А' : undefined}
                         title={section === 'class' ? 'Первый класс, например 1 А или 1 Б' : undefined}
                         maxLength={100}
-                        defaultValue={row?.name}
+                        defaultValue={
+                          section === 'class' && row?.name ? canonicalFirstGrade(row.name) : row?.name
+                        }
                       />
                     </label>
                   )}

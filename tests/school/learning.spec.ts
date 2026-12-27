@@ -8,10 +8,13 @@ import { localDir, runtime } from '../../packages/database/connect.ts'
 test('Раздельные настройки, проверка директором и запуск опубликованного урока', async ({ page }) => {
   if (!process.env.MM_TEST_DIR) throw Error('Нужна тестовая школа')
   const pool = runtime()
+  let scope: string
   try {
-    await pool.query(`INSERT INTO pupils(school,child,name,class_id)
-   SELECT school, child+2, CASE WHEN child=0 THEN 'Катя' ELSE 'Коля' END,class_id
-   FROM pupils WHERE school=1 AND child IN (0,1)`)
+    const rows = await pool.query(`INSERT INTO pupils(school,child,name,class_id)
+   SELECT school, child+(SELECT max(child)+1 FROM pupils WHERE school=1), CASE WHEN child=0 THEN 'Катя' ELSE 'Коля' END,class_id
+   FROM pupils WHERE school=1 AND child IN (0,1) RETURNING child`)
+    expect(rows.rowCount).toBe(2)
+    scope = rows.rows.map((r) => r.child).join(',')
   } finally {
     await pool.end()
   }
@@ -29,7 +32,7 @@ test('Раздельные настройки, проверка директор
     await click('Активировать')
   }
   async function teacher(login: string) {
-    await manage('create', login, 'Сосна', 'teacher', '2,3')
+    await manage('create', login, 'Сосна', 'teacher', scope)
     await enter(JSON.parse(readFileSync(join(localDir(), 'reset.json'), 'utf8')).code)
   }
   await page.goto('/school')

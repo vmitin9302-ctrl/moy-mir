@@ -10,7 +10,12 @@ import {
 } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import type { SchoolSession } from '../../packages/contracts'
-import { firstGrade, type Roster, type RosterCommand } from '../../packages/contracts/roster'
+import {
+  canonicalFirstGrade,
+  firstGrade,
+  type Roster,
+  type RosterCommand,
+} from '../../packages/contracts/roster'
 import fox from '../../art/characters/luchik/quiet.webp'
 import './teacher-roster.css'
 
@@ -281,7 +286,7 @@ function RosterDesk({ session, expire, close }: Props) {
           )
           return
         }
-        const group = classes.find((c) => c.name === action.className)
+        const group = classes.find((c) => canonicalFirstGrade(c.name) === action.className)
         if (pupils.some((p) => p.name === action.name && p.classId === group?.id)) {
           setName('')
           setFamilyId('')
@@ -334,10 +339,7 @@ function RosterDesk({ session, expire, close }: Props) {
   function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (pending || !roster) return
-    const className = grade
-      .trim()
-      .toUpperCase()
-      .replace(/^1\s*([А-ЯЁ])$/, '1 $1')
+    const className = canonicalFirstGrade(grade)
     setMessage('')
     if (!name.trim()) return setError('Введите имя ребёнка.')
     if (!firstGrade.test(className)) return setError('Укажите первый класс, например 1 А, 1 Б или 1.')

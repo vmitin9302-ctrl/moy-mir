@@ -104,7 +104,14 @@ type NoteDraft = {
   needsFile?: boolean
 }
 type GroupLesson = { expectedClass: string; expectedChildren: number[]; body: string }
-function App({ session, logout, account, expire: endSession, refresh }: Partial<SchoolActions>) {
+function App({
+  session,
+  logout,
+  account,
+  expire: endSession,
+  refresh,
+  replaceTemporary,
+}: Partial<SchoolActions>) {
   const profile = session?.profile
   const [managing, manageClass] = useState(profile?.role === 'teacher' && profile.pupils.length === 0)
   const [refreshFailed, showRetry] = useState(false)
@@ -662,7 +669,8 @@ function App({ session, logout, account, expire: endSession, refresh }: Partial<
               })
               if (controller.signal.aborted) return
               if (response.status !== 200) {
-                if (response.status === 401 || response.status === 429) miss(true)
+                if (response.status === 428 && replaceTemporary) replaceTemporary(password)
+                else if (response.status === 401 || response.status === 429) miss(true)
                 else fail(true)
                 return
               }

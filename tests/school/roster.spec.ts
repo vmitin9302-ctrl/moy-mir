@@ -19,7 +19,7 @@ test('учитель регистрирует семью, родитель вх�
   browser,
   baseURL,
 }) => {
-  const invite = await createSchool('Вишнёвый сад')
+  const invite = await createSchool('Солнечная поляна · первый класс')
   const teacher = await invite('garden.teacher', 'teacher')
   await page.goto('/school#teacher=' + teacher)
   await choose(page, randomUUID())

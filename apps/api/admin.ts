@@ -1,4 +1,4 @@
-import { firstGrade } from '../../packages/contracts/roster.ts'
+import { canonicalFirstGrade, firstGrade } from '../../packages/contracts/roster.ts'
 import { createHash, randomBytes } from 'node:crypto'
 import type { PoolClient } from 'pg'
 import type { AdminCommand, AdminState } from '../../packages/contracts/admin.ts'
@@ -69,10 +69,13 @@ async function setScope(c: PoolClient, id: number, school: number, children: num
     [school, children, id],
   )
   check(eligible.rowCount === children.length, 403)
-  await c.query('UPDATE membership SET active=false WHERE account=$1 AND school=$2 AND active', [
-    id,
-    school,
-  ])
+  // Preserve memberships in historical grades hidden from this installation.
+  await c.query(
+    `UPDATE membership m SET active=false WHERE account=$1 AND school=$2 AND active
+       AND EXISTS (SELECT FROM pupils p JOIN classes g ON g.id=p.class_id AND g.school=p.school
+                   WHERE p.school=m.school AND p.child=m.child)`,
+    [id, school],
+  )
   await c.query(
     `INSERT INTO membership(account,school,child)
       SELECT $1,$2,unnest($3::int[]) ON CONFLICT(account,school,child) DO UPDATE SET active=true`,
@@ -96,8 +99,10 @@ async function change(c: PoolClient, user: Identity, platform: boolean, cmd: Adm
           (await c.query('SELECT FROM classes WHERE id=$1 AND school=$2', [cmd.id, school])).rowCount,
           403,
         )
-      name = name.toUpperCase().replace(/^1[ -]?([А-ЯЁ])$/, '1 $1')
+      name = canonicalFirstGrade(name)
       check(firstGrade.test(name))
+      const groups = await c.query('SELECT id,name FROM classes WHERE school=$1', [school])
+      check(!groups.rows.some((g) => g.id !== cmd.id && canonicalFirstGrade(g.name) === name), 409)
     }
     check(name && name.length <= 100)
     check(cmd.archived === undefined || typeof cmd.archived === 'boolean')
