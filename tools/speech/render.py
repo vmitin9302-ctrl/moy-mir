@@ -17,6 +17,18 @@ GROUPS = (" ^$.,!?;:–—…\"«»()-", "mbp", "vf", "ʃʒʂʐɕʑʧʤʨ", "szt
 POSE = {c: i for i, group in enumerate(GROUPS) for c in group}
 
 
+# Local pronunciation overrides, keyed by the unchanged card caption.
+DICTIONARY = {
+    'Мне нужна куртка': ('dmitri', 'Мне нужна куррртка.'),
+    'Мне нужен шарф': ('dmitri', 'Мне нужен шаррф.'),
+    'Дай мне тетрадь': ('denis', 'Дай мне тетрадь.'),
+    'Где моя книга?': ('denis', 'Где [[majˈɑ ]]книга?'),
+    'Мне страшно': ('dmitri', 'Мне стррашно.'),
+    'Позвони моим близким': ('denis', '[[pʌzvʌnʲˈi mʌˈim bɭʲˈiskʲim.]]'),
+    'Позови взрослого': ('denis', 'Позови [[vzrˈosɭʌvʌ.]]'),
+}
+
+
 def phonetic(text):
     # Spell the name of a letter in spoken.ts, sustain the consonant in a sound exercise.
     text = text.replace("ммм,", "[[mmm, ]]").replace("с-с-сом", "[[sssˈom]]")
@@ -62,11 +74,14 @@ def align(marks):
     return codes, elapsed, missing
 
 
-def render(voice, text, dest, ffmpeg):
+def render(voice, text, dest, ffmpeg, override=None):
     speed = 1.17 if len(text) <= 10 else 1.085
     if re.search(r"букв[уаы] |Слышу звук|Сначала звук", text, re.I):
         speed = 1.16
-    config = SynthesisConfig(length_scale=speed, noise_scale=0.405, noise_w_scale=0.24,
+    noise, width = 0.405, 0.24
+    if override:
+        speed, noise, width = (1.20, 0.32, 0.17) if override == 'dmitri' else (1.17, 0.39, 0.24)
+    config = SynthesisConfig(length_scale=speed, noise_scale=noise, noise_w_scale=width,
                              sentence_silence=0.07, volume=0.82)
     import wave
     with wave.open(str(dest.with_suffix('.wav')), 'wb') as f:
@@ -105,17 +120,19 @@ def main():
     missing = Counter()
     for i, row in enumerate(rows, 1):
         key, name = row['text'], row['voice']
-        text = phonetic(key)
+        name, text = DICTIONARY.get(key, (name, phonetic(key)))
         model = args.models / f'ru_RU-{name}-medium.onnx'
         if not model.is_file():
             model = args.models / f'{name}-{model.name}'
         revision = '2' if re.search(r"букв[уаы] |Слышу звук|Сначала звук", text, re.I) else '1'
+        if key in DICTIONARY:
+            revision = '3'
         digest = hashlib.sha256((name + ':' + revision + ':' + text).encode()).hexdigest()
         path = args.cache / (digest + '.json')
         if not path.exists():
             if name not in voices:
                 voices[name] = PiperVoice.load(model, include_alignments=True)
-            render(voices[name], text, path, args.ffmpeg)
+            render(voices[name], text, path, args.ffmpeg, name if key in DICTIONARY else None)
         encoded = path.with_suffix('.mp3').read_bytes()
         data = json.loads(path.read_text(encoding='utf8'))
         missing.update(data['missing'])
