@@ -76,7 +76,7 @@ try {
     ).rows[0]
     assert.equal(result.admins, 1)
     assert.equal(result.pupils, 0)
-    assert(result.version >= 22)
+    assert(result.version >= 26)
     const invites = JSON.parse(readFileSync(join(temp, '.local/admin-invitations.json'), 'utf8'))
     assert.deepEqual(
       invites.map((i) => i.login),

@@ -48,7 +48,14 @@ async function snapshot(c: PoolClient, school: number, platform: boolean): Promi
       [platform, school, staff],
     )
   ).rows
-  return { schools, classes, pupils, accounts }
+  const state: AdminState = { schools, classes, pupils, accounts }
+  if (platform)
+    state.events = (
+      await c.query(
+        'SELECT occurred,kind FROM platform_events WHERE kind IS NOT NULL ORDER BY occurred DESC',
+      )
+    ).rows
+  return state
 }
 
 async function setScope(c: PoolClient, id: number, school: number, children: number[]) {
@@ -214,6 +221,7 @@ export async function admin(
 ): Promise<{ status: number; value?: unknown }> {
   const platform = user.role === 'admin'
   if (!platform && user.role !== 'director') return { status: 403 }
+  if (platform) await c.query("SELECT set_config('mm.account',$1,true)", [String(user.id)])
   if (data === undefined) return { status: 200, value: await snapshot(c, user.school, platform) }
   if (!data || typeof data !== 'object' || Array.isArray(data)) return { status: 400 }
   await c.query('SAVEPOINT admin_change')

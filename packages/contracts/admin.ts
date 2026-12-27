@@ -7,7 +7,14 @@ export type AdminPupil = {
   classId: number
   archived: boolean
 }
-export type ManagedRole = 'teacher' | 'parent' | 'expert' | 'speech' | 'psychologist' | 'tutor' | 'director'
+export type ManagedRole =
+  | 'teacher'
+  | 'parent'
+  | 'expert'
+  | 'speech'
+  | 'psychologist'
+  | 'tutor'
+  | 'director'
 export type AdminAccount = {
   id: number
   school: number
@@ -16,7 +23,22 @@ export type AdminAccount = {
   active: boolean
   children: number[]
 }
+export type SystemEvent = {
+  occurred: string
+  kind:
+    | 'activation'
+    | 'login'
+    | 'logout'
+    | 'account'
+    | 'refused'
+    | 'factor'
+    | 'rejected'
+    | 'school'
+    | 'roster'
+    | 'access'
+}
 export type AdminState = {
+  events?: SystemEvent[]
   schools: AdminSchool[]
   classes: AdminClass[]
   pupils: AdminPupil[]

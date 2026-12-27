@@ -231,3 +231,30 @@
     font-size: 27px;
   }
 }
+
+.admin-events ol {
+  padding: 0;
+  list-style: none;
+}
+.admin-events li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem 1.6rem;
+  flex-wrap: wrap;
+  border-top: 1px solid #d5e2df;
+  padding: 0.8rem 0.3rem;
+}
+.admin-events time {
+  font-variant-numeric: tabular-nums;
+  color: #426262;
+}
+.admin-events [data-alert='true'] span {
+  color: #91372b;
+  font-weight: 800;
+}
+.admin-events .row {
+  flex-wrap: wrap;
+}
+.admin-events select {
+  max-width: 100%;
+}

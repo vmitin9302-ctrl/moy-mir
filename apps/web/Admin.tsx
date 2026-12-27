@@ -1,3 +1,4 @@
+import SystemEvents from './SystemEvents'
 import Catalog from './Catalog'
 import { DeskArt } from './Studio'
 import SchoolCalendar from './SchoolCalendar'
@@ -126,7 +127,7 @@ function command(form: FormData, section: Section, data: AdminState, edit: Edito
 export default function Admin({ session, logout, account, expire }: SchoolActions) {
   const platform = session.profile.role === 'admin'
   const tabs: Section[] = platform ? ['school', 'director'] : ['class', 'pupil', 'user']
-  const [calendar, showCalendar] = useState<boolean | 'reviews' | 'support'>(false)
+  const [calendar, showCalendar] = useState<boolean | 'reviews' | 'support' | 'events'>(false)
   const [revision, refreshCalendar] = useState(0)
   const [section, select] = useState<Section>(tabs[0])
   const [data, setData] = useState<AdminState>()
@@ -137,6 +138,7 @@ export default function Admin({ session, logout, account, expire }: SchoolAction
   const [notice, notify] = useState('')
   const [query, search] = useState('')
   const [archived, archive] = useState(false)
+  const inFlight = useRef<AbortController | null>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const { icon: Icon, add, name } = sections[section]
   const list = data ? entries(data, section) : []
@@ -161,7 +163,11 @@ export default function Admin({ session, logout, account, expire }: SchoolAction
     notify('')
   }
 
-  async function sync(action?: AdminCommand, signal?: AbortSignal) {
+  async function sync(action?: AdminCommand) {
+    if (inFlight.current) return
+    const request = new AbortController()
+    inFlight.current = request
+    const signal = request.signal
     lock(true)
     fail('')
     notify('')
@@ -173,6 +179,7 @@ export default function Admin({ session, logout, account, expire }: SchoolAction
         signal,
         cache: 'no-store',
       })
+      if (signal.aborted) return
       if (response.status === 401 || response.status === 403) return expire()
       if (response.status === 409) return fail('Такое название или логин уже используются.')
       if (response.status === 400) return fail('Проверьте данные и доступность выбранных записей.')
@@ -189,14 +196,19 @@ export default function Admin({ session, logout, account, expire }: SchoolAction
     } catch {
       if (!signal?.aborted) fail('Связь со школой прервана. Обновите список перед повторной отправкой.')
     } finally {
-      if (!signal?.aborted) lock(false)
+      if (inFlight.current === request) inFlight.current = null
+      if (!signal.aborted) lock(false)
     }
   }
 
   useEffect(() => {
-    const controller = new AbortController()
-    void sync(undefined, controller.signal)
-    return () => controller.abort()
+    setData(undefined)
+    open()
+    void sync()
+    return () => {
+      inFlight.current?.abort()
+      inFlight.current = null
+    }
   }, [session.context])
 
   useEffect(() => {
@@ -251,7 +263,9 @@ export default function Admin({ session, logout, account, expire }: SchoolAction
         <button
           className="back"
           disabled={busy}
-          onClick={() => (calendar ? refreshCalendar((n) => n + 1) : void sync())}
+          onClick={() =>
+            calendar && calendar !== 'events' ? refreshCalendar((n) => n + 1) : void sync()
+          }
         >
           <RefreshCw size={18} />
           Обновить
@@ -316,7 +330,22 @@ export default function Admin({ session, logout, account, expire }: SchoolAction
             Проверка упражнений
           </button>
         )}
+        {platform && (
+          <button
+            disabled={busy}
+            aria-pressed={calendar === 'events'}
+            onClick={() => {
+              open()
+              showCalendar('events')
+              void sync()
+            }}
+          >
+            <ShieldCheck size={19} />
+            Системные события
+          </button>
+        )}
       </nav>
+      {platform && calendar === 'events' && data && <SystemEvents items={data.events ?? []} />}
       {calendar === 'support' && (
         <Suspense fallback="Открываем упражнения…">
           <SpecialistDesk key={revision} session={session} expire={expire} />

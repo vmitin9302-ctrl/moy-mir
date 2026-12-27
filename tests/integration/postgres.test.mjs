@@ -206,6 +206,9 @@ test('PostgreSQL: два учреждения, ограничение профи
     assert.equal((await request('admin', teacher)).status, 403)
     const state = await (await request('admin', root.h)).json()
     assert.deepEqual(state.pupils, [])
+    assert(state.events.some((e) => e.kind === 'activation'))
+    assert(state.events.every((e) => Object.keys(e).sort().join(',') === 'kind,occurred'))
+    assert.equal((await (await request('admin', director.h)).json()).events, undefined)
     assert.equal((await request('admin', director.h, { op: 'school', name: 'Тест' })).status, 403)
     assert.equal(
       (await request('admin', director.h, { op: 'class', id: 2, name: 'Не свой' })).status,

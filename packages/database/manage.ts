@@ -108,6 +108,10 @@ export async function manage(
           '020_curriculum',
           '021_support',
           '022_card_sets',
+          '023_practice',
+          '024_events',
+          '025_lifecycle',
+          '026_message_receipts',
         ]) {
           const version = Number(file.slice(0, 3))
           if ((await c.query('SELECT 1 FROM migrations WHERE version=$1', [version])).rowCount) continue
