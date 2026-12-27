@@ -4,7 +4,12 @@ import type { Identity } from './diary.ts'
 import { exercises, programs } from '../../packages/contracts/specialist.ts'
 import {
   difficulties,
+  assistance,
+  responses,
+  paces,
+  defaultPractice,
   type Plan,
+  type Practice,
   type Review,
   type Goal,
   type SupportState,
@@ -23,6 +28,19 @@ function date(s: unknown): s is string {
   if (typeof s !== 'string' || !/^20\d\d-\d\d-\d\d$/.test(s)) return false
   const d = new Date(s + 'T00:00:00Z')
   return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === s
+}
+function validPractice(value: unknown): value is Practice {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const choice = value as Record<string, unknown>
+  return (
+    Object.keys(choice).length === 3 &&
+    typeof choice.assistance === 'string' &&
+    Object.hasOwn(assistance, choice.assistance) &&
+    typeof choice.response === 'string' &&
+    Object.hasOwn(responses, choice.response) &&
+    typeof choice.pace === 'string' &&
+    Object.hasOwn(paces, choice.pace)
+  )
 }
 const invalid = { status: 400 },
   denied = { status: 403 },
@@ -68,6 +86,7 @@ export async function support(
     return (
       await c.query<Plan>(
         `SELECT p.id,p.author=$1 AS mine,a.role AS discipline,p.exercise,p.review,p.goal,p.difficulty,p.state,
+      p.assistance,p.response,p.pace,
       p.version,p.feedback,p.result,floor(extract(epoch from p.created)*1000)::double precision AS created,
       floor(extract(epoch from p.updated)*1000)::double precision AS updated
       FROM exercise_plans p JOIN accounts a ON p.author=a.id
@@ -97,13 +116,15 @@ export async function support(
   } else if (kind === 'assign') {
     if (!practitioner) return denied
     if (
-      !only('exercise', 'review', 'difficulty', 'goal', 'start', 'end') ||
+      !only('exercise', 'review', 'difficulty', 'practice', 'goal', 'start', 'end') ||
       !valid(exercise, 50) ||
       !integer(d.review) ||
       typeof d.difficulty !== 'string' ||
       !Object.hasOwn(difficulties, d.difficulty)
     )
       return invalid
+    const practice = 'practice' in d ? d.practice : defaultPractice
+    if (!validPractice(practice)) return invalid
     const selected = exercises.get(exercise)
     if (!selected || selected.role !== user.role) return denied
     if (!(await reviews()).some((r) => r.approved && r.exercise === exercise && r.id === d.review))
@@ -112,16 +133,27 @@ export async function support(
     let goal = d.goal
     if (goal === null) {
       if (!date(d.start) || !date(d.end) || d.end < d.start) return invalid
+      // A retry of "create goal and assign" previously generated a different goal every time,
+      // so the unique index on current plans could not stop the double assignment.
+      const title = item.name + ' · ' + item.goal
+      const existing = await c.query(
+        `SELECT 1 FROM exercise_plans p JOIN route_goals g ON g.id=p.goal
+         WHERE p.school=$1 AND p.child=$2 AND p.author=$3 AND p.exercise=$4 AND p.review=$5
+           AND p.state IN ('assigned','reported') AND g.author=$3 AND g.title=$6
+           AND g.starts=$7 AND g.ends=$8`,
+        [...scope, exercise, d.review, title, d.start, d.end],
+      )
+      if (existing.rowCount) return conflict
       const steps = [
-        'Познакомиться с материалом и выбрать удобный способ ответа',
-        'Попробовать действие с выбранной поддержкой',
-        'Обсудить результат и следующий шаг',
+        'Выбрать удобный способ ответа и познакомиться с материалом',
+        item.goal.slice(0, 1).toLocaleUpperCase('ru') + item.goal.slice(1),
+        'Обсудить результат и выбрать следующий шаг или перерыв',
       ]
       goal = (
         await c.query(
           `INSERT INTO route_goals(school,child,author,title,steps,starts,ends)
       VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
-          [...scope, item.name + ' · ' + item.goal, steps, d.start, d.end],
+          [...scope, title, steps, d.start, d.end],
         )
       ).rows[0].id
     } else {
@@ -138,9 +170,18 @@ export async function support(
         return denied
     }
     const added = await c.query(
-      `INSERT INTO exercise_plans(school,child,author,exercise,review,goal,difficulty)
-     VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING`,
-      [...scope, exercise, d.review, goal, d.difficulty],
+      `INSERT INTO exercise_plans(school,child,author,exercise,review,goal,difficulty,assistance,response,pace)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT DO NOTHING`,
+      [
+        ...scope,
+        exercise,
+        d.review,
+        goal,
+        d.difficulty,
+        practice.assistance,
+        practice.response,
+        practice.pace,
+      ],
     )
     if (!added.rowCount) return conflict
   } else if (kind === 'cancel' || kind === 'report' || kind === 'complete') {
@@ -150,7 +191,11 @@ export async function support(
       !only(
         'id',
         'version',
-        ...(kind === 'cancel' ? [] : kind === 'report' ? ['body'] : ['body', 'completed']),
+        ...(kind === 'cancel'
+          ? []
+          : kind === 'report'
+            ? ['body']
+            : ['body', 'completed', 'expectedGoalVersion']),
       )
     )
       return invalid
@@ -176,10 +221,18 @@ export async function support(
           [...scope, plan.goal, item.name + ' · ' + body.trim()],
         )
       } else {
+        // A plan can stay unchanged while its route steps are edited in another tab.
+        // Older clients only knew the initial version. Route edits share this transaction lock.
+        const expected = 'expectedGoalVersion' in d ? d.expectedGoalVersion : 1
+        if (!integer(expected) || !integer(d.completed, 0)) return invalid
         const goal = (
-          await c.query('SELECT cardinality(steps) AS n FROM route_goals WHERE id=$1', [plan.goal])
+          await c.query(
+            'SELECT version,cardinality(steps) AS n FROM route_goals WHERE id=$1 AND school=$2 AND child=$3',
+            [plan.goal, school, child],
+          )
         ).rows[0]
-        if (!goal || !integer(d.completed, 0) || d.completed > goal.n) return invalid
+        if (!goal || goal.version !== expected) return conflict
+        if (d.completed > goal.n) return invalid
         await c.query("UPDATE exercise_plans SET state='completed',result=$2 WHERE id=$1", [
           id,
           body.trim(),
@@ -198,7 +251,7 @@ export async function support(
     ? []
     : (
         await c.query<Goal>(
-          `SELECT id,title,steps,to_char(starts,'YYYY-MM-DD') AS start,to_char(ends,'YYYY-MM-DD') AS "end"
+          `SELECT id,version,title,steps,to_char(starts,'YYYY-MM-DD') AS start,to_char(ends,'YYYY-MM-DD') AS "end"
      FROM route_goals WHERE school=$1 AND child=$2 ORDER BY id DESC`,
           [school, child],
         )

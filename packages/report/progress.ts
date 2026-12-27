@@ -23,6 +23,26 @@ type GoalSummary = {
   total: number
   completed: number | null
   history: RouteUpdate[]
+  version: number
+}
+
+// Only a change in the steps starts a new assessment. Correcting a title
+// or extending a deadline does not change what a pupil has already mastered.
+export function applicableReview(goal: RouteGoal, history = goal.updates, current = goal.version ?? 1) {
+  const latest = history.find((u) => u.kind === 'review')
+  if (!latest) return
+  const version = latest.version ?? 1
+  if (version === current) return latest
+  const list = [...(goal.versions ?? []), goal]
+  const steps = list.find((v) => v.version === current)?.steps
+  if (!steps || version > current) return
+  const changed = list.some(
+    (v) =>
+      (v.version ?? 1) >= version &&
+      (v.version ?? 1) < current &&
+      (v.steps.length !== steps.length || v.steps.some((step, i) => step !== steps[i])),
+  )
+  return changed ? undefined : latest
 }
 
 export function progressReport(goals: RouteGoal[], child: number, from: string, to: string) {
@@ -36,6 +56,11 @@ export function progressReport(goals: RouteGoal[], child: number, from: string, 
 
   for (const goal of goals) {
     if (goal.child !== child || calendarDay(goal.created) > to) continue
+    const current =
+      goal.effective && calendarDay(goal.effective) > to
+        ? goal.versions?.find((v) => calendarDay(v.effective) <= to)
+        : goal
+    if (!current) continue
     const history = goal.updates
       .filter((u) => {
         const day = calendarDay(u.created)
@@ -43,14 +68,16 @@ export function progressReport(goals: RouteGoal[], child: number, from: string, 
       })
       .sort((a, b) => b.created - a.created || b.id - a.id)
     // A review may be recorded after the planned end of the goal.
-    if (!history.length && (goal.start > to || goal.end < from)) continue
-    const latest = history.find((u) => u.kind === 'review')
-    const total = goal.steps.length
+    if (!history.length && (current.start > to || current.end < from)) continue
+    const version = current.version ?? 1
+    const latest = applicableReview(goal, history, version)
+    const total = current.steps.length
     items.push({
       id: goal.id,
-      title: goal.title,
-      start: goal.start,
-      end: goal.end,
+      title: current.title,
+      start: current.start,
+      end: current.end,
+      version,
       total,
       completed: latest?.completed ?? null,
       history,

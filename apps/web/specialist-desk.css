@@ -26,6 +26,39 @@
 .mm .support-plans {
   margin-top: 16px;
 }
+.practice-options {
+  display: grid;
+  gap: 12px;
+  border: 1px solid #bed5d0;
+  border-radius: 16px;
+  padding: 12px;
+  margin: 0;
+  min-width: 0;
+}
+.practice-options legend,
+.practice-summary strong {
+  font-size: 17px;
+  font-weight: 850;
+  color: #07584d;
+}
+.practice-summary {
+  background: #e5f5ef;
+  border-radius: 12px;
+  padding: 14px;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.mm .practice-summary p {
+  margin: 4px 0 10px;
+  line-height: 1.36;
+}
+.mm .practice-summary p:last-child {
+  margin-bottom: 0;
+}
+.mm .sp-work p.sp-criterion {
+  margin: 2px 0;
+  color: #184b49;
+}
 .support-guide dl {
   margin: 0.75em 0;
 }

@@ -85,3 +85,32 @@ it('отклоняет неполные, обратные и невозможн�
   expect(progressReport([], 0, '', to)).toBeNull()
   expect(progressReport([], 0, from, '2026-02-29')).toBeNull()
 })
+
+it('МР-2. Сохраняет старый отчёт и не присваивает новой программе старую оценку', () => {
+  const original = {
+    version: 1,
+    title: 'Фрукты',
+    effective: stamp(1),
+    steps: ['А', 'Б'],
+    start: goal.start,
+    end: goal.end,
+  }
+  const current: RouteGoal = {
+    ...goal,
+    title: 'Овощи',
+    version: 2,
+    effective: stamp(12),
+    steps: ['В'],
+    versions: [original],
+    updates: [observation, { ...review(1, stamp(10), 2), version: 1, total: 2 }],
+  }
+  const before = progressReport([current], 0, from, '2026-02-11')!
+  expect(before.items[0]).toMatchObject({ title: 'Фрукты', version: 1, completed: 2, total: 2 })
+  const after = progressReport([current], 0, from, to)!
+  expect(after).toMatchObject({ assessed: 0, completed: 0, steps: 0, observations: 1, reviews: 1 })
+  expect(after.items[0].history[1]).toMatchObject({ completed: 2, total: 2 })
+  const extended = progressReport([{ ...current, steps: original.steps }], 0, from, to)!
+  expect(extended).toMatchObject({ assessed: 1, completed: 2, steps: 2 })
+  const reordered = progressReport([{ ...current, steps: ['Б', 'А'] }], 0, from, to)!
+  expect(reordered.assessed).toBe(0)
+})

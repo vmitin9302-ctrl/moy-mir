@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { History as ClockHistory, X } from 'lucide-react'
 import { roles, type Role, type SchoolSession } from '../../packages/contracts'
 import { grades, attendance, type ScheduledLesson } from '../../packages/contracts/schedule'
@@ -33,7 +33,10 @@ export default function History({
   const [rows, set] = useState<Revision[]>()
   const [failed, fail] = useState(false)
   const request = useRef<AbortController | null>(null)
+  useEffect(() => () => request.current?.abort(), [])
   async function open() {
+    if (dialog.current?.open) return
+    request.current?.abort()
     dialog.current?.showModal()
     fail(false)
     set(undefined)
@@ -48,11 +51,13 @@ export default function History({
           'X-Context': session.context,
           'X-School': String(session.profile.schoolId),
         },
-        body: JSON.stringify({ id: lesson.id }),
+        body: JSON.stringify({ id: lesson.id, child: lesson.child }),
       })
+      if (controller.signal.aborted || !dialog.current?.open) return
       if (r.status === 401 || r.status === 403) return expire()
       if (!r.ok) throw Error()
-      set(await r.json())
+      const history = await r.json()
+      if (!controller.signal.aborted && dialog.current?.open) set(history)
     } catch {
       if (!controller.signal.aborted) fail(true)
     }
@@ -68,6 +73,7 @@ export default function History({
         ref={dialog}
         aria-label="История изменений"
         onClose={() => {
+          if (dialog.current?.open) return
           request.current?.abort()
           set(undefined)
         }}

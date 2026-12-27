@@ -13,10 +13,13 @@ export async function history(c: PoolClient, user: Identity, data?: unknown) {
     data.id > 2147483647
   )
     return { status: 400 }
+  const child = 'child' in data ? data.child : undefined
+  if (child !== undefined && (typeof child !== 'number' || !user.children.includes(child)))
+    return { status: 403 }
   await c.query("SELECT set_config('mm.account',$1,true)", [String(user.id)])
   const visible = await c.query(
     'SELECT 1 FROM scheduled_lessons WHERE school=$1 AND child=ANY($2::integer[]) AND id=$3',
-    [user.school, user.children, data.id],
+    [user.school, child === undefined ? user.children : [child], data.id],
   )
   if (!visible.rowCount) return { status: 404 }
   const { rows } = await c.query(

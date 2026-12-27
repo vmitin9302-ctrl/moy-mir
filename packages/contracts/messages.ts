@@ -38,5 +38,5 @@ export type DialogPage = {
 export type MessageAction =
   | DialogPage
   | { kind: 'readAll'; child: number }
-  | { kind: 'send'; child: number; to: number; body: string }
+  | { kind: 'send'; child: number; to: number; body: string; requestId?: string }
   | { kind: 'read'; child: number; ids: string[] }

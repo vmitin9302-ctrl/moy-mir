@@ -183,6 +183,7 @@ function PupilWeek({ session, pupil, expire }: Props) {
   const [error, warn] = useState('')
   const [message, notify] = useState('')
   const dialog = useRef<HTMLDialogElement>(null)
+  const pendingRequest = useRef<AbortController | null>(null)
   const days = Array.from({ length: 7 }, (_, i) => move(week, i))
   const items = list.filter((l) => days.includes(l.date))
   const active = items.filter((l) => !l.cancelled)
@@ -205,7 +206,11 @@ function PupilWeek({ session, pupil, expire }: Props) {
     choose('')
     setWeek(monday(day))
   }
-  async function request(action?: ScheduleAction, signal?: AbortSignal) {
+  async function request(action?: ScheduleAction) {
+    if (pendingRequest.current) return
+    const controller = new AbortController()
+    pendingRequest.current = controller
+    const { signal } = controller
     clear()
     lock(true)
     try {
@@ -216,12 +221,12 @@ function PupilWeek({ session, pupil, expire }: Props) {
           headers: { 'X-School': String(session.profile.schoolId), 'X-Context': session.context },
         })
         if (daysOff.status === 401 || daysOff.status === 403) {
-          if (!signal?.aborted) expire()
+          if (!signal.aborted) expire()
           return
         }
         if (!daysOff.ok) throw Error()
         const calendar = await daysOff.json()
-        if (signal?.aborted) return
+        if (signal.aborted) return
         setPeriods(calendar)
       }
       const response = await fetch('/api/schedule', {
@@ -235,7 +240,7 @@ function PupilWeek({ session, pupil, expire }: Props) {
         body: action ? JSON.stringify(action) : undefined,
         signal,
       })
-      if (signal?.aborted) return
+      if (signal.aborted) return
       if (response.status === 401 || response.status === 403) {
         expire()
         return
@@ -243,7 +248,7 @@ function PupilWeek({ session, pupil, expire }: Props) {
       if (response.status === 409) {
         warn(
           action?.kind === 'create' || action?.kind === 'edit'
-            ? 'Время занято, школа закрыта или расписание изменилось. Изменения не сохранены ни для одного участника. Проверьте даты, отметки и доступность всех учеников.'
+            ? 'Время занято, школа закрыта, расписание или состав класса изменились. Изменения не сохранены ни для одного участника. Проверьте даты, отметки и доступность всех учеников.'
             : 'Изменения не сохранены. Обновите расписание и проверьте время занятия и отметки участников.',
         )
         return
@@ -254,7 +259,7 @@ function PupilWeek({ session, pupil, expire }: Props) {
       }
       if (!response.ok) throw Error()
       const data: ScheduledLesson[] = await response.json()
-      if (signal?.aborted) return
+      if (signal.aborted) return
       setBlocked(new Set(data.filter((l) => l.mark || l.grade || l.feedback).map((l) => l.occurrence)))
       setList(
         data
@@ -282,18 +287,19 @@ function PupilWeek({ session, pupil, expire }: Props) {
         )
       }
     } catch {
-      if (!signal?.aborted)
+      if (!signal.aborted)
         warn('Не удалось обновить расписание. Проверьте соединение и повторите попытку.')
     } finally {
-      if (!signal?.aborted) lock(false)
+      if (pendingRequest.current === controller) pendingRequest.current = null
+      if (!signal.aborted) lock(false)
     }
   }
   useEffect(() => {
-    const controller = new AbortController()
-    void request(undefined, controller.signal)
+    void request()
     const timer = window.setInterval(() => setNow(Date.now()), 10000)
     return () => {
-      controller.abort()
+      pendingRequest.current?.abort()
+      pendingRequest.current = null
       window.clearInterval(timer)
     }
   }, [])
@@ -306,7 +312,9 @@ function PupilWeek({ session, pupil, expire }: Props) {
     event.preventDefault()
     if (!editor || busy) return
     const fields = new FormData(event.currentTarget)
-    const scope = fields.has('following') ? { following: true } : {}
+    const scope = fields.has('following')
+      ? { following: true, followingVersions: later.map(({ id, version }) => ({ id, version })) }
+      : {}
     if (editor.kind === 'cancel') {
       void request({ kind: 'cancel', ...target(editor.lesson), ...scope })
       return
@@ -344,7 +352,7 @@ function PupilWeek({ session, pupil, expire }: Props) {
       void request({
         kind: 'create',
         ...lesson,
-        ...(children.length > 1 ? { children } : {}),
+        ...(children.length > 1 ? { children, expectedClass: pupil.className } : {}),
         ...(count > 1 ? { count, interval } : {}),
       })
     } else void request({ kind: 'edit', ...lesson, ...target(editor.lesson), ...scope })

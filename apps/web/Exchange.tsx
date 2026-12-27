@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Send, ArrowUpRight, ArrowDownLeft } from 'lucide-react'
 import type { SchoolSession } from '../../packages/contracts'
 import type { Review } from '../../packages/contracts/builder'
@@ -22,7 +22,12 @@ export default function Exchange({ session, lessons, expire, refresh }: Props) {
   const [id, pick] = useState('')
   const mine = lessons.filter((v) => v.mine)
   const lesson = mine.find((v) => String(v.id) === id) ?? mine[0]
-  async function sync(kind: keyof typeof notes, share?: number, signal?: AbortSignal) {
+  const pending = useRef<AbortController | null>(null)
+  async function sync(kind: keyof typeof notes, share?: number) {
+    if (pending.current) return
+    const controller = new AbortController()
+    pending.current = controller
+    const { signal } = controller
     lock(true)
     warn('')
     tell('')
@@ -41,29 +46,35 @@ export default function Exchange({ session, lessons, expire, refresh }: Props) {
             : { kind, id: share },
         ),
       })
+      if (signal.aborted) return
       if (r.status === 401 || r.status === 403) return expire()
       if (!r.ok) throw Error()
       const result = await r.json()
-      if (signal?.aborted) return
+      if (signal.aborted) return
       list(result)
       tell(notes[kind])
       if (kind === 'take') refresh()
       if (kind === 'send') type('')
     } catch {
-      if (!signal?.aborted)
+      if (!signal.aborted)
         warn(
           kind === 'send'
             ? 'Проверьте логин коллеги, версию урока и список уже отправленных копий.'
             : 'Обновите обмен. Возможно, предложение уже закрыто.',
         )
     } finally {
-      if (!signal?.aborted) lock(false)
+      if (pending.current === controller) {
+        pending.current = null
+        lock(false)
+      }
     }
   }
-  useEffect(() => {
-    const controller = new AbortController()
-    void sync('list', undefined, controller.signal)
-    return () => controller.abort()
+  useLayoutEffect(() => {
+    void sync('list')
+    return () => {
+      pending.current?.abort()
+      pending.current = null
+    }
   }, [session.context])
   return (
     <details className="panel exchange">
@@ -81,7 +92,7 @@ export default function Exchange({ session, lessons, expire, refresh }: Props) {
         >
           <label>
             Мой урок
-            <select value={lesson.id} onChange={(e) => pick(e.target.value)}>
+            <select disabled={busy} value={lesson.id} onChange={(e) => pick(e.target.value)}>
               {mine.map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.title} · версия {v.version} · № {v.id}
@@ -93,6 +104,7 @@ export default function Exchange({ session, lessons, expire, refresh }: Props) {
             Логин коллеги
             <input
               required
+              disabled={busy}
               maxLength={100}
               value={login}
               onChange={(e) => type(e.target.value)}

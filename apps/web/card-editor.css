@@ -103,7 +103,7 @@
   top: 6px;
   color: #087566;
 }
-.mm .card-editor .card-set-grid .aac-picture svg {
+.mm .card-editor .card-set-grid .aac-picture > svg {
   width: 80%;
   height: 80%;
 }

@@ -35,7 +35,9 @@ export default function Specialist(props: Props) {
   if (!Object.hasOwn(programs, session.profile.role) || !session.profile.children.includes(pupil.child))
     return null
   // Discard unfinished private notes when switching pupil or account.
-  return <Workspace key={session.context + ':' + pupil.child} {...props} />
+  return (
+    <Workspace key={session.context + ':' + session.profile.schoolId + ':' + pupil.child} {...props} />
+  )
 }
 
 function Library({
@@ -221,7 +223,12 @@ function Workspace({ session, pupil, expire, recommend }: Props) {
   const history = rows.filter((item) => item.skill === skillId)
   const visible = filter ? history : rows
 
-  async function sync(save: boolean, signal?: AbortSignal) {
+  const pending = useRef<AbortController | null>(null)
+  async function sync(save: boolean) {
+    if (pending.current) return
+    const controller = new AbortController()
+    pending.current = controller
+    const { signal } = controller
     lock(true)
     mark(false)
     fail('')
@@ -230,7 +237,11 @@ function Workspace({ session, pupil, expire, recommend }: Props) {
         method: save ? 'POST' : 'GET',
         cache: 'no-store',
         signal,
-        headers: { 'Content-Type': 'application/json', 'X-Context': session.context },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Context': session.context,
+          'X-School': String(session.profile.schoolId),
+        },
         body: save
           ? JSON.stringify({
               child: pupil.child,
@@ -256,14 +267,19 @@ function Workspace({ session, pupil, expire, recommend }: Props) {
       if (!signal?.aborted)
         fail('Не удалось получить записи. Обновите список перед повторным сохранением.')
     } finally {
-      if (!signal?.aborted) lock(false)
+      if (pending.current === controller) {
+        pending.current = null
+        lock(false)
+      }
     }
   }
 
   useEffect(() => {
-    const abort = new AbortController()
-    void sync(false, abort.signal)
-    return () => abort.abort()
+    void sync(false)
+    return () => {
+      pending.current?.abort()
+      pending.current = null
+    }
   }, [])
 
   function submit(event: FormEvent) {
@@ -322,6 +338,7 @@ function Workspace({ session, pupil, expire, recommend }: Props) {
                 pick={(topic, exercise) => {
                   chooseSkill(topic)
                   chooseTask(exercise)
+                  rate('together')
                   mark(false)
                 }}
               />
@@ -334,6 +351,7 @@ function Workspace({ session, pupil, expire, recommend }: Props) {
                 value={skillId}
                 onChange={(e) => {
                   chooseSkill(e.target.value)
+                  rate('together')
                   chooseTask(skills.find((s) => s.id === e.target.value)!.exercises[0].id)
                   mark(false)
                 }}
@@ -353,6 +371,7 @@ function Workspace({ session, pupil, expire, recommend }: Props) {
                 value={exerciseId}
                 onChange={(e) => {
                   chooseTask(e.target.value)
+                  rate('together')
                   mark(false)
                 }}
               >
@@ -371,6 +390,9 @@ function Workspace({ session, pupil, expire, recommend }: Props) {
               <summary>Методика · {approved ? 'допущено школой' : 'черновик до экспертизы'}</summary>
               <Guide item={task} approved={approved} />
             </details>
+            <p className="sp-criterion">
+              <strong>Что отметить</strong> {task.record}
+            </p>
             <label>
               Как получилось
               <select

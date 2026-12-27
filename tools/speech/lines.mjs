@@ -15,7 +15,7 @@ import {
 } from '../../content/lessons/lessonLines.ts'
 import { arrangement, fresh } from '../../packages/lesson-engine/pilot.ts'
 import { spokenLine, sentences } from '../../packages/lesson-engine/spoken.ts'
-import { vocabulary } from '../../packages/contracts/communication.ts'
+import { composedPhrases, vocabulary } from '../../packages/contracts/communication.ts'
 
 const lines = new Map()
 function take(group, line, voice = 'dmitri') {
@@ -42,6 +42,7 @@ for (const text of [
 take('sample', 'Привет! Давай начнём занятие.')
 take('sample', 'Привет! Я Тоша. Давай собирать урожай!', 'denis')
 for (const { text, id } of vocabulary) take('cards-' + id.split('-')[0], text)
+for (const text of composedPhrases) take('cards-builder', text)
 for (const text of [
   'Попробуем ещё раз.',
   'Готово!',

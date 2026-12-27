@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Check, Layers3 } from 'lucide-react'
 import { cardCommand } from './cardMedia'
 import {
@@ -26,7 +26,12 @@ export default function CardEditorSets({ session, child, storage, expire }: Prop
   const [notice, saved] = useState(false)
   const current = groups[chosen]
   const dirty = !!loaded && loaded.groups !== groups
-  async function sync(write: boolean, signal?: AbortSignal) {
+  const currentRequest = useRef<AbortController | null>(null)
+  async function sync(write: boolean) {
+    if (currentRequest.current) return
+    const controller = new AbortController()
+    currentRequest.current = controller
+    const { signal } = controller
     lock(true)
     warn('')
     saved(false)
@@ -36,6 +41,7 @@ export default function CardEditorSets({ session, child, storage, expire }: Prop
             session,
             child,
             write ? { kind: 'saveSets', version: loaded?.version, groups } : { kind: 'sets' },
+            signal,
           )
         : {
             version: 0,
@@ -56,21 +62,26 @@ export default function CardEditorSets({ session, child, storage, expire }: Prop
             : 'Не удалось получить или сохранить наборы. Проверьте подключение.',
         )
     } finally {
-      if (!signal?.aborted) lock(false)
+      if (currentRequest.current === controller) {
+        currentRequest.current = null
+        lock(false)
+      }
     }
   }
   useEffect(() => {
-    const c = new AbortController()
-    void sync(false, c.signal)
-    return () => c.abort()
-  }, [])
+    void sync(false)
+    return () => {
+      currentRequest.current?.abort()
+      currentRequest.current = null
+    }
+  }, [storage, session?.context, session?.profile.schoolId, child])
   function toggle(id: string) {
     const next = current.includes(id) ? current.filter((k) => k !== id) : [...current, id]
     if (next.length > 24) return
     replace(groups.map((rows, i) => (i === chosen ? next : rows)))
     saved(false)
   }
-  const visible = query
+  const visible = query.trim()
     ? findCards('', query)
     : topic
       ? findCards(topic, '')
@@ -136,7 +147,9 @@ export default function CardEditorSets({ session, child, storage, expire }: Prop
           />
         </label>
       </div>
-      <div className="card-set-grid">{visible.map(tile)}</div>
+      <div key={chosen + ':' + topic + ':' + query} className="card-set-grid">
+        {visible.map(tile)}
+      </div>
       {!visible.length && (
         <p>{query ? 'Карточек не найдено.' : 'Набор пока пуст. Выберите тему или найдите карточку.'}</p>
       )}

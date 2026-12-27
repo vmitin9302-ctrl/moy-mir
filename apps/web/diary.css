@@ -36,6 +36,26 @@
 .diary-tags {
   margin-top: 8px;
 }
+.mm .diary .task-editor {
+  display: grid;
+  gap: 12px;
+  padding-top: 12px;
+  overflow-wrap: anywhere;
+}
+.mm .diary .task-editor .row {
+  flex-wrap: wrap;
+}
+.mm .diary .task-replacement {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.mm .diary .task-replacement input {
+  flex: 0 0 20px;
+  height: 20px;
+  min-height: 0;
+  accent-color: #08786e;
+}
 .diary-tags span,
 .diary-tags b {
   background: #e6f6f0;

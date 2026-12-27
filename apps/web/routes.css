@@ -76,6 +76,30 @@
 .routes svg {
   flex-shrink: 0;
 }
+.routes .route-versions summary {
+  cursor: pointer;
+  font-weight: 750;
+  color: #0b625b;
+}
+.routes .route-versions article {
+  display: grid;
+  margin-top: 12px;
+  gap: 6px;
+}
+.routes .panel .back {
+  justify-self: start;
+}
+.mm .routes .route-recheck {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.mm .routes .route-recheck input {
+  flex: 0 0 20px;
+  height: 20px;
+  min-height: 0;
+  accent-color: #08786e;
+}
 .routes ol {
   display: grid;
   gap: 10px;

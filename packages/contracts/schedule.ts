@@ -44,9 +44,19 @@ export type ScheduledLesson = LessonFields & {
   mark: Mark | null
 }
 type Target = Pick<ScheduledLesson, 'id' | 'child' | 'version'>
+type SeriesTarget = Target & {
+  following?: boolean
+  followingVersions?: Pick<Target, 'id' | 'version'>[]
+}
 export type ScheduleAction =
-  | ({ kind: 'create'; children?: number[]; count?: number; interval?: 1 | 2 } & LessonFields)
-  | ({ kind: 'edit'; following?: boolean } & LessonFields & Target)
-  | ({ kind: 'cancel'; following?: boolean } & Target)
+  | ({
+      kind: 'create'
+      children?: number[]
+      expectedClass?: string
+      count?: number
+      interval?: 1 | 2
+    } & LessonFields)
+  | ({ kind: 'edit' } & LessonFields & SeriesTarget)
+  | ({ kind: 'cancel' } & SeriesTarget)
   | ({ kind: 'grade'; grade: Grade | null; feedback: string } & Target)
   | ({ kind: 'attendance'; mark: Mark | null } & Target)

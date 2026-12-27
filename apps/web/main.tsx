@@ -23,7 +23,8 @@ const Catalog = lazy(() => import('./Catalog'))
 const Builder = lazy(() => import('./Builder'))
 const CustomLesson = lazy(() => import('../../packages/lesson-engine/CustomLesson'))
 import { createRoot } from 'react-dom/client'
-import { lazy, Suspense, useState, useEffect, useRef } from 'react'
+import { lazy, Suspense, useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import type { MessageDrafts } from './Messages'
 import {
   Presentation,
   Heart,
@@ -52,8 +53,8 @@ import {
   type Role,
   type Kind,
   type DiaryOptions,
+  type Category,
 } from '../../packages/contracts'
-import { Family } from './Family'
 import { AttachmentPicker, readAttachments } from './Attachments'
 const Classbook = lazy(() => import('./Classbook'))
 const Analytics = lazy(() => import('./Analytics'))
@@ -94,39 +95,41 @@ function Brand() {
     </strong>
   )
 }
-function SchoolDesk(actions: SchoolActions) {
-  const [school, change] = useState(actions.session.profile.schoolId)
-  const profile = actions.session.family?.find((p) => p.schoolId === school) ?? actions.session.profile
-  return <App key={profile.schoolId} {...actions} currentSchool={profile.schoolId} change={change} />
+type NoteDraft = {
+  text: string
+  help: string
+  category: Category
+  visibility: 'staff' | 'family'
+  needsFile?: boolean
 }
-function App({
-  session,
-  logout,
-  account,
-  expire,
-  refresh,
-  currentSchool,
-  change,
-}: Partial<SchoolActions> & { currentSchool?: number; change?: (school: number) => void }) {
-  const profile = session?.family?.find((p) => p.schoolId === currentSchool) ?? session?.profile
+type GroupLesson = { expectedClass: string; expectedChildren: number[]; body: string }
+function App({ session, logout, account, expire: endSession, refresh }: Partial<SchoolActions>) {
+  const profile = session?.profile
+  const savedDrafts = useMemo<MessageDrafts>(() => new Map(), [session?.context])
   const online = useConnectivity()
   const [queued, setQueued] = useState(false)
   const changedDraft = useRef(false)
   const discardDraft = () =>
     !changedDraft.current || confirm('Перейти в другой раздел без сохранения урока?')
   const [pupilQuery, findPupil] = useState('')
+  const [selectedClass, filterClass] = useState('')
   const [tab, setTab] = useState('Дневник')
   const pupils = profile
     ? profile.pupils
     : children.map((name, child) => ({ name, child, className: '' }))
   const [role, setRole] = useState<Role | undefined>(profile?.role)
+  const teacher = role === 'teacher',
+    home = role === 'parent'
+  const classes = [...new Set(pupils.map((p) => p.className))]
   const [custom, setCustom] = useState<Created>()
-  const [conflict, stale] = useState(false)
+  const [conflict, stale] = useState<false | 'note' | 'task' | 'profile' | 'group'>(false)
+  const [group, setGroup] = useState<GroupLesson>()
   function chooseCreated(item: Created) {
     setCustom(item)
     choose('custom')
     finish(false)
     stale(false)
+    setClassNotice('')
     setTab('Дневник')
   }
   const [activeCards, provide] = useState<PersonalCard[]>([])
@@ -138,10 +141,28 @@ function App({
   const [attempt, setAttempt] = useState<number>()
   const [child, pick] = useState(pupils[0]?.child ?? 0)
   const selected = pupils.find((p) => p.child === child)
+  const roster = pupils.filter((p) => p.className === selected?.className)
   const [entries, setEntries] = useState<Entry[]>([])
   const [screen, show] = useState<'desk' | 'detail' | 'lesson' | 'gate'>('desk')
-  const [text, write] = useState('')
-  const [help, setHelp] = useState('Самостоятельно')
+  const [notes, setNotes] = useState<Record<number, NoteDraft>>({})
+  const blank: NoteDraft = {
+    text: '',
+    help: 'Самостоятельно',
+    category: teacher ? 'study' : home ? 'home' : 'advice',
+    visibility: 'family',
+    needsFile: false,
+  }
+  const note = notes[child] ?? blank
+  const { text, help } = note
+  const noteForm = useRef<HTMLFormElement>(null)
+  function editNote(patch: Partial<NoteDraft>) {
+    setNotes((prev) => ({ ...prev, [child]: { ...(prev[child] ?? blank), ...patch } }))
+  }
+  const write = (value: string) => editNote({ text: value })
+  function detachFiles() {
+    const input = noteForm.current?.elements.namedItem('materials')
+    if (input instanceof HTMLInputElement && input.files?.length) editNote({ needsFile: true })
+  }
   const [error, fail] = useState(false)
   const [fileError, fileWarning] = useState(false)
   const [island, explore] = useState(false)
@@ -150,6 +171,52 @@ function App({
   const [done, finish] = useState(false)
   const [gate, setGate] = useState('')
   const [wrong, miss] = useState(false)
+  // An unmounted section may finish an async operation after a newer section
+  // has opened, including a return to the same pupil. Use the actual lifetime.
+  const view = useMemo(() => ({}), [child, tab, screen, island, session?.context])
+  const visible = useRef<object | null>(view)
+  useLayoutEffect(() => {
+    visible.current = view
+    return () => {
+      visible.current = null
+    }
+  }, [view])
+  const expire =
+    endSession &&
+    (() => {
+      if (visible.current === view) endSession()
+    })
+  const currentChild = useRef<number | null>(child)
+  const journal = useRef<AbortController | null>(null)
+  const launching = useRef<AbortController | null>(null)
+  const returning = useRef<AbortController | null>(null)
+  const savingNote = useRef(false)
+  const receipts = useRef(new Map<string, string>())
+  useLayoutEffect(() => {
+    currentChild.current = child
+    return () => {
+      currentChild.current = null
+      journal.current?.abort()
+      launching.current?.abort()
+      returning.current?.abort()
+      journal.current = launching.current = returning.current = null
+    }
+  }, [child])
+  function selectPupil(next: number) {
+    if (child === next || busy) return
+    detachFiles()
+    fileWarning(false)
+    stale(false)
+    setClassNotice('')
+    setAttempt(undefined)
+    setGroup(undefined)
+    if (home) {
+      choose('harvest')
+      setCustom(undefined)
+    }
+    pick(next)
+    finish(false)
+  }
   useEffect(() => {
     if (!session?.context || !profile || screen !== 'desk' || tab === 'Сообщения') return
     let previous: number | undefined
@@ -166,6 +233,10 @@ function App({
           signal: controller.signal,
           cache: 'no-store',
         })
+        if (!controller.signal.aborted && [401, 403].includes(response.status)) {
+          endSession?.(session?.context)
+          return
+        }
         if (response.ok) {
           const inbox = await response.json()
           if (!controller.signal.aborted) {
@@ -193,50 +264,80 @@ function App({
     }
   }, [session?.context, profile?.schoolId, screen, tab])
   async function sync(kind?: Kind, body?: string, current = session, options?: DiaryOptions) {
+    if (currentChild.current !== child || journal.current || launching.current) return false
+    const controller = new AbortController()
+    journal.current = controller
+    const { signal } = controller
     lock(true)
     setClassNotice('')
     try {
+      const includeLesson =
+        kind === 'school' ||
+        kind === 'result' ||
+        (kind === 'task' && (!options?.taskAction || options.taskAction === 'replace'))
+      const action = kind && {
+        role: session ? undefined : role,
+        child,
+        body,
+        kind,
+        ...options,
+        lesson: includeLesson ? lesson.id : undefined,
+        ...(includeLesson && kind !== 'result' && lesson.id === 'custom'
+          ? { customId: material?.id, customVersion: material?.version }
+          : {}),
+        assignment: kind === 'result' ? attempt : undefined,
+      }
+      // Keep outstanding requests independent across pupils, replies and class
+      // assignments. Only a fingerprint and UUID survive a lost response.
+      let fingerprint: string | undefined
+      if (session && action) {
+        const bytes = new TextEncoder().encode(JSON.stringify(action))
+        const digest = await crypto.subtle.digest('SHA-256', bytes)
+        if (signal.aborted) return false
+        fingerprint = new Uint8Array(digest).join(',')
+        action.requestId = receipts.current.get(fingerprint) ?? crypto.randomUUID()
+        receipts.current.set(fingerprint, action.requestId)
+      }
       const request = {
         method: kind ? 'POST' : 'GET',
+        signal,
         headers: {
           ...(session
             ? { 'X-Context': current!.context, 'X-School': String(profile!.schoolId) }
             : { 'X-Demo': key }),
           'Content-Type': 'application/json',
         },
-        body: kind
-          ? JSON.stringify({
-              role: session ? undefined : role,
-              child,
-              body,
-              kind,
-              ...options,
-              lesson: ['task', 'school', 'result'].includes(kind) ? lesson.id : undefined,
-              ...((kind === 'task' || kind === 'school') && lesson.id === 'custom'
-                ? { customId: material?.id, customVersion: material?.version }
-                : {}),
-              assignment: kind === 'result' ? attempt : undefined,
-            })
-          : undefined,
+        body: action ? JSON.stringify(action) : undefined,
       }
-      const r = training
+      const url = session ? '/api/journal' : '/api/demo'
+      let r = training
         ? localJournal(request.body ? JSON.parse(request.body) : undefined)
-        : await fetch(session ? '/api/journal' : '/api/demo', request)
+        : await fetch(url, request)
+      if (signal.aborted) return false
+      if (fingerprint && r.status >= 400 && r.status < 500) receipts.current.delete(fingerprint)
       if (options?.classTask && [403, 409].includes(r.status)) {
         setClassNotice(
           r.status === 403
             ? 'Нужен доступ ко всем ученикам класса. Задание никому не назначено.'
-            : 'Есть незавершённое задание или версия урока изменилась. Новое задание никому не назначено.',
+            : 'Изменился класс, версия урока или есть незавершённое задание. Новое задание никому не назначено. Обновите страницу и проверьте класс.',
         )
         return false
       }
+      const groupRejected = options?.classLesson && [403, 409].includes(r.status)
+      const outdated = groupRejected || (r.status === 409 && (kind === 'result' || kind === 'school'))
+      if (outdated) {
+        // A changed assignment is a terminal outcome for this attempt. Fetch
+        // the current diary without ever resubmitting against its replacement.
+        r = training ? localJournal() : await fetch(url, { headers: request.headers, signal })
+        if (signal.aborted) return false
+      }
       if (session && [401, 403].includes(r.status)) {
-        expire?.()
+        endSession?.(current?.context)
         return false
       }
       stale(false)
-      if (r.status === 409 && kind === 'task') {
-        stale(true)
+      if (r.status === 409) {
+        stale(kind === 'task' ? 'task' : 'note')
         return false
       }
       fileWarning(false)
@@ -246,27 +347,43 @@ function App({
       }
       if (!r.ok) throw Error()
       const records: Entry[] = await r.json()
-      setEntries(
-        profile && current?.context ? await syncCompletions(profile, current.context, records) : records,
-      )
+      if (signal.aborted) return false
+      const fresh =
+        profile && current?.context
+          ? await syncCompletions(profile, current.context, records, signal)
+          : records
+      if (signal.aborted) return false
+      if (fingerprint) receipts.current.delete(fingerprint)
+      setEntries(fresh)
       setQueued(false)
       fail(false)
+      if (outdated) {
+        finish(false)
+        stale(groupRejected ? 'group' : 'task')
+        filterClass('')
+        findPupil('')
+        setAttempt(undefined)
+        setGate('')
+        show('desk')
+        return false
+      }
       return true
     } catch {
-      fail(true)
+      if (!signal.aborted) fail(true)
       return false
     } finally {
-      lock(false)
+      if (journal.current === controller) {
+        journal.current = null
+        lock(false)
+      }
     }
   }
   useEffect(() => {
     void sync()
   }, [])
-  const teacher = role === 'teacher',
-    home = role === 'parent'
   const list = entries.filter((e) => e.child === child)
   const last = list.find((e) => e.kind === 'task' || e.kind === 'result')
-  const open = last?.kind === 'task'
+  const open = last?.kind === 'task' && !last.cancelled
   const selectedId = home && open && screen === 'desk' ? (last.lesson ?? 'harvest') : choice
   const material =
     selectedId === 'custom' ? (home && open && screen === 'desk' ? last.custom : custom) : undefined
@@ -284,20 +401,49 @@ function App({
   const preferenceId =
     (profile?.preferenceScope ?? profile?.schoolId ?? 'demo') +
     '-' +
-    (practice ? 'practice' : home ? 'home-' + child : 'board-' + child)
+    (group && screen === 'lesson'
+      ? 'class-board'
+      : practice
+        ? 'practice'
+        : home
+          ? 'home-' + child
+          : 'board-' + child)
   const storage = preferencesStorageKey(home || practice, preferenceId)
   const title = lesson.title
+  const groupPlan =
+    teacher && session && selected
+      ? {
+          expectedClass: selected.className,
+          expectedChildren: roster.map((p) => p.child),
+          body:
+            'Занятие класса ' +
+            selected.className +
+            ' · «' +
+            title +
+            '». Посещаемость и индивидуальные результаты не отмечались.',
+        }
+      : undefined
   const sample = material ? 'Прошли занятие «' + material.title + '».' : lesson.sample
   const msg = conflict ? (
     <p role="alert">
-      Задание или версия урока изменились. Обновите дневник и выберите урок заново.{' '}
-      <button onClick={() => sync()}>Обновить дневник</button>
+      {conflict === 'note'
+        ? 'Запись уже изменена. Обновите дневник и проверьте актуальный текст перед сохранением.'
+        : conflict === 'group'
+          ? 'Состав класса, доступ или версия урока изменились. Запись об уроке не добавлена ни одному ученику.'
+          : conflict === 'profile'
+            ? 'Доступ к ученику изменился. Результат не отправлен. Обновите дневник и проверьте профиль.'
+            : 'Задание или версия урока изменились. Обновите дневник и выберите урок заново.'}{' '}
+      <button disabled={busy} onClick={() => sync()}>
+        Обновить дневник
+      </button>
     </p>
   ) : (
     error && (
       <div role="alert">
         Дневник недоступен. Проверьте подключение к серверу.{' '}
-        <button onClick={() => sync()}>Обновить</button>
+        <button disabled={busy} onClick={() => sync()}>
+          Обновить
+        </button>
       </div>
     )
   )
@@ -316,20 +462,32 @@ function App({
     finish(completed)
     show('gate')
   }
-  async function startLesson(toIsland = false) {
+  async function startLesson(toIsland = false, plan?: GroupLesson) {
+    if (busy || launching.current || journal.current || !discardDraft()) return
     if (session) {
+      const controller = new AbortController()
+      launching.current = controller
+      const { signal } = controller
       lock(true)
       try {
-        const cards = profile ? await personalCards({ ...session, profile }, child) : []
-        if (profile) {
-          const current = await profileFor({ ...session, profile }, child)
+        let cards: PersonalCard[] = []
+        if (!plan) {
+          const scope = { ...session, profile: profile! }
+          const [personal, current] = await Promise.all([
+            personalCards(scope, child, undefined, signal),
+            profileFor(scope, child, undefined, signal),
+          ])
+          if (signal.aborted) return
           if (current) applyProfile(storage, current.settings)
+          cards = personal
         }
         const r = await fetch('/api/logout', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-Context': session.context },
           body: '{}',
+          signal,
         })
+        if (signal.aborted) return
         if (!r.ok) {
           if ([401, 403].includes(r.status)) expire?.()
           else fail(true)
@@ -338,14 +496,24 @@ function App({
         provide(cards)
         refresh?.({ ...session, context: '' })
         setEntries([])
+        countUnread(0)
+        showAlert(false)
         fail(false)
-      } catch {
-        fail(true)
+      } catch (e) {
+        if (signal.aborted) return
+        controller.abort()
+        if (e === 401 || e === 403) expire?.()
+        else fail(true)
         return
       } finally {
-        lock(false)
+        if (launching.current === controller) {
+          launching.current = null
+          lock(false)
+        }
       }
     } else provide(demoCards[storage] ?? [])
+    detachFiles()
+    setGroup(plan)
     if (toIsland) {
       finish(false)
       explore(true)
@@ -379,13 +547,15 @@ function App({
     const Player = lesson.id === 'harvest' ? Lesson : lesson.draft ? PilotLesson : MoreLessons
     const id = island
       ? 'island-' + islandProfile
-      : practice
-        ? 'practice'
-        : home
-          ? 'home-' + child + '-' + attempt
-          : 'board-' + child
+      : group
+        ? 'class-board-' + group.expectedChildren.join('-')
+        : practice
+          ? 'practice'
+          : home
+            ? 'home-' + child + '-' + attempt
+            : 'board-' + child
     const shared = {
-      progressKey: 'mm-' + (profile ? profile.schoolId + '-' : '') + id,
+      progressKey: 'mm-' + (profile ? (profile.preferenceScope ?? profile.schoolId) + '-' : '') + id,
       preferencesKey: island ? islandProfile : preferenceId,
       home: home || practice,
       onExit: () => leave(false),
@@ -427,6 +597,9 @@ function App({
         <form
           onSubmit={async (e) => {
             e.preventDefault()
+            if (returning.current || busy) return
+            const controller = new AbortController()
+            returning.current = controller
             const fields = new FormData(e.currentTarget)
             const password = String(fields.get('password'))
             e.currentTarget.reset()
@@ -436,6 +609,7 @@ function App({
             try {
               const response = await fetch('/api/login', {
                 method: 'POST',
+                signal: controller.signal,
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                   login: session.login,
@@ -443,27 +617,62 @@ function App({
                   otp: session.mfa ? String(fields.get('otp')) : undefined,
                 }),
               })
+              if (controller.signal.aborted) return
               if (response.status !== 200) {
                 if (response.status === 401 || response.status === 429) miss(true)
                 else fail(true)
                 return
               }
               const next: SchoolSession = await response.json()
+              if (controller.signal.aborted) return
+              const resumed = next.profile
+              if (
+                resumed.schoolId !== profile?.schoolId ||
+                resumed.preferenceScope !== profile.preferenceScope ||
+                resumed.role !== role ||
+                !resumed.children.includes(child)
+              ) {
+                // Access may have changed while the adult was signed out.
+                refresh?.(next)
+                finish(false)
+                setNotes({})
+                setGroup(undefined)
+                setQueued(false)
+                setCustom(undefined)
+                choose('harvest')
+                setTab('Дневник')
+                filterClass('')
+                findPupil('')
+                pick(resumed.pupils[0]?.child ?? 0)
+                show('desk')
+                stale('profile')
+                return
+              }
               refresh?.(next)
               if (
                 !(await sync(
                   done ? (teacher ? 'school' : 'result') : undefined,
-                  teacher ? title : 'Домашний урок «' + title + '» пройден.',
+                  teacher ? (group?.body ?? title) : 'Домашний урок «' + title + '» пройден.',
                   next,
+                  group && done
+                    ? {
+                        classLesson: true,
+                        expectedClass: group.expectedClass,
+                        expectedChildren: group.expectedChildren,
+                      }
+                    : undefined,
                 ))
               )
                 return
-              if (done && teacher) write(sample)
+              if (done && teacher && !group && !text.trim()) write(sample)
               show('desk')
             } catch {
-              fail(true)
+              if (!controller.signal.aborted) fail(true)
             } finally {
-              lock(false)
+              if (returning.current === controller) {
+                returning.current = null
+                lock(false)
+              }
             }
           }}
         >
@@ -516,7 +725,7 @@ function App({
           onClick={async () => {
             if (done) {
               if (!(await sync('school', title))) return
-              write(sample)
+              if (!text.trim()) write(sample)
             }
             show('desk')
           }}
@@ -563,13 +772,13 @@ function App({
         <span className="badge">{profile ? profile.school : training ? 'Тренировка' : 'Деморежим'}</span>
         {publicPractice && !role && (
           <button
-            className="back"
+            className="primary practice-login"
             onClick={() => {
               location.hash = ''
               location.reload()
             }}
           >
-            Вход в школу
+            Войти в школу
           </button>
         )}
         {account && (
@@ -595,7 +804,7 @@ function App({
               }
               setRole(undefined)
               show('desk')
-              write('')
+              setNotes({})
               finish(false)
             }}
           >
@@ -624,12 +833,12 @@ function App({
           <section className="hero entry-art">
             <WelcomeArt />
             <div>
-              <span className="over">Школа и дом</span>
+              <span className="over">1 класс · Школа и дом</span>
               <h1>
                 Давайте учиться <br />
                 вместе!
               </h1>
-              <p>Я Лучик. На острове нас ждут 12 миров и 100 занятий для школы и дома.</p>
+              <p>Я Лучик. На острове нас ждут 12 миров и 100 занятий для первоклассников.</p>
               <button className="island-entry" onClick={() => explore(true)}>
                 Остров приключений <ArrowRight />
               </button>
@@ -660,7 +869,7 @@ function App({
         </>
       ) : screen === 'detail' ? (
         <>
-          <button className="back" onClick={() => show('desk')}>
+          <button className="back" disabled={busy} onClick={() => show('desk')}>
             <ArrowLeft />К урокам
           </button>
           <section className={'hero lesson-' + lesson.id}>
@@ -687,6 +896,26 @@ function App({
             <Play />
             Начать урок
           </button>
+          {groupPlan && (
+            <details className="assign-class class-lesson">
+              <summary>Групповой урок · {groupPlan.expectedClass}</summary>
+              <p>
+                Проверьте список до включения трансляции. На доске не будет личных карточек и настроек
+                ученика.
+              </p>
+              <p>
+                <strong>Получатели записи</strong> · {roster.map((p) => p.name).join(', ')}
+              </p>
+              <p>После завершения и повторного входа в каждый дневник добавится запись</p>
+              <blockquote>{groupPlan.body}</blockquote>
+              <p>
+                Если состав класса изменится или доступ есть не ко всему классу, запись не получит никто.
+              </p>
+              <button className="primary" disabled={busy} onClick={() => startLesson(false, groupPlan)}>
+                <Presentation /> Начать для всего класса
+              </button>
+            </details>
+          )}
           <p>На общей доске виден только урок. Перед возвратом в кабинет отключите трансляцию.</p>
         </>
       ) : (
@@ -713,6 +942,28 @@ function App({
                         : 'Кабинет дефектолога'}
             </h1>
             <div className="switch">
+              {profile && !home && classes.length > 1 && (
+                <select
+                  aria-label="Выбрать класс"
+                  className="pupil-search"
+                  value={selectedClass}
+                  disabled={busy}
+                  onChange={(e) => {
+                    const name = e.target.value
+                    filterClass(name)
+                    findPupil('')
+                    if (name && selected?.className !== name) {
+                      const first = pupils.find((p) => p.className === name)
+                      if (first) selectPupil(first.child)
+                    }
+                  }}
+                >
+                  <option value="">Все классы</option>
+                  {classes.map((name) => (
+                    <option key={name}>{name}</option>
+                  ))}
+                </select>
+              )}
               {pupils.length > 4 && (
                 <input
                   type="search"
@@ -724,6 +975,7 @@ function App({
                 />
               )}
               {pupils
+                .filter((p) => !selectedClass || p.className === selectedClass)
                 .filter(
                   (p) =>
                     p.child === child ||
@@ -739,14 +991,7 @@ function App({
                     aria-description={className ? 'Класс ' + className : undefined}
                     disabled={busy}
                     aria-pressed={i === child}
-                    onClick={() => {
-                      fileWarning(false)
-                      stale(false)
-                      pick(i)
-                      write('')
-                      finish(false)
-                      setHelp('Самостоятельно')
-                    }}
+                    onClick={() => selectPupil(i)}
                   >
                     {name}
                     {className && <small>{className}</small>}
@@ -781,16 +1026,6 @@ function App({
               </Suspense>
             </details>
           )}
-          {home && session && profile && change && expire && refresh && (
-            <Family
-              session={session}
-              current={profile.schoolId}
-              busy={busy}
-              change={change}
-              expire={expire}
-              refresh={refresh}
-            />
-          )}
           <div className={session && selected ? 'hub-grid' : 'demo-grid'}>
             {selected && session && (
               <nav className="switch sections" aria-label="Разделы ученика">
@@ -814,7 +1049,7 @@ function App({
                         if (!discardDraft()) return
                         if (text && !confirm('Перейти в другой раздел и удалить черновик записи?'))
                           return
-                        write('')
+                        editNote(blank)
                         setTab(name)
                       }
                     }}
@@ -857,7 +1092,7 @@ function App({
                     onClick={() => {
                       if (!discardDraft()) return
                       if (text && !confirm('Открыть сообщения и удалить черновик записи?')) return
-                      write('')
+                      editNote(blank)
                       setTab('Сообщения')
                     }}
                   >
@@ -906,6 +1141,7 @@ function App({
                     />
                   ) : tab === 'Сообщения' ? (
                     <Messages
+                      savedDrafts={savedDrafts}
                       key={child}
                       session={{ ...session, profile }}
                       pupil={selected}
@@ -960,7 +1196,9 @@ function App({
                   <CheckCircle />{' '}
                   {home
                     ? 'Домашнее занятие сохранено'
-                    : 'Урок завершён. Можно назначить задание и заполнить дневник.'}
+                    : group
+                      ? 'Запись об уроке добавлена в дневники класса ' + group.expectedClass + '.'
+                      : 'Урок завершён. Можно назначить задание и заполнить дневник.'}
                 </p>
               )}
               {selected && tab === 'Дневник' && (
@@ -975,6 +1213,7 @@ function App({
                             disabled={busy}
                             onSelect={(id) => {
                               stale(false)
+                              setClassNotice('')
                               choose(id)
                               finish(false)
                             }}
@@ -987,8 +1226,10 @@ function App({
                             if (material) setCustom(material)
                             choose(lesson.id)
                             setAttempt(last?.id)
-                            if (teacher) show('detail')
-                            else void startLesson()
+                            if (teacher) {
+                              detachFiles()
+                              show('detail')
+                            } else void startLesson()
                           }}
                         >
                           <div className={'cover lesson-' + lesson.id}>
@@ -1042,7 +1283,13 @@ function App({
                           className="primary"
                           disabled={busy || open || error}
                           onClick={async () => {
-                            if (await sync('task', title, session, { classTask: true }))
+                            if (
+                              await sync('task', title, session, {
+                                classTask: true,
+                                expectedClass: selected.className,
+                                expectedChildren: roster.map((p) => p.child),
+                              })
+                            )
                               setClassNotice('Задание назначено классу ' + selected.className)
                           }}
                         >
@@ -1053,7 +1300,11 @@ function App({
                     )}
                     {home && !open && (
                       <p className="success">
-                        {last ? 'Все задания выполнены' : 'Пока нет домашних заданий'}
+                        {last?.cancelled
+                          ? 'Задание отменено учителем'
+                          : last
+                            ? 'Все задания выполнены'
+                            : 'Пока нет домашних заданий'}
                       </p>
                     )}
                     <h2>
@@ -1061,15 +1312,18 @@ function App({
                       {teacher ? 'Новая запись' : home ? 'Наблюдение дома' : 'Рекомендация'}
                     </h2>
                     <form
+                      ref={noteForm}
                       key={child}
                       className="panel"
                       onSubmit={async (e) => {
                         e.preventDefault()
+                        if (busy || savingNote.current || !text.trim() || note.needsFile) return
+                        savingNote.current = true
                         const form = e.currentTarget
-                        const fields = new FormData(form)
                         lock(true)
                         const attachments = profile ? await readAttachments(form) : []
-                        if (!attachments) {
+                        if (!attachments || !form.isConnected) {
+                          savingNote.current = false
                           lock(false)
                           return
                         }
@@ -1081,15 +1335,20 @@ function App({
                             profile
                               ? {
                                   attachments,
-                                  category: fields.get('category') as DiaryOptions['category'],
-                                  visibility: fields.get('visibility') === 'staff' ? 'staff' : 'family',
+                                  category: note.category,
+                                  visibility: note.visibility,
                                 }
                               : undefined,
                           )
                         ) {
                           form.reset()
-                          write('')
+                          editNote({ ...blank, needsFile: false })
                         }
+                        savingNote.current = false
+                      }}
+                      onChange={(e) => {
+                        if (e.target instanceof HTMLInputElement && e.target.name === 'materials')
+                          editNote({ needsFile: false })
                       }}
                     >
                       {profile && (
@@ -1098,7 +1357,9 @@ function App({
                             Категория
                             <select
                               name="category"
-                              defaultValue={teacher ? 'study' : home ? 'home' : 'advice'}
+                              disabled={busy}
+                              value={note.category}
+                              onChange={(e) => editNote({ category: e.target.value as Category })}
                             >
                               {categoryOptions}
                             </select>
@@ -1106,7 +1367,16 @@ function App({
                           {!home && (
                             <label>
                               Видимость
-                              <select name="visibility">
+                              <select
+                                name="visibility"
+                                disabled={busy}
+                                value={note.visibility}
+                                onChange={(e) =>
+                                  editNote({
+                                    visibility: e.target.value === 'staff' ? 'staff' : 'family',
+                                  })
+                                }
+                              >
                                 <option value="family">Семья и сотрудники</option>
                                 <option value="staff">Только сотрудники</option>
                               </select>
@@ -1117,7 +1387,11 @@ function App({
                       {teacher && (
                         <label>
                           Уровень помощи
-                          <select value={help} onChange={(e) => setHelp(e.target.value)}>
+                          <select
+                            disabled={busy}
+                            value={help}
+                            onChange={(e) => editNote({ help: e.target.value })}
+                          >
                             {['Самостоятельно', 'С подсказкой', 'Вместе со взрослым'].map((x) => (
                               <option key={x}>{x}</option>
                             ))}
@@ -1125,8 +1399,21 @@ function App({
                         </label>
                       )}
                       {profile && <AttachmentPicker disabled={busy} />}
+                      {note.needsFile && (
+                        <p role="status">
+                          После перехода прикрепите файлы заново.
+                          <button
+                            type="button"
+                            className="back"
+                            onClick={() => editNote({ needsFile: false })}
+                          >
+                            Продолжить без файлов
+                          </button>
+                        </p>
+                      )}
                       <textarea
                         aria-label="Текст записи"
+                        disabled={busy}
                         maxLength={900}
                         placeholder="Что получилось? Что стоит повторить?"
                         value={text}
@@ -1135,6 +1422,7 @@ function App({
                       <div className="row">
                         <button
                           type="button"
+                          disabled={busy}
                           className="back"
                           onClick={() =>
                             write(
@@ -1152,7 +1440,7 @@ function App({
                         >
                           Вставить шаблон
                         </button>
-                        <button disabled={!text.trim() || busy} className="primary">
+                        <button disabled={!text.trim() || busy || note.needsFile} className="primary">
                           <Send size={18} />
                           Сохранить
                         </button>
@@ -1170,6 +1458,16 @@ function App({
                     </h2>
                     <Diary
                       key={child}
+                      selectedTask={
+                        teacher
+                          ? {
+                              title,
+                              lesson: lesson.id,
+                              customId: material?.id,
+                              customVersion: material?.version,
+                            }
+                          : undefined
+                      }
                       context={session?.context}
                       schoolId={profile?.schoolId}
                       school={!!profile}
@@ -1209,7 +1507,7 @@ createRoot(document.getElementById('root')!).render(
             <Admin {...actions} />
           </Suspense>
         ) : (
-          <SchoolDesk {...actions} />
+          <App key={actions.session.profile.preferenceScope} {...actions} />
         )
       }
     </School>

@@ -1,23 +1,18 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import {
-  Bell,
-  CheckCheck,
-  LockKeyhole,
-  Mail,
-  RefreshCw,
-  Send,
-  SlidersHorizontal,
-} from 'lucide-react'
+import { Bell, CheckCheck, LockKeyhole, Mail, RefreshCw, Send, SlidersHorizontal } from 'lucide-react'
 import NotificationSettings from './NotificationSettings'
 import { roles, type SchoolSession, type Pupil } from '../../packages/contracts'
 import type { Contact, DialogPage, Inbox, MessageAction } from '../../packages/contracts/messages'
 import './messages.css'
 
+type Draft = { text: string; requestId?: string }
+export type MessageDrafts = Map<string, Record<number, Draft>>
 type Props = {
   session: SchoolSession
   pupil: Pupil
   expire: () => void
   onUnread: (n: number) => void
+  savedDrafts: MessageDrafts
 }
 const label = (person: Contact) => roles[person.role] + ' №' + person.id
 const date = (stamp: number) =>
@@ -27,14 +22,11 @@ export default function Messages(props: Props) {
   const { session, pupil } = props
   if (!session.profile.children.includes(pupil.child)) return null
   return (
-    <Mailbox
-      key={JSON.stringify([session.context, session.profile.schoolId, pupil.child])}
-      {...props}
-    />
+    <Mailbox key={JSON.stringify([session.context, session.profile.schoolId, pupil.child])} {...props} />
   )
 }
 
-function Mailbox({ session, pupil, expire, onUnread }: Props) {
+function Mailbox({ session, pupil, expire, onUnread, savedDrafts }: Props) {
   const { child } = pupil
   const [box, show] = useState<Inbox>()
   const page = useRef<DialogPage>({ kind: 'page', child })
@@ -42,7 +34,18 @@ function Mailbox({ session, pupil, expire, onUnread }: Props) {
   const [search, typeSearch] = useState('')
   const [pendingFilter, setPendingFilter] = useState<boolean>()
   const { peer, query = '', unreadOnly = false } = page.current
-  const [drafts, write] = useState<Record<number, string>>({})
+  // This map belongs to a single signed-in adult. The desktop discards it on
+  // sign-out, password rotation and before a lesson opens on a shared screen.
+  const scope = JSON.stringify([session.profile.preferenceScope, session.profile.schoolId, child])
+  const [drafts, setDrafts] = useState(() => savedDrafts.get(scope) ?? {})
+  function write(id: number, draft?: Draft) {
+    const next = { ...savedDrafts.get(scope) }
+    if (draft) next[id] = draft
+    else delete next[id]
+    if (Object.keys(next).length) savedDrafts.set(scope, next)
+    else savedDrafts.delete(scope)
+    setDrafts(next)
+  }
   const [error, warn] = useState('')
   const [info, notify] = useState('')
   const [busy, lock] = useState(false)
@@ -64,7 +67,7 @@ function Mailbox({ session, pupil, expire, onUnread }: Props) {
     ) ?? []
   const selected = contacts.find((c) => c.id === peer)
   const thread = all.filter((m) => m.peer === peer)
-  const text = peer ? (drafts[peer] ?? '') : ''
+  const text = peer ? (drafts[peer]?.text ?? '') : ''
   const unread = box?.byChild[child] ?? 0
   const other = session.profile.pupils.filter((p) => p.child !== child && box?.byChild[p.child])
 
@@ -84,6 +87,13 @@ function Mailbox({ session, pupil, expire, onUnread }: Props) {
     pending.current = controller
     const signal = controller.signal
     if (!background) {
+      if (box && requested.peer !== page.current.peer) {
+        // Do not leave the previous contact or thread visible during a slow
+        // switch. A failed load can now only retry the selected contact.
+        history.current = []
+        page.current = requested
+        show({ ...box, peer: requested.peer, messages: [], more: false })
+      }
       setPendingFilter(requested.unreadOnly)
       lock(true)
       notify('')
@@ -130,7 +140,7 @@ function Mailbox({ session, pupil, expire, onUnread }: Props) {
           page.current = { ...requested, peer: result.peer }
           show(result)
         } else if (command.kind === 'send') {
-          write((prev) => ({ ...prev, [command.to]: '' }))
+          write(command.to)
           typeSearch('')
           notify('Сообщение отправлено.')
         }
@@ -138,8 +148,7 @@ function Mailbox({ session, pupil, expire, onUnread }: Props) {
       if (action?.kind === 'read' || action?.kind === 'readAll') notify('Отмечено как прочитанное.')
       if (!action) warn('')
     } catch {
-      if (!signal.aborted)
-        warn('Не удалось обновить сообщения. Проверьте соединение и обновите список.')
+      if (!signal.aborted) warn('Не удалось обновить сообщения. Проверьте соединение и обновите список.')
     } finally {
       if (!signal.aborted) {
         pending.current = undefined
@@ -156,20 +165,23 @@ function Mailbox({ session, pupil, expire, onUnread }: Props) {
   }
   useEffect(() => {
     void refresh()
-    const timer = window.setInterval(() => {
+    const update = () => {
       if (!document.hidden) void refresh(page.current, history.current, undefined, true)
-    }, 20000)
+    }
+    const timer = window.setInterval(update, 20000)
+    window.addEventListener('focus', update)
+    document.addEventListener('visibilitychange', update)
     return () => {
       window.clearInterval(timer)
+      window.removeEventListener('focus', update)
+      document.removeEventListener('visibilitychange', update)
       pending.current?.abort()
       pending.current = undefined
     }
   }, [])
 
   function read(id?: string) {
-    const action: MessageAction = id
-      ? { kind: 'read', child, ids: [id] }
-      : { kind: 'readAll', child }
+    const action: MessageAction = id ? { kind: 'read', child, ids: [id] } : { kind: 'readAll', child }
     if (!id || unreadOnly) void refresh({ ...page.current, before: undefined }, [], action)
     else void refresh(page.current, history.current, action)
   }
@@ -182,13 +194,17 @@ function Mailbox({ session, pupil, expire, onUnread }: Props) {
   }
   function send(e: FormEvent) {
     e.preventDefault()
-    if (selected && text.trim() && !busy)
+    if (selected && text.trim() && !busy) {
+      const requestId = drafts[selected.id]?.requestId ?? crypto.randomUUID()
+      write(selected.id, { text, requestId })
       void refresh({ kind: 'page', child, peer: selected.id }, [], {
         kind: 'send',
         child,
         to: selected.id,
         body: text.trim(),
+        requestId,
       })
+    }
   }
   const readButton = (id: string) => (
     <button className="back" disabled={busy} onClick={() => read(id)}>
@@ -240,8 +256,8 @@ function Mailbox({ session, pupil, expire, onUnread }: Props) {
       {other.length > 0 && (
         <p className="mail-other">
           Непрочитанное у других учеников ·{' '}
-          {other.map((p) => p.name + ' (' + box!.byChild[p.child] + ')').join(', ')}. Выберите
-          нужного ученика вверху страницы.
+          {other.map((p) => p.name + ' (' + box!.byChild[p.child] + ')').join(', ')}. Выберите нужного
+          ученика вверху страницы.
         </p>
       )}
       {error && <p role="alert">{error}</p>}
@@ -337,7 +353,7 @@ function Mailbox({ session, pupil, expire, onUnread }: Props) {
                       maxLength={1200}
                       value={text}
                       onChange={(e) => {
-                        if (peer) write({ ...drafts, [peer]: e.target.value })
+                        if (peer) write(peer, e.target.value ? { text: e.target.value } : undefined)
                         notify('')
                       }}
                       placeholder="Напишите собеседнику…"
@@ -368,11 +384,7 @@ function Mailbox({ session, pupil, expire, onUnread }: Props) {
                       Новее
                     </button>
                     <small>Страница {history.current.length + 1}</small>
-                    <button
-                      className="back"
-                      disabled={busy || !box.more}
-                      onClick={() => move(true)}
-                    >
+                    <button className="back" disabled={busy || !box.more} onClick={() => move(true)}>
                       Старее
                     </button>
                   </nav>
@@ -380,10 +392,7 @@ function Mailbox({ session, pupil, expire, onUnread }: Props) {
                 <div className="mail-thread">
                   {selected &&
                     thread.map((m) => (
-                      <article
-                        className={m.mine ? 'mail-out' : m.read ? '' : 'mail-new'}
-                        key={m.id}
-                      >
+                      <article className={m.mine ? 'mail-out' : m.read ? '' : 'mail-new'} key={m.id}>
                         <div className="row">
                           <b>{m.mine ? 'Вы' : label(selected)}</b>
                           <small>{date(m.created)}</small>

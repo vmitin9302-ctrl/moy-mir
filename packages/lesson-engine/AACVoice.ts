@@ -29,7 +29,7 @@ export function useCardVoice({ rate = 0.9, volume = 0.7, voice }: SpeechOptions)
     }
   }, [])
 
-  function say(message: string, prepared: boolean, recording?: string | null) {
+  function say(message: string, prepared: boolean | 'composition', recording?: string | null) {
     stop()
     fallback(false)
     if (!message || !volume) return
@@ -102,7 +102,9 @@ export function useCardVoice({ rate = 0.9, volume = 0.7, voice }: SpeechOptions)
       const local = window.speechSynthesis
         ?.getVoices()
         .some((v) => v.localService && /^ru(?:-|_|$)/i.test(v.lang))
-      if (prepared && (!voice || voice === 'mm:studio' || !local)) {
+      // Keep the child's local voice while building a phrase. The offline library
+      // also covers every combination when no Russian voice is installed.
+      if (prepared && ((!voice && prepared !== 'composition') || voice === 'mm:studio' || !local)) {
         const interrupt = playCard(message, rate, volume, useLocal)
         if (interrupt) {
           cancel.current = interrupt

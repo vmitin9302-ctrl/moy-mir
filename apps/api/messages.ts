@@ -11,16 +11,19 @@ import type {
 
 export const alerts = `
 WITH feed AS (
-  SELECT 'd:'||e.id||':'||coalesce(v.id,0) AS token,e.school,e.child,'diary' AS category,
-    CASE WHEN v.id IS NOT NULL THEN 'Запись изменена'
+  SELECT 'd:'||e.id||':'||CASE WHEN e.cancelled_at IS NOT NULL THEN 'cancel' ELSE coalesce(v.id,0)::text END AS token,e.school,e.child,'diary' AS category,
+    CASE WHEN e.cancelled_at IS NOT NULL THEN 'Домашнее задание отменено'
+      WHEN e.replaces IS NOT NULL THEN 'Домашнее задание изменено'
+      WHEN v.id IS NOT NULL THEN 'Запись изменена'
       WHEN e.kind='task' THEN 'Домашнее задание'
       WHEN e.kind='tip' THEN 'Рекомендация специалиста'
       WHEN e.kind='reply' THEN 'Ответ в дневнике'
       ELSE 'Запись в дневнике' END AS title,
-    left(coalesce(v.body,e.body),140) AS detail,coalesce(v.created,e.created) AS stamp
+    left(coalesce(v.body,e.body),140) AS detail,coalesce(e.cancelled_at,v.created,e.created) AS stamp
   FROM entries e JOIN accounts a ON a.id=e.author
   LEFT JOIN LATERAL (SELECT id,body,created FROM diary_versions WHERE entry=e.id ORDER BY id DESC LIMIT 1) v ON true
   WHERE e.school=$2 AND e.visibility='family' AND a.role<>'parent'
+    AND NOT EXISTS (SELECT FROM entries newer WHERE newer.replaces=e.id)
   UNION ALL
   SELECT 's:'||id||':'||version,school,child,CASE WHEN NOT cancelled AND (grade IS NOT NULL OR feedback<>'' OR mark IS NOT NULL) THEN 'results' ELSE 'schedule' END,
     CASE WHEN cancelled THEN 'Занятие отменено'
@@ -35,7 +38,9 @@ WITH feed AS (
     c.name||' · '||to_char(first_day,'DD.MM.YYYY')||CASE WHEN last_day=first_day THEN '' ELSE ' — '||to_char(last_day,'DD.MM.YYYY') END,c.announced
   FROM school_closures c CROSS JOIN unnest($3::int[]) AS p(child) WHERE c.school=$2
   UNION ALL
-  SELECT 'g:'||id,school,child,'routes','Новая цель в маршруте',title,created FROM route_goals WHERE school=$2
+  SELECT 'g:'||id||CASE WHEN version=1 THEN '' ELSE ':'||version END,school,child,'routes',
+    CASE WHEN version=1 THEN 'Новая цель в маршруте' ELSE 'Цель в маршруте изменена' END,
+    title,coalesce(changed_at,created) FROM route_goals WHERE school=$2
   UNION ALL
   SELECT 'r:'||id,school,child,'routes','Обновление маршрута',left(recommendation,140),created
   FROM route_updates WHERE school=$2 AND kind='review'
@@ -87,6 +92,7 @@ export async function messages(
   ).rows
   const notifications = user.role === 'parent' ? (await c.query<Notice>(alerts, scope)).rows : []
   let page: DialogPage | undefined
+  let replayed = false
   if (data !== undefined) {
     if (!data || typeof data !== 'object' || Array.isArray(data)) return { status: 400 }
     const action = data as MessageAction
@@ -110,20 +116,36 @@ export async function messages(
         return { status: 403 }
       page = action
     } else if (kind === 'send') {
-      if (Object.keys(action).some((key) => !['kind', 'to', 'child', 'body'].includes(key)))
+      if (Object.keys(action).some((key) => !['kind', 'to', 'child', 'body', 'requestId'].includes(key)))
         return { status: 400 }
       if (!contacts.some((p) => p.id === action.to && p.child === child)) return { status: 403 }
       if (
+        (action.requestId !== undefined &&
+          (typeof action.requestId !== 'string' ||
+            !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(action.requestId))) ||
         typeof action.body !== 'string' ||
         !action.body.trim() ||
         action.body.length > 1200 ||
         action.body.includes('\0')
       )
         return { status: 400 }
-      await c.query(
-        'INSERT INTO private_messages(school,child,sender,recipient,body) VALUES($1,$2,$3,$4,$5)',
-        [user.school, child, user.id, action.to, action.body.trim()],
+      const params = [user.school, child, user.id, action.to, action.body.trim(), action.requestId]
+      const inserted = await c.query(
+        `INSERT INTO private_messages(school,child,sender,recipient,body,request_id)
+         VALUES($1,$2,$3,$4,$5,$6)
+         ON CONFLICT(sender, request_id) WHERE request_id IS NOT NULL DO NOTHING`,
+        params,
       )
+      if (!inserted.rowCount) {
+        const receipt = await c.query(
+          `SELECT 1 FROM private_messages
+           WHERE school=$1 AND child=$2 AND sender=$3 AND recipient=$4 AND body=$5 AND request_id=$6`,
+          params,
+        )
+        if (!receipt.rowCount) return { status: 409 }
+        // A retry must not produce a second audit event, message or push.
+        replayed = true
+      }
     } else if (kind === 'readAll') {
       if (Object.keys(action).some((key) => !['kind', 'child'].includes(key))) return { status: 400 }
       await c.query(
@@ -170,7 +192,7 @@ export async function messages(
         for (const n of notes) n.read = true
       }
     } else return { status: 400 }
-    if (!page)
+    if (!page && !replayed)
       await c.query('INSERT INTO audit(account,event) VALUES($1,$2)', [user.id, 'messages.' + kind])
   }
   const counts = await c.query<{ child: number; sender: number; n: number }>(

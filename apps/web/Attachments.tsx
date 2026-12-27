@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Download, Paperclip } from 'lucide-react'
 import type { DiaryFile, DiaryUpload } from '../../packages/contracts'
 import './attachments.css'
@@ -115,7 +115,19 @@ export function DownloadFile({
 }) {
   const [loading, setLoading] = useState(false)
   const [failed, setFailed] = useState(false)
+  const pending = useRef<AbortController | null>(null)
+  useLayoutEffect(() => {
+    setLoading(false)
+    setFailed(false)
+    return () => {
+      pending.current?.abort()
+      pending.current = null
+    }
+  }, [context, schoolId, file.id])
   async function download() {
+    if (pending.current) return
+    const controller = new AbortController()
+    pending.current = controller
     setLoading(true)
     setFailed(false)
     try {
@@ -127,9 +139,11 @@ export function DownloadFile({
           ...(schoolId ? { 'X-School': String(schoolId) } : {}),
         },
         body: JSON.stringify({ id: file.id }),
+        signal: controller.signal,
       })
       if (!response.ok) throw Error()
       const upload: DiaryUpload = await response.json()
+      if (controller.signal.aborted) return
       const bytes = Uint8Array.from(atob(upload.base64), (ch) => ch.charCodeAt(0))
       if (upload.name !== file.name || upload.mime !== file.mime || bytes.length !== file.size)
         throw Error()
@@ -139,9 +153,12 @@ export function DownloadFile({
       link.click()
       setTimeout(() => URL.revokeObjectURL(link.href), 30000)
     } catch {
-      setFailed(true)
+      if (!controller.signal.aborted) setFailed(true)
     } finally {
-      setLoading(false)
+      if (pending.current === controller) {
+        pending.current = null
+        setLoading(false)
+      }
     }
   }
   return (

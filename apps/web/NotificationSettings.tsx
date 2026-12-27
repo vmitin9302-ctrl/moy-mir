@@ -20,9 +20,7 @@ type Action =
 type Props = { session: SchoolSession; pupil: Pupil; expire: () => void; saved: () => void }
 
 function keyBytes(value: string) {
-  return Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/')), (ch) =>
-    ch.charCodeAt(0),
-  )
+  return Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/')), (ch) => ch.charCodeAt(0))
 }
 
 function pushSupport() {
@@ -96,8 +94,10 @@ export default function NotificationSettings({ session, pupil, expire, saved }: 
             )
             return
           }
+          const current = await registration.pushManager.getSubscription()
+          if (signal.aborted) return
           const subscription =
-            (await registration.pushManager.getSubscription()) ??
+            current ??
             (await registration.pushManager.subscribe({
               userVisibleOnly: true,
               applicationServerKey: keyBytes(state.publicKey),
@@ -138,9 +138,7 @@ export default function NotificationSettings({ session, pupil, expire, saved }: 
         notify('Настройки сохранены.')
         saved()
       }
-      // A device may still receive notifications from another linked school.
-      if (kind === 'push')
-        notify(enabled ? 'Push для этой школы выключен.' : 'Push для этой школы включён.')
+      if (kind === 'push') notify(enabled ? 'Push выключен.' : 'Push включён.')
     } catch {
       if (!signal.aborted)
         warn(
@@ -175,9 +173,7 @@ export default function NotificationSettings({ session, pupil, expire, saved }: 
               <BellRing size={19} />
               {pupil.name} · {profile.school}
             </strong>
-            <p>
-              Выберите события для ленты и push. Личная переписка доступна при любых настройках.
-            </p>
+            <p>Выберите события для ленты и push. Личная переписка доступна при любых настройках.</p>
             <div className="mail-topics">
               {(Object.keys(topics) as Topic[]).map((topic) => (
                 <label key={topic}>
@@ -207,7 +203,7 @@ export default function NotificationSettings({ session, pupil, expire, saved }: 
             <p>
               {reason ||
                 (enabled
-                  ? 'Включены для выбранной школы.'
+                  ? 'Включены.'
                   : 'Выключены. Для включения разрешите уведомления в браузере.')}
             </p>
             <button
@@ -218,8 +214,8 @@ export default function NotificationSettings({ session, pupil, expire, saved }: 
               {enabled ? 'Отключить push' : 'Включить push'}
             </button>
             <p>
-              Подписка действует для всех ваших детей в этой школе до конца сеанса (1 час). После
-              нового входа включите push снова. Отключение не затронет другие школы.
+              Подписка действует для всех ваших детей до конца сеанса (1 час). После нового входа
+              включите push снова.
             </p>
           </div>
         </div>

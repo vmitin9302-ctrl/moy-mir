@@ -1,11 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Settings2, Check, Eye } from 'lucide-react'
 import type { Pupil, SchoolSession } from '../../packages/contracts'
 import { standard, type LearningProfile, type Settings } from '../../packages/contracts/learning'
 import { loadPreferences, savePreferences } from '../../packages/lesson-engine/preferences'
 import Graphics from '../../packages/lesson-engine/Graphics'
 import './learning.css'
-export async function profileFor(session: SchoolSession, child: number, update?: LearningProfile) {
+export async function profileFor(
+  session: SchoolSession,
+  child: number,
+  update?: LearningProfile,
+  signal?: AbortSignal,
+) {
   const response = await fetch('/api/learning', {
     method: update ? 'POST' : 'GET',
     headers: {
@@ -15,6 +20,7 @@ export async function profileFor(session: SchoolSession, child: number, update?:
     },
     body: update ? JSON.stringify(update) : undefined,
     cache: 'no-store',
+    signal,
   })
   if (!response.ok) throw response.status
   return ((await response.json()) as LearningProfile[]).find((x) => x.child === child)
@@ -48,10 +54,12 @@ export default function Learning({
   const [error, warn] = useState('')
   const [attempt, retry] = useState(0)
   const child = pupil.child
-  useEffect(() => {
-    let alive = true
+  const saving = useRef<AbortController | null>(null)
+  useLayoutEffect(() => {
+    const controller = new AbortController()
     const { voice, secondVoice, boardLeft, ...local } = loadPreferences(storage)
     loaded(false)
+    lock(false)
     warn('')
     note('')
     if (!session) {
@@ -59,22 +67,24 @@ export default function Learning({
       loaded(true)
       return
     }
-    profileFor(session, child)
+    profileFor(session, child, undefined, controller.signal)
       .then((row) => {
-        if (alive) {
+        if (!controller.signal.aborted) {
           edit(row ? { ...standard, ...row.settings } : local)
           setVersion(row?.version ?? 0)
           loaded(true)
         }
       })
       .catch((e) => {
-        if (alive) {
+        if (!controller.signal.aborted) {
           if (e === 401 || e === 403) expire?.()
           else warn('Не удалось загрузить настройки.')
         }
       })
     return () => {
-      alive = false
+      controller.abort()
+      saving.current?.abort()
+      saving.current = null
     }
   }, [child, storage, attempt, session?.context])
   function change(patch: Partial<Settings>) {
@@ -83,12 +93,16 @@ export default function Learning({
     warn('')
   }
   async function save() {
+    if (saving.current || !ready) return
+    const controller = new AbortController()
+    saving.current = controller
     lock(true)
     note('')
     warn('')
     try {
       if (session) {
-        const row = await profileFor(session, child, { child, version, settings })
+        const row = await profileFor(session, child, { child, version, settings }, controller.signal)
+        if (controller.signal.aborted) return
         if (!row) throw Error()
         setVersion(row.version)
       } else if (!applyProfile(storage, settings)) {
@@ -97,6 +111,7 @@ export default function Learning({
       }
       note('Настройки сохранены. Они применятся при запуске урока.')
     } catch (e) {
+      if (controller.signal.aborted) return
       if (e === 401 || e === 403) expire?.()
       else
         warn(
@@ -105,7 +120,10 @@ export default function Learning({
             : 'Не удалось сохранить настройки.',
         )
     } finally {
-      lock(false)
+      if (saving.current === controller) {
+        saving.current = null
+        lock(false)
+      }
     }
   }
   return (
@@ -115,7 +133,7 @@ export default function Learning({
       </h2>
       <p>
         {session
-          ? 'Параметры сохраняются в вашем аккаунте для этого ребёнка и школы.'
+          ? 'Параметры сохраняются в вашем аккаунте для этого ребёнка.'
           : 'Параметры сохраняются в этом браузере.'}{' '}
         В классе и дома можно выбрать разные настройки. Голоса выбираются на устройстве в меню паузы.
       </p>

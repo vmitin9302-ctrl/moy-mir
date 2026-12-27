@@ -46,13 +46,14 @@ export function localJournal(action?: Action) {
 // must still offer the task. PostgreSQL makes a repeated result idempotent.
 function queue(profile: SchoolProfile) {
   const key = 'mm:pending:v1:' + profile.preferenceScope
-  let tasks: number[] = []
-  try {
-    const parsed = JSON.parse(localStorage.getItem(key) ?? '[]')
-    if (Array.isArray(parsed)) tasks = parsed.filter((id) => Number.isSafeInteger(id) && id > 0)
-  } catch {}
+  function read(): number[] {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(key) ?? '[]')
+      if (Array.isArray(parsed)) return parsed.filter((id) => Number.isSafeInteger(id) && id > 0)
+    } catch {}
+    return []
+  }
   function save(next: number[]) {
-    tasks = next
     try {
       if (next.length) localStorage.setItem(key, JSON.stringify(next))
       else localStorage.removeItem(key)
@@ -62,9 +63,10 @@ function queue(profile: SchoolProfile) {
     }
   }
   return {
-    tasks,
-    add: (id: number) => save(Array.from(new Set([...tasks, id]))),
-    remove: (id: number) => save(tasks.filter((task) => task !== id)),
+    read,
+    add: (id: number) => save(Array.from(new Set([...read(), id]))),
+    // Another tab may have finished a second assignment during our POST.
+    remove: (id: number) => save(read().filter((task) => task !== id)),
   }
 }
 export function recordCompletion(profile?: SchoolProfile, assignment?: number) {
@@ -75,13 +77,20 @@ export function recordCompletion(profile?: SchoolProfile, assignment?: number) {
     queue(profile).add(assignment)
   )
 }
-export async function syncCompletions(profile: SchoolProfile, context: string, entries: Entry[]) {
+export async function syncCompletions(
+  profile: SchoolProfile,
+  context: string,
+  entries: Entry[],
+  signal?: AbortSignal,
+) {
   if (!context || !profile.preferenceScope || profile.role !== 'parent') return entries
   const q = queue(profile)
-  for (const id of q.tasks) {
+  for (const id of q.read()) {
+    signal?.throwIfAborted()
     const task = entries.find((e) => e.kind === 'task' && e.id === id)
     if (
       !task ||
+      task.cancelled ||
       !profile.children.includes(task.child) ||
       entries.some((e) => e.assignment === id && e.kind === 'result')
     ) {
@@ -90,6 +99,7 @@ export async function syncCompletions(profile: SchoolProfile, context: string, e
     }
     const r = await fetch('/api/journal', {
       method: 'POST',
+      signal,
       headers: {
         'X-Context': context,
         'X-School': String(profile.schoolId),
@@ -103,12 +113,14 @@ export async function syncCompletions(profile: SchoolProfile, context: string, e
         body: 'Домашний урок пройден. Результат сохранён после восстановления связи.',
       }),
     })
+    signal?.throwIfAborted()
     if (r.status === 409) {
       q.remove(id)
       continue
     }
     if (!r.ok) throw Error('sync')
     entries = await r.json()
+    signal?.throwIfAborted()
     q.remove(id)
   }
   return entries

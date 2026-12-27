@@ -3,6 +3,7 @@ import { Camera, Mic, Square, Volume2, BookHeart } from 'lucide-react'
 import type { SchoolSession, Pupil } from '../../packages/contracts'
 import { photoUrl, wave, type PersonalCard } from '../../packages/lesson-engine/personal'
 import { personalCards, photograph, samples } from './cardMedia'
+import { claimVoice } from '../../packages/lesson-engine/voiceBus'
 import './card-editor.css'
 import CardEditorSets from './CardEditorSets'
 
@@ -16,7 +17,16 @@ type Props = {
 }
 type Form = Omit<PersonalCard, 'id' | 'version'> & { id?: number; version?: number }
 const empty: Form = { phrase: '', photo: null, pcm: null }
-export default function CardEditor({ session, pupil, demo, storage, saveDemo, expire }: Props) {
+export default function CardEditor(props: Props) {
+  const { session, storage, pupil } = props
+  return (
+    <Editor
+      key={[storage, session?.context, session?.profile.schoolId, pupil.child].join(':')}
+      {...props}
+    />
+  )
+}
+function Editor({ session, pupil, demo, storage, saveDemo, expire }: Props) {
   const [items, list] = useState<PersonalCard[]>(demo)
   const [form, edit] = useState<Form>(empty)
   const [error, warn] = useState('')
@@ -28,10 +38,22 @@ export default function CardEditor({ session, pupil, demo, storage, saveDemo, ex
   const clock = useRef<number | undefined>(undefined)
   const root = useRef<HTMLElement>(null)
   const active = useRef(true)
+  const request = useRef<AbortController | null>(null)
+  const mic = useRef<symbol | null>(null)
+  const releasePreview = useRef<(() => void) | undefined>(undefined)
+  function silence() {
+    preview.current?.pause()
+    releasePreview.current?.()
+    releasePreview.current = undefined
+  }
   const { phrase, photo, pcm } = form
   const ready = !!phrase.trim() && !busy && !recording
   const preview = useRef<HTMLAudioElement>(null)
   function stop() {
+    if (mic.current) {
+      mic.current = null
+      if (active.current) lock(false)
+    }
     window.clearInterval(clock.current)
     const rec = recorder.current
     if (rec && rec.state !== 'inactive') rec.stop()
@@ -44,27 +66,39 @@ export default function CardEditor({ session, pupil, demo, storage, saveDemo, ex
     const hide = () => {
       if (document.hidden || panel?.open === false) {
         stop()
-        preview.current?.pause()
+        silence()
       }
     }
     panel?.addEventListener('toggle', hide)
     document.addEventListener('visibilitychange', hide)
+    const leave = () => {
+      stop()
+      silence()
+    }
+    window.addEventListener('pagehide', leave)
     return () => {
       active.current = false
-      stop()
+      request.current?.abort()
+      request.current = null
+      leave()
+      window.removeEventListener('pagehide', leave)
       panel?.removeEventListener('toggle', hide)
       document.removeEventListener('visibilitychange', hide)
     }
   }, [])
   async function sync(kind: 'list' | 'save' | 'delete', target: Form = form) {
+    if (request.current || recording || recorder.current) return
     if (
       kind === 'delete' &&
       !confirm('Удалить карточку «' + target.phrase + '» вместе с фото и записью?')
     )
       return
+    const controller = new AbortController()
+    request.current = controller
     lock(true)
     warn('')
     tell('')
+    silence()
     try {
       let rows = items
       if (session)
@@ -72,6 +106,7 @@ export default function CardEditor({ session, pupil, demo, storage, saveDemo, ex
           session,
           pupil.child,
           kind === 'save' ? { kind, ...target } : { kind, id: target.id, version: target.version },
+          controller.signal,
         )
       else {
         rows = items.filter((item) => item.id !== target.id)
@@ -89,14 +124,14 @@ export default function CardEditor({ session, pupil, demo, storage, saveDemo, ex
         }
         saveDemo(rows)
       }
-      if (!active.current) return
+      if (!active.current || controller.signal.aborted) return
       list(rows)
       if (kind !== 'list') {
-        edit(empty)
+        if (kind === 'save' || target.id === form.id) edit(empty)
         tell(kind === 'save' ? 'Карточка сохранена.' : 'Карточка удалена.')
       }
     } catch (e) {
-      if (!active.current) return
+      if (!active.current || controller.signal.aborted) return
       if (e === 401 || e === 403) expire?.()
       else
         warn(
@@ -105,10 +140,14 @@ export default function CardEditor({ session, pupil, demo, storage, saveDemo, ex
             : 'Не удалось обновить карточки. Проверьте файл и соединение.',
         )
     } finally {
-      if (active.current) lock(false)
+      if (request.current === controller) {
+        request.current = null
+        lock(false)
+      }
     }
   }
   async function media(blob: Blob, image: boolean) {
+    silence()
     lock(true)
     warn('')
     tell('')
@@ -126,14 +165,22 @@ export default function CardEditor({ session, pupil, demo, storage, saveDemo, ex
     }
   }
   async function begin() {
+    if (busy || mic.current || recorder.current) return
+    const permission = Symbol()
+    mic.current = permission
     lock(true)
     warn('')
     tell('')
-    preview.current?.pause()
+    silence()
     let stream: MediaStream | undefined
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-      if (!active.current || document.hidden || root.current?.closest('details')?.open === false) {
+      if (
+        !active.current ||
+        permission !== mic.current ||
+        document.hidden ||
+        root.current?.closest('details')?.open === false
+      ) {
         stream.getTracks().forEach((t) => t.stop())
         return
       }
@@ -164,9 +211,15 @@ export default function CardEditor({ session, pupil, demo, storage, saveDemo, ex
       }, 100)
     } catch {
       stream?.getTracks().forEach((t) => t.stop())
-      warn('Микрофон недоступен. Проверьте разрешение или выберите аудиофайл.')
+      if (active.current && mic.current === permission) {
+        recorder.current = null
+        warn('Микрофон недоступен. Проверьте разрешение или выберите аудиофайл.')
+      }
     } finally {
-      lock(false)
+      if (mic.current === permission) {
+        mic.current = null
+        if (active.current) lock(false)
+      }
     }
   }
   return (
@@ -188,6 +241,7 @@ export default function CardEditor({ session, pupil, demo, storage, saveDemo, ex
             Фраза карточки
             <input
               value={phrase}
+              disabled={busy || recording}
               maxLength={80}
               placeholder="Например, я хочу на прогулку"
               onChange={(e) => {
@@ -251,8 +305,28 @@ export default function CardEditor({ session, pupil, demo, storage, saveDemo, ex
                 />
                 {pcm && (
                   <>
-                    <audio ref={preview} controls aria-label="Прослушать запись" src={wave(pcm)} />
-                    <button onClick={() => edit({ ...form, pcm: null })}>Убрать запись</button>
+                    <audio
+                      ref={preview}
+                      controls
+                      aria-label="Прослушать запись"
+                      src={wave(pcm)}
+                      onPlay={(event) => {
+                        const clip = event.currentTarget
+                        releasePreview.current = claimVoice(() => clip.pause())
+                      }}
+                      onPause={() => {
+                        if (preview.current?.paused) releasePreview.current?.()
+                      }}
+                      onEnded={silence}
+                    />
+                    <button
+                      onClick={() => {
+                        silence()
+                        edit({ ...form, pcm: null })
+                      }}
+                    >
+                      Убрать запись
+                    </button>
                   </>
                 )}
               </>
@@ -271,6 +345,7 @@ export default function CardEditor({ session, pupil, demo, storage, saveDemo, ex
             <button
               disabled={busy || recording}
               onClick={() => {
+                silence()
                 edit(empty)
                 warn('')
                 tell('')
@@ -293,6 +368,7 @@ export default function CardEditor({ session, pupil, demo, storage, saveDemo, ex
                   <button
                     disabled={busy || recording}
                     onClick={() => {
+                      silence()
                       edit(item)
                       tell('')
                       warn('')

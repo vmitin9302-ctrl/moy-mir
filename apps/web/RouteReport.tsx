@@ -63,7 +63,7 @@ export default function RouteReport({ goals, school, pupil, close }: Props) {
                     <strong>
                       {result.assessed
                         ? 'Освоено ' + result.completed + ' из ' + result.steps + ' шагов'
-                        : 'Пока нет оценок'}
+                        : 'Пока нет оценок для текущих шагов'}
                     </strong>
                     {result.assessed > 0 && (
                       <progress
@@ -83,17 +83,15 @@ export default function RouteReport({ goals, school, pupil, close }: Props) {
                   </div>
                 </div>
                 <p>
-                  В расчёт входит последняя оценка каждой цели за выбранный период. Цели без оценки
-                  показаны отдельно от подсчёта шагов.
+                  В расчёт входит последняя оценка за период по шагам на дату окончания отчёта. Оценки по
+                  прежним шагам остаются в истории.
                 </p>
                 {result.items.map((item) => (
                   <section key={item.id} className="report-goal">
                     <div className="report-title">
                       <h3>{item.title}</h3>
                       <b>
-                        {item.completed === null
-                          ? 'Без оценки'
-                          : item.completed + ' из ' + item.total}
+                        {item.completed === null ? 'Без оценки' : item.completed + ' из ' + item.total}
                       </b>
                     </div>
                     <small>
@@ -105,11 +103,12 @@ export default function RouteReport({ goals, school, pupil, close }: Props) {
                         <div>
                           <b>
                             {entry.kind === 'review'
-                              ? 'Освоено ' + entry.completed + ' из ' + item.total
+                              ? 'Освоено ' + entry.completed + ' из ' + (entry.total ?? item.total)
                               : 'Наблюдение дома'}
                           </b>
                           <small>
                             {roles[entry.role]} ·{' '}
+                            {(entry.version ?? 1) !== item.version && 'Версия ' + entry.version + ' · '}
                             {new Date(entry.created).toLocaleString('ru-RU', {
                               dateStyle: 'short',
                               timeStyle: 'short',
@@ -132,8 +131,8 @@ export default function RouteReport({ goals, school, pupil, close }: Props) {
         )}
       </div>
       <p className="report-help">
-        Чтобы сохранить PDF, откройте окно печати и выберите «Сохранить как PDF». Отчёт содержит
-        сведения об ученике. Храните файл в защищённом месте.
+        Чтобы сохранить PDF, откройте окно печати и выберите «Сохранить как PDF». Отчёт содержит сведения
+        об ученике. Храните файл в защищённом месте.
       </p>
     </section>
   )

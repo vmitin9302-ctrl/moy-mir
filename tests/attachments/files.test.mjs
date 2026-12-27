@@ -68,6 +68,7 @@ test('Вложения наследуют видимость записи, шк�
       '003_diary',
       '004_mfa',
       '005_family',
+      '006_routes',
       '007_attachments',
       '009_schedule',
       '010_classbook',
@@ -77,6 +78,7 @@ test('Вложения наследуют видимость записи, шк�
       '015_library',
       '016_notifications',
       '017_builder',
+      '025_lifecycle',
     ]) {
       await db.query(
         readFileSync('packages/database/' + file + '.sql', 'utf8')

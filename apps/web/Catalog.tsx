@@ -1,6 +1,6 @@
 import Exchange from './Exchange'
 import { photoUrl, wave } from '../../packages/lesson-engine/personal'
-import { useEffect, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { SchoolSession } from '../../packages/contracts'
 import type { Created, Review } from '../../packages/contracts/builder'
 const names = {
@@ -21,7 +21,16 @@ export default function Catalog({
   const [items, list] = useState<Review[]>([])
   const [busy, lock] = useState(true)
   const [error, warn] = useState('')
-  async function sync(kind?: string, item?: Review, signal?: AbortSignal) {
+  const pending = useRef<AbortController | null>(null)
+  const refreshQueued = useRef(false)
+  async function sync(kind?: string, item?: Review) {
+    if (pending.current) {
+      if (!kind) refreshQueued.current = true
+      return
+    }
+    const controller = new AbortController()
+    pending.current = controller
+    const { signal } = controller
     lock(true)
     warn('')
     try {
@@ -35,20 +44,30 @@ export default function Catalog({
         },
         body: kind ? JSON.stringify({ kind, id: item?.id, version: item?.version }) : undefined,
       })
+      if (signal.aborted) return
       if (r.status === 401 || r.status === 403) return expire()
       if (!r.ok) throw Error()
       const rows = await r.json()
-      if (!signal?.aborted) list(rows)
+      if (!signal.aborted) list(rows)
     } catch {
-      if (!signal?.aborted) warn('Не удалось обновить список. Проверьте подключение и версию урока.')
+      if (!signal.aborted) warn('Не удалось обновить список. Проверьте подключение и версию урока.')
     } finally {
-      if (!signal?.aborted) lock(false)
+      if (pending.current === controller) {
+        pending.current = null
+        if (refreshQueued.current) {
+          refreshQueued.current = false
+          void sync()
+        } else lock(false)
+      }
     }
   }
-  useEffect(() => {
-    const abort = new AbortController()
-    void sync(undefined, undefined, abort.signal)
-    return () => abort.abort()
+  useLayoutEffect(() => {
+    void sync()
+    return () => {
+      pending.current?.abort()
+      pending.current = null
+      refreshQueued.current = false
+    }
   }, [session.context])
   return (
     <section className="lesson-catalog">

@@ -18,7 +18,7 @@ function History({ session, lesson, expire, restored }: Props) {
   const request = useRef<AbortController | null>(null)
   useEffect(() => () => request.current?.abort(), [])
   async function load(source?: number) {
-    if (busy) return
+    if (request.current) return
     if (
       source &&
       !confirm(
@@ -47,15 +47,20 @@ function History({ session, lesson, expire, restored }: Props) {
             : { id: lesson.id },
         ),
       })
+      if (abort.signal.aborted) return
       if (r.status === 401 || r.status === 403) return expire()
       if (!r.ok) throw Error()
       const data = await r.json()
+      if (abort.signal.aborted) return
       if (source) restored(data)
       else set(data)
     } catch {
       if (!abort.signal.aborted) warn('Не удалось открыть версию. Обновите список уроков.')
     } finally {
-      if (!abort.signal.aborted) lock(false)
+      if (request.current === abort) {
+        request.current = null
+        if (!abort.signal.aborted) lock(false)
+      }
     }
   }
   return (

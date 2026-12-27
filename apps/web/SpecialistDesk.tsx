@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react'
 import { BookOpen, ClipboardCheck, FileText, RefreshCw, ShieldCheck, X } from 'lucide-react'
 import type { Pupil, SchoolSession } from '../../packages/contracts'
 import {
@@ -13,6 +13,13 @@ import {
 } from '../../packages/contracts/specialist'
 import {
   difficulties,
+  assistance,
+  defaultPractice,
+  responses,
+  responseGuides,
+  paces,
+  paceGuides,
+  type Practice,
   statuses,
   type Plan,
   type SupportAction,
@@ -62,7 +69,9 @@ export function useSupport({ session, pupil, expire }: Props) {
       if (reply.status === 401 || reply.status === 403) return expire()
       if (reply.status === 409)
         return setError(
-          'Состояние изменилось или упражнение уже назначено на эту цель. Обновите список и проверьте решение эксперта.',
+          command.kind === 'complete'
+            ? 'Назначение, допуск или шаги цели изменились. Обновите список и ещё раз проверьте освоенные шаги.'
+            : 'Состояние изменилось или упражнение уже назначено на эту цель. Обновите список и проверьте решение эксперта.',
         )
       if (reply.status === 400) return setError('Проверьте выбранный материал, даты и заполненные поля.')
       if (!reply.ok) throw Error()
@@ -95,16 +104,44 @@ export function useSupport({ session, pupil, expire }: Props) {
 }
 type Support = ReturnType<typeof useSupport>
 
+function instructions(item: Exercise, mode: Practice['assistance']) {
+  switch (mode) {
+    case 'solo':
+      return 'Дайте время для самостоятельного ответа. Не подсказывайте без просьбы.'
+    case 'visual':
+      return item.hint
+    case 'model':
+      return item.model + ' Затем предложите попробовать в своём темпе.'
+    case 'together':
+      return item.together
+  }
+}
+function PracticeSummary({ item, choice }: { item: Exercise; choice: Practice }) {
+  return (
+    <div className="practice-summary">
+      <strong>{assistance[choice.assistance]}</strong>
+      <p>{item.solo}</p>
+      <p>{instructions(item, choice.assistance)}</p>
+      <b>Ответ · {responses[choice.response]}</b>
+      <p>{responseGuides[choice.response]}</p>
+      <b>Темп · {paces[choice.pace]}</b>
+      <p>{paceGuides[choice.pace]}</p>
+    </div>
+  )
+}
+
 export function Guide({
   item,
   approved = false,
   home = false,
   difficulty = 'standard',
+  practice,
 }: {
   item: Exercise
   approved?: boolean
   home?: boolean
   difficulty?: Difficulty
+  practice?: Practice
 }) {
   return (
     <div className="support-guide">
@@ -119,8 +156,27 @@ export function Guide({
         <dd>{item.goal}</dd>
         <dt>Подготовьте</dt>
         <dd>{item.materials}</dd>
-        <dt>{home ? 'Дома' : 'Как провести'}</dt>
-        <dd>{home ? item.family : item.focus}</dd>
+        <dt>Как провести</dt>
+        <dd>{item.focus}</dd>
+        {practice ? (
+          <>
+            <dt>Как договорились заниматься</dt>
+            <dd>
+              <PracticeSummary item={item} choice={practice} />
+            </dd>
+          </>
+        ) : (
+          <>
+            <dt>Задание для ребёнка</dt>
+            <dd>{item.solo}</dd>
+            {(Object.keys(assistance) as Practice['assistance'][]).map((mode) => (
+              <Fragment key={mode}>
+                <dt>{assistance[mode]}</dt>
+                <dd>{instructions(item, mode)}</dd>
+              </Fragment>
+            ))}
+          </>
+        )}
         {(!home || difficulty === 'easy') && (
           <>
             <dt>Как упростить</dt>
@@ -133,20 +189,15 @@ export function Guide({
             <dd>{item.stretch}</dd>
           </>
         )}
-        <dt>Подсказка</dt>
-        <dd>{item.hint}</dd>
         <dt>Что отметить</dt>
         <dd>{item.record}</dd>
-        {!home && (
-          <>
-            <dt>Дома</dt>
-            <dd>{item.family}</dd>
-          </>
-        )}
+        <dt>{home ? 'Вариант с домашними материалами' : 'Дома'}</dt>
+        <dd>{item.family}</dd>
       </dl>
       <small>
-        Принимайте ответ взглядом, жестом или карточкой. Можно отказаться, остановиться или попросить
-        перерыв.
+        Для подсказки подготовьте рисунок или отметку, для показа можно взять другой знакомый пример.
+        Если действие неудобно, взрослый выполнит его по указанию ребёнка. Способ ответа можно менять.
+        Принимайте отказ и просьбу о перерыве, не считайте молчание согласием.
       </small>
     </div>
   )
@@ -296,6 +347,7 @@ export function Assign({ pupil, item, support }: { pupil: Pupil; item: Exercise;
   const { state, busy, send, reviews } = support
   const [goal, select] = useState('')
   const [level, pick] = useState<Difficulty>('standard')
+  const [practice, adapt] = useState<Practice>(defaultPractice)
   const review = reviews.get(item.id)
   const now = new Date(),
     end = new Date()
@@ -312,6 +364,7 @@ export function Assign({ pupil, item, support }: { pupil: Pupil; item: Exercise;
         edition: state.edition,
         review: review.id,
         difficulty: level,
+        practice,
         goal: goal ? Number(goal) : null,
         ...(!goal ? { start: String(form.get('start')), end: String(form.get('end')) } : {}),
       },
@@ -339,6 +392,55 @@ export function Assign({ pupil, item, support }: { pupil: Pupil; item: Exercise;
             </select>
           </label>
           <p>{level === 'easy' ? item.easy : level === 'stretch' ? item.stretch : item.family}</p>
+          <fieldset className="practice-options" disabled={busy}>
+            <legend>Как заниматься · {pupil.name}</legend>
+            <label>
+              Способ выполнения
+              <select
+                value={practice.assistance}
+                onChange={(e) =>
+                  adapt({ ...practice, assistance: e.target.value as Practice['assistance'] })
+                }
+              >
+                {Object.entries(assistance).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Как ребёнку удобно ответить
+              <select
+                value={practice.response}
+                onChange={(e) =>
+                  adapt({ ...practice, response: e.target.value as Practice['response'] })
+                }
+              >
+                {Object.entries(responses).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Темп занятия
+              <select
+                value={practice.pace}
+                onChange={(e) => adapt({ ...practice, pace: e.target.value as Practice['pace'] })}
+              >
+                {Object.entries(paces).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div aria-live="polite">
+              <PracticeSummary item={item} choice={practice} />
+            </div>
+          </fieldset>
           <label>
             Цель маршрута
             <select value={goal} onChange={(e) => select(e.target.value)}>
@@ -377,14 +479,14 @@ export function Assign({ pupil, item, support }: { pupil: Pupil; item: Exercise;
                 </label>
               </div>
               <small>
-                Цель «{item.goal}». Три шага — выбрать способ ответа, попробовать действие, обсудить
-                результат.
+                Цель «{item.goal}». Сначала договоритесь о способе ответа. Попробуйте выполнить задание.
+                В конце обсудите результат.
               </small>
             </>
           )}
           <small>
-            Цель, задание, ответ семьи и итог будут видны участникам маршрута. Личное наблюдение
-            останется у вас.
+            Цель, задание, способ выполнения, ответ семьи и итог будут видны участникам маршрута. Личное
+            наблюдение останется у вас.
           </small>
           <button disabled={busy} className="primary">
             Назначить в маршрут
@@ -431,11 +533,15 @@ function PlanRow({
   const item = exercises.get(plan.exercise)?.item
   const current = reviews.get(plan.exercise)
   const approved = !!item && !!current?.approved && current.id === plan.review
+  const practice =
+    plan.assistance && plan.response && plan.pace
+      ? { assistance: plan.assistance, response: plan.response, pace: plan.pace }
+      : undefined
   const active = plan.state === 'assigned' || plan.state === 'reported'
   const answer = parent && plan.state === 'assigned'
   function action(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    if (!state || busy || !approved) return
+    if (!state || busy || !approved || !goal) return
     const data = new FormData(e.currentTarget)
     const args = {
       child: pupil.child,
@@ -447,7 +553,12 @@ function PlanRow({
     void send(
       answer
         ? { ...args, kind: 'report' }
-        : { ...args, kind: 'complete', completed: Number(data.get('completed')) },
+        : {
+            ...args,
+            kind: 'complete',
+            completed: Number(data.get('completed')),
+            expectedGoalVersion: goal.version,
+          },
       answer ? 'Ответ добавлен в маршрут.' : 'Итог сохранён в маршруте.',
     )
   }
@@ -466,7 +577,7 @@ function PlanRow({
         Цель · {goal?.title} · {goal?.start} — {goal?.end}
       </p>
       {item && approved && plan.state !== 'cancelled' && (
-        <Guide item={item} approved home={parent} difficulty={plan.difficulty} />
+        <Guide item={item} approved home={parent} difficulty={plan.difficulty} practice={practice} />
       )}
       {!approved && active && (
         <p>
@@ -476,12 +587,12 @@ function PlanRow({
       )}
       {plan.feedback && <p>Ответ семьи · {plan.feedback}</p>}
       {plan.result && <p>Итог специалиста · {plan.result}</p>}
-      {active && approved && (answer || plan.mine) && (
+      {active && approved && goal && (answer || plan.mine) && (
         <form onSubmit={action}>
           {!parent && (
             <label>
               Освоено шагов цели
-              <select required defaultValue="" name="completed">
+              <select key={goal.version} required defaultValue="" name="completed">
                 <option value="" disabled>
                   Выберите число шагов
                 </option>
@@ -667,6 +778,15 @@ export function Report({
                 support.reviews.get(p.exercise)?.id !== p.review
                   ? 'Приостановлено'
                   : statuses[p.state]}
+                {p.assistance &&
+                  p.response &&
+                  p.pace &&
+                  ' · ' +
+                    assistance[p.assistance] +
+                    ' · ' +
+                    responses[p.response] +
+                    ' · ' +
+                    paces[p.pace]}
                 {p.result ? ' · ' + p.result : ''}
               </p>
             ))}

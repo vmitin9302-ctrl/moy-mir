@@ -615,10 +615,12 @@ const scenes: Record<Picture['id'], ReactNode> = {
   ),
   'food-7': (
     <>
-      <rect x="4" y="27" width="40" height="12" rx="4" fill={gold} />
-      <path d="M5 27Q4 15 19 19Q23 10 30 16Q42 10 43 25Q38 31 31 27L21 34L13 27Z" fill="#8dcc63" />
-      <path d="M6 21Q9 6 24 7T42 21Z" fill="#ef9152" />
-      <path d="M11 16Q24 8 36 16" stroke={cream} fill="none" />
+      <path d="M4 18Q0 6 14 6H34Q48 6 44 18L41 22V40H7V22Z" fill="#db8b37" />
+      <rect x="9" y="11" width="30" height="25" rx="4" fill="#ffdf8d" stroke="none" />
+      <circle cx="18" cy="20" r="9" fill="#f8775b" />
+      <path d="M15 17L17 18M21 21L22 23" stroke={cream} />
+      <circle cx="29" cy="26" r="9" fill="#8dcc63" />
+      <path d="M27 23v2M31 26v2M26 29h1" stroke={cream} />
     </>
   ),
   'food-8': (
@@ -785,12 +787,10 @@ const scenes: Record<Picture['id'], ReactNode> = {
   ),
   'school-1': (
     <>
-      <path d="M5 18H43V42H5Z" fill={gold} />
-      <path d="M14 42V14L24 5 34 14V42Z" fill={cream} />
-      <path d="M20 42V31H28V42M9 23V26M9 31V34M39 23V26M39 31V34" fill={blue} />
-      <circle cx="24" cy="19" r="6" fill="white" />
-      <path d="M24 16V19H27" fill="none" />
-      <path d="M9 16L24 3 39 16" fill="none" strokeWidth="3" />
+      <rect x="5" y="4" width="38" height="22" rx="2" fill="#228370" />
+      <path d="M11 20L17 10L23 20Z M28 12H37M28 17H34" fill="none" stroke="white" />
+      <path d="M5 36V44M19 36V44M29 36V44M43 36V44" />
+      <path d="M2 36L5 30H19L22 36Z M26 36L29 30H43L46 36Z" fill={gold} />
     </>
   ),
   'school-2': (
@@ -1454,8 +1454,11 @@ const scenes: Record<Picture['id'], ReactNode> = {
   ),
   'health-3': (
     <>
-      {child(teal, 'translate(1 -3) scale(.98)', true)}
-      {pain(24, 35, 0.9)}
+      <path d="M13 44V36L9 37L5 32L14 21L19 20H29L34 21L43 32L39 37L35 36V44Z" fill={teal} />
+      {child(teal, 'translate(8 -1) scale(.67)', true)}
+      <path d="M15 26H33V34H15Z" stroke="none" fill={teal} />
+      <path d="M9 37L16 32M39 37L32 32" />
+      {pain(24, 37, 0.74)}
     </>
   ),
   'health-4': (
@@ -1500,8 +1503,8 @@ const scenes: Record<Picture['id'], ReactNode> = {
   ),
   'health-11': (
     <>
-      {glyph(Armchair, blue)}
-      {pain(37, 25, 0.79)}
+      {glyph(Armchair, blue, 37, 1, 9)}
+      {face('worry', 'translate(20 0) scale(.56)')}
     </>
   ),
   'health-12': (

@@ -7,7 +7,7 @@ import { articulation, timedWord } from '../character-system/expression'
 import { library } from '../../content/lessons/library'
 import { stories } from '../../content/lessons/stories'
 import { firstLine, promptLine } from '../../content/lessons/lessonLines'
-import { vocabulary } from '../contracts/communication'
+import { composedPhrases, vocabulary } from '../contracts/communication'
 import { arrangement, fresh, possible, tap, complete } from './pilot'
 import index from '../../art/narration/index.json'
 
@@ -61,6 +61,15 @@ it('все 200 общих карточек и быстрые просьбы до
     'Нет',
   ])
     expect(clipsFor(text)?.[0][0]).toBe('voice-urgent')
+})
+
+it('во всех 72 сочетаниях конструктора доступна целая фраза для офлайн-прослушивания', () => {
+  expect(new Set(composedPhrases).size).toBe(72)
+  for (const phrase of composedPhrases) {
+    const clips = clipsFor(phrase)
+    expect(clips, phrase).toHaveLength(1)
+    expect(clips?.[0][0], phrase).toMatch(/^voice-(cards-|urgent$)/)
+  }
 })
 
 describe('учебная озвучка', () => {

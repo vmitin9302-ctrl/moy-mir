@@ -20,7 +20,12 @@ function valid(a: ScheduleAction) {
     keys.push('id', 'version')
   }
   if (a.kind === 'create') {
-    keys.push('children', 'count', 'interval')
+    keys.push('children', 'expectedClass', 'count', 'interval')
+    if (
+      a.expectedClass !== undefined &&
+      (typeof a.expectedClass !== 'string' || !a.expectedClass.trim() || a.expectedClass.length > 100)
+    )
+      return false
     if (
       a.children !== undefined &&
       (!Array.isArray(a.children) ||
@@ -34,8 +39,17 @@ function valid(a: ScheduleAction) {
     if (a.interval !== undefined && ![1, 2].includes(a.interval)) return false
   }
   if (a.kind === 'edit' || a.kind === 'cancel') {
-    keys.push('following')
+    keys.push('following', 'followingVersions')
     if (a.following !== undefined && typeof a.following !== 'boolean') return false
+    if (
+      a.followingVersions !== undefined &&
+      (!a.following ||
+        !Array.isArray(a.followingVersions) ||
+        a.followingVersions.length > 15 ||
+        !a.followingVersions.every((l) => l && positive(l.id) && positive(l.version)) ||
+        new Set(a.followingVersions.map((l) => l.id)).size !== a.followingVersions.length)
+    )
+      return false
   }
   if (a.kind === 'create' || a.kind === 'edit') {
     keys.push('subject')
@@ -98,9 +112,12 @@ async function save(c: PoolClient, user: Identity, a: ScheduleAction) {
     if (!pupils.every((p) => user.children.includes(p))) return 403
     await lockPupils(c, user.school, pupils)
     const classes = await c.query(
-      'SELECT class_id FROM pupils WHERE school=$1 AND child=ANY($2::integer[]) AND NOT archived FOR SHARE',
+      `SELECT p.class_id,g.name FROM pupils p JOIN classes g ON g.id=p.class_id AND g.school=p.school
+       WHERE p.school=$1 AND p.child=ANY($2::integer[]) AND NOT p.archived AND NOT g.archived
+       ORDER BY p.child FOR SHARE OF p,g`,
       [user.school, pupils],
     )
+    if (a.expectedClass !== undefined && classes.rows.some((r) => r.name !== a.expectedClass)) return 409
     if (classes.rowCount !== pupils.length || new Set(classes.rows.map((r) => r.class_id)).size !== 1)
       return 403
     if (lessonDates(a.date, a.count ?? 1, a.interval ?? 1, []).length !== (a.count ?? 1)) return 400
@@ -157,7 +174,7 @@ async function save(c: PoolClient, user: Identity, a: ScheduleAction) {
     } else {
       const targets = (
         await c.query(
-          `SELECT id,child,ordinal,group_size,mark,grade,feedback FROM scheduled_lessons
+          `SELECT id,child,ordinal,group_size,mark,grade,feedback,version FROM scheduled_lessons
         WHERE school=$1 AND author=$2 AND series=$3 AND ordinal BETWEEN $4 AND $5 AND NOT cancelled
         ORDER BY ordinal,child FOR UPDATE`,
           [user.school, user.id, row.series, row.ordinal, a.following ? 16 : row.ordinal],
@@ -167,6 +184,14 @@ async function save(c: PoolClient, user: Identity, a: ScheduleAction) {
       const sizes = new Map<number, number>()
       for (const t of targets) sizes.set(t.ordinal, 1 + (sizes.get(t.ordinal) ?? 0))
       if (!targets.length || targets.some((t) => sizes.get(t.ordinal) !== t.group_size)) return 403
+      // A second tab can change a later occurrence without updating the first.
+      // The snapshot checks revisions only. Targets still come from the database.
+      if (a.followingVersions) {
+        const expected = new Map(a.followingVersions.map((l) => [l.id, l.version]))
+        const later = targets.filter((t) => t.child === a.child && t.ordinal > row.ordinal)
+        if (expected.size !== later.length || later.some((t) => expected.get(t.id) !== t.version))
+          return 409
+      }
       if (targets.some((t) => t.mark || t.grade || t.feedback)) return 409
       const ids = targets.map((t) => t.id)
       await lockPupils(c, user.school, [...new Set<number>(targets.map((t) => t.child))])

@@ -11,7 +11,7 @@ export type SchoolActions = {
   session: SchoolSession
   logout: () => Promise<void>
   account: () => void
-  expire: () => void
+  expire: (context?: string) => void
   refresh: (session: SchoolSession) => void
 }
 const titles = {
@@ -60,6 +60,13 @@ function PasswordFields() {
 
 export function School({ children }: { children: (actions: SchoolActions) => ReactNode }) {
   const [session, setSession] = useState<SchoolSession>()
+  const active = useRef<string | undefined>(undefined)
+  const authenticatingNow = useRef(false)
+  const [leaving, setLeaving] = useState(false)
+  function adopt(next?: SchoolSession) {
+    active.current = next?.context
+    setSession(next)
+  }
   const [challenge, challengeTo] = useState<{ ticket: string; uri?: string; secret?: string }>()
   const [mode, setMode] = useState<Mode>('login')
   const [restoring, restore] = useState(true)
@@ -80,8 +87,10 @@ export function School({ children }: { children: (actions: SchoolActions) => Rea
           cache: 'no-store',
           signal: controller.signal,
         })
-        if (response.ok) setSession(await response.json())
-        else if (![401, 403].includes(response.status)) throw Error()
+        if (response.ok) {
+          const next = await response.json()
+          if (!controller.signal.aborted) adopt(next)
+        } else if (![401, 403].includes(response.status)) throw Error()
       } catch {
         if (!controller.signal.aborted) setError('Не удалось проверить сеанс. Попробуйте войти снова.')
       } finally {
@@ -99,9 +108,11 @@ export function School({ children }: { children: (actions: SchoolActions) => Rea
     setError('')
   }
 
-  function expire() {
+  function expire(expected = session?.context) {
+    // A late denial or timer from an old session cannot expire a newer login.
+    if (active.current !== expected) return
     lock(true)
-    setSession(undefined)
+    adopt()
     retry(undefined)
     reset()
   }
@@ -135,26 +146,30 @@ export function School({ children }: { children: (actions: SchoolActions) => Rea
   }
 
   async function logout(endpoint: 'logout' | 'logout-all' = 'logout') {
-    if (pending) return
+    if (authenticatingNow.current || active.current !== session?.context) return
+    authenticatingNow.current = true
+    setLeaving(true)
     wait(true)
     try {
       const response = await post(endpoint, {})
       if (response.status === 401 || response.status === 403) return expire()
       if (response.status !== 200) throw Error()
       retry(undefined)
-      setSession(undefined)
+      adopt()
       reset()
     } catch {
       retry(endpoint)
       reset()
     } finally {
+      authenticatingNow.current = false
+      setLeaving(false)
       wait(false)
     }
   }
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    if (pending) return
+    if (authenticatingNow.current) return
     const form = e.currentTarget
     const fields = new FormData(form)
     const field = (name: string) => String(fields.get(name) ?? '')
@@ -165,6 +180,7 @@ export function School({ children }: { children: (actions: SchoolActions) => Rea
       setError('Пароли не совпадают. Проверьте оба поля.')
       return
     }
+    authenticatingNow.current = true
     wait(true)
     try {
       const response = challenge
@@ -184,6 +200,7 @@ export function School({ children }: { children: (actions: SchoolActions) => Rea
               })
       if (response.status === 202) {
         const challengeData = await response.json()
+        if (!form.isConnected) return
         form.reset()
         challengeTo(challengeData)
         return
@@ -202,20 +219,21 @@ export function School({ children }: { children: (actions: SchoolActions) => Rea
       const next: SchoolSession = await response.json()
       if (!form.isConnected) return
       form.reset()
-      setSession(next)
+      adopt(next)
       if (changing) setChanged(true)
       else reset()
     } catch {
       setError('Не удалось подключиться к школе. Проверьте соединение и попробуйте ещё раз.')
     } finally {
+      authenticatingNow.current = false
       wait(false)
     }
   }
 
-  if (restoring)
+  if (restoring || leaving)
     return (
       <main className="mm gate" role="status">
-        Проверяем сеанс…
+        {leaving ? 'Завершаем сеанс…' : 'Проверяем сеанс…'}
       </main>
     )
   if (expired || failedExit)
@@ -302,7 +320,9 @@ export function School({ children }: { children: (actions: SchoolActions) => Rea
       <>
         {children({
           session,
-          refresh: setSession,
+          refresh: (next) => {
+            if (active.current === session.context && !authenticatingNow.current) adopt(next)
+          },
           logout: () => logout(),
           account: () => reset('change'),
           expire,
@@ -377,14 +397,14 @@ export function School({ children }: { children: (actions: SchoolActions) => Rea
           <img width="43" src="/mark.svg" alt="" />
           Мой мир
         </strong>
-        <span className="badge">Тестовая школа</span>
+        <span className="badge">1 класс</span>
       </header>
       <div className="school-card">
         <section className="school-welcome">
           <WelcomeArt />
           <span className="over">Школа и дом</span>
           <strong>Учимся вместе</strong>
-          <p>Уроки, домашние задания и дневник в одном месте.</p>
+          <p>Уроки, домашние задания и дневник для первого класса.</p>
         </section>
         <section className="school-fields">
           {!authenticating && (
@@ -394,6 +414,7 @@ export function School({ children }: { children: (actions: SchoolActions) => Rea
             </button>
           )}
           <h1>{titles[mode]}</h1>
+          {authenticating && <p>Родителям нужны логин и пароль от учителя.</p>}
           {!authenticating && (
             <p>
               {mode === 'reset'

@@ -54,6 +54,7 @@ function Journal({ session, pupil, expire }: Props) {
   const [now, setNow] = useState(Date.now)
   const [editing, edit] = useState<ScheduledLesson>()
   const dialog = useRef<HTMLDialogElement>(null)
+  const pending = useRef<AbortController | null>(null)
   const assigned = profile.pupils.filter(
     (p) => profile.children.includes(p.child) && (!family || p.child === pupil.child),
   )
@@ -84,7 +85,11 @@ function Journal({ session, pupil, expire }: Props) {
     edit(lesson)
   }
 
-  async function sync(action?: ScheduleAction, signal?: AbortSignal) {
+  async function sync(action?: ScheduleAction) {
+    if (pending.current) return
+    const controller = new AbortController()
+    pending.current = controller
+    const { signal } = controller
     lock(true)
     warn('')
     notify('')
@@ -100,7 +105,7 @@ function Journal({ session, pupil, expire }: Props) {
         cache: 'no-store',
         body: action && JSON.stringify(action),
       })
-      if (signal?.aborted) return
+      if (signal.aborted) return
       if ([401, 403].includes(response.status)) return expire()
       if (response.status === 409) {
         warn('Запись изменилась или занятие ещё не началось. Обновите журнал и проверьте данные.')
@@ -112,7 +117,7 @@ function Journal({ session, pupil, expire }: Props) {
       }
       if (!response.ok) throw Error()
       const incoming: ScheduledLesson[] = await response.json()
-      if (signal?.aborted) return
+      if (signal.aborted) return
       const permitted = new Set(assigned.map((p) => p.child))
       setList(
         incoming
@@ -129,18 +134,19 @@ function Journal({ session, pupil, expire }: Props) {
         notify(action.grade || action.feedback ? 'Оценка сохранена.' : 'Результат удалён.')
       if (action?.kind === 'attendance') notify('Посещаемость сохранена.')
     } catch {
-      if (!signal?.aborted) warn('Не удалось получить журнал. Проверьте соединение и обновите данные.')
+      if (!signal.aborted) warn('Не удалось получить журнал. Проверьте соединение и обновите данные.')
     } finally {
-      if (!signal?.aborted) lock(false)
+      if (pending.current === controller) pending.current = null
+      if (!signal.aborted) lock(false)
     }
   }
 
   useEffect(() => {
-    const controller = new AbortController()
-    void sync(undefined, controller.signal)
+    void sync()
     const timer = window.setInterval(() => setNow(Date.now()), 10000)
     return () => {
-      controller.abort()
+      pending.current?.abort()
+      pending.current = null
       window.clearInterval(timer)
     }
   }, [])

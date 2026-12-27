@@ -6,15 +6,26 @@ export async function personalCards(
   session: SchoolSession,
   child: number,
   action?: object,
+  signal?: AbortSignal,
 ): Promise<PersonalCard[]> {
-  if (action) return cardCommand(session, child, action)
-  const pack: { items: PersonalCard[]; selection: Selection } = await cardCommand(session, child, {
-    kind: 'pack',
-  })
+  if (action) return cardCommand(session, child, action, signal)
+  const pack: { items: PersonalCard[]; selection: Selection } = await cardCommand(
+    session,
+    child,
+    {
+      kind: 'pack',
+    },
+    signal,
+  )
   packagedSets.set(pack.items, pack.selection.groups)
   return pack.items
 }
-export async function cardCommand<T>(session: SchoolSession, child: number, action: object): Promise<T> {
+export async function cardCommand<T>(
+  session: SchoolSession,
+  child: number,
+  action: object,
+  signal?: AbortSignal,
+): Promise<T> {
   const r = await fetch('/api/cards', {
     method: 'POST',
     headers: {
@@ -23,6 +34,7 @@ export async function cardCommand<T>(session: SchoolSession, child: number, acti
       'Content-Type': 'application/json',
     },
     cache: 'no-store',
+    signal,
     body: JSON.stringify({ ...action, child }),
   })
   if (!r.ok) throw r.status

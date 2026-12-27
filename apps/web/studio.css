@@ -473,23 +473,6 @@ main.mm:not(.gate, .mfa-page, .school-access) {
   color: #00675f;
   background: #e1f4ee;
 }
-.mm .family-bar {
-  margin: 8px 0;
-  gap: 8px 20px;
-}
-.mm .family-bar > label {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 16px;
-  flex-wrap: wrap;
-}
-.mm .family-bar > label select {
-  width: auto;
-  min-height: 44px;
-  margin: 0;
-}
-.mm .family-bar summary,
 .mm .demo-preferences summary {
   font-size: 16px;
   padding: 10px 15px;
@@ -992,8 +975,7 @@ main.mm:not(.gate, .mfa-page, .school-access) {
   .mm .sections button svg {
     width: 16px;
   }
-  .mm .demo-preferences summary,
-  .mm .family-bar summary {
+  .mm .demo-preferences summary {
     font-size: 15px;
     padding: 10px;
     min-height: 44px;
@@ -1089,13 +1071,6 @@ main.mm:not(.gate, .mfa-page, .school-access) {
 }
 .mm .sp-log li {
   border-inline-start: 4px solid #1b897e;
-}
-.mm .family-bar select {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.mm .family-bar label {
-  max-width: 100%;
 }
 @media (min-width: 741px) {
   .mm .sections {

@@ -6,6 +6,8 @@ import {
   essential,
   findCards,
   groupNames,
+  phraseActions,
+  phraseStarts,
   vocabulary,
   type Picture,
 } from '../contracts/communication'
@@ -23,7 +25,6 @@ import {
   Puzzle,
   Gamepad2,
   Footprints,
-  Wind,
   TreePine,
   Star,
   Undo2,
@@ -127,17 +128,20 @@ export const topics: typeof groups = [
       ['поесть', Utensils],
       ['отдохнуть', Bed],
       ['выйти на улицу', TreePine],
-      ['подышать', Wind],
+      ['побыть в тишине', VolumeX],
       ['пойти домой', House],
     ],
   },
 ]
-const starts: Card[] = [
-  ['Я хочу', Smile],
-  ['Давай', Users],
-  ['Помоги мне', HandHelping],
-  ['Я не хочу', ThumbsDown],
-]
+const starts: Card[] = phraseStarts.map((line, i) => [line, [Smile, Users, HandHelping, ThumbsDown][i]])
+const forms = new Map<string, (typeof phraseActions)[number]>(phraseActions.map((row) => [row[0], row]))
+const composed = new Map<string, Card>()
+for (const topic of topics) {
+  for (const card of topic.cards) {
+    const actions = forms.get(card[0])!
+    phraseStarts.forEach((start, i) => composed.set(start + ' ' + actions[i], card))
+  }
+}
 type Props = { rate?: number; volume?: number; voice?: string; onOpen?: () => void }
 type Mode = 'personal' | 'quick' | 'build' | 'saved' | 'dictionary' | 'sets'
 const cardByText = new Map<string, Picture>(vocabulary.map((card) => [card.text, card]))
@@ -307,8 +311,9 @@ function Cards({ rate = 0.9, volume = 0.7, voice = '', onOpen, storage }: Props 
     const recording = personal.find((c) => c.id === cardId)?.pcm
     const prepared =
       cardId === null &&
-      mode !== 'build' &&
-      (cardByText.has(message) || message === 'Да' || message === 'Ещё')
+      (mode === 'build' && composed.has(message)
+        ? 'composition'
+        : cardByText.has(message) || composed.has(message) || message === 'Да' || message === 'Ещё')
     say(audio && speak ? message : '', prepared, recording)
   }
 
@@ -345,7 +350,10 @@ function Cards({ rate = 0.9, volume = 0.7, voice = '', onOpen, storage }: Props 
       <div>
         {cards.map(([message, Icon]) => {
           const action = mode === 'build' && !prefix
-          const result = action ? start + ' ' + message : message
+          const column = phraseStarts.findIndex((s) => s === start)
+          const label = action && column >= 0 ? forms.get(message)![column] : message
+          const result = action ? start + ' ' + label : message
+          const picture = cardByText.get(action ? 'Я хочу ' + message : message)
           return (
             <button
               key={message}
@@ -356,12 +364,8 @@ function Cards({ rate = 0.9, volume = 0.7, voice = '', onOpen, storage }: Props 
                 select(result, !prefix)
               }}
             >
-              {cardByText.has(message) ? (
-                <AACPicture card={cardByText.get(message)!} />
-              ) : (
-                <Icon aria-hidden="true" />
-              )}
-              {message}
+              {picture ? <AACPicture card={picture} /> : <Icon aria-hidden="true" />}
+              {label}
             </button>
           )
         })}
@@ -652,12 +656,13 @@ function Cards({ rate = 0.9, volume = 0.7, voice = '', onOpen, storage }: Props 
               <div>
                 {favorites.map(({ phrase: text, cardId }) => {
                   const card = personal.find((item) => item.id === cardId)
-                  const picture = cardByText.get(text)
+                  const action = composed.get(text)
+                  const picture =
+                    cardByText.get(text) ?? (action && cardByText.get('Я хочу ' + action[0]))
                   const Icon =
-                    groups
-                      .concat(topics)
-                      .flatMap((g) => g.cards)
-                      .find(([value]) => text === value || text.endsWith(' ' + value))?.[1] ?? Star
+                    action?.[1] ??
+                    groups.flatMap((g) => g.cards).find(([value]) => text === value)?.[1] ??
+                    Star
                   return (
                     <button
                       type="button"

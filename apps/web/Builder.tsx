@@ -336,6 +336,7 @@ export default function Builder({ changedDraft, session, select, expire }: Props
   }
   async function sync(kind: 'load' | 'save' | 'delete', item?: Created) {
     if (pending.current || mediaBusy) return
+    if (kind === 'save' && item && !dirty) return
     if (kind === 'save' && !ready()) return
     if (kind === 'delete' && !confirm('Удалить урок «' + item?.title + '» из личной библиотеки?')) return
     const controller = new AbortController()
@@ -751,7 +752,11 @@ export default function Builder({ changedDraft, session, select, expire }: Props
                 Сохранить копию
               </button>
             )}
-            <button className="primary" disabled={mediaBusy} onClick={() => void sync('save', editing)}>
+            <button
+              className="primary"
+              disabled={mediaBusy || (!!editing && !dirty)}
+              onClick={() => void sync('save', editing)}
+            >
               <Save size={18} />
               Сохранить урок
             </button>
