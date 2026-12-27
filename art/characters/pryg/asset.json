@@ -1,7 +1,7 @@
 {
   "id": "pryg",
   "name": "Прыг",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "author": "Мой мир",
   "license": "NOASSERTION",
   "animations": [
@@ -23,13 +23,13 @@
     "think",
     "wave"
   ],
-  "bytes": 919736,
+  "bytes": 958168,
   "dependencies": [],
   "quality": [
     "standard",
     "quiet"
   ],
-  "triangles": 24512,
+  "triangles": 24990,
   "bones": 25,
   "preview": [
     "front.png",

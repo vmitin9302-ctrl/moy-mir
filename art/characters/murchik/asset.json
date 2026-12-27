@@ -1,7 +1,7 @@
 {
   "id": "murchik",
   "name": "Мурчик",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "author": "Мой мир",
   "license": "NOASSERTION",
   "animations": [
@@ -23,13 +23,13 @@
     "think",
     "wave"
   ],
-  "bytes": 924452,
+  "bytes": 959896,
   "dependencies": [],
   "quality": [
     "standard",
     "quiet"
   ],
-  "triangles": 24284,
+  "triangles": 24622,
   "bones": 27,
   "preview": [
     "front.png",

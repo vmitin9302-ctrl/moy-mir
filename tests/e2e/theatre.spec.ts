@@ -49,10 +49,52 @@ test('Театр · два персонажа, пауза, выбор кадра
   expect(errors).toEqual([])
 })
 
+test('Сценки десяти героев, перемотка и прерывание на середине жеста', async ({ page }) => {
+  test.setTimeout(160000)
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text())
+  })
+  await openTheatre(page)
+  const controls = page.locator('.theatre-controls')
+  const slider = page.getByRole('slider', { name: 'Кадр движения' })
+  const cast = page.locator('.theatre-cast button')
+  await expect(cast).toHaveCount(10)
+  for (const actor of await cast.all()) {
+    await actor.click()
+    await expect(page.locator('.theatre-canvas[data-ready=true]')).toBeVisible({ timeout: 20000 })
+    await button(page, 'Сценка').click()
+    await expect(slider).toHaveAttribute('max', '240')
+    await expect.poll(async () => Number(await slider.inputValue())).toBeGreaterThan(3)
+    await button(page, 'Пауза').click()
+    const paused = await slider.inputValue()
+    await page.waitForTimeout(100)
+    await expect(slider).toHaveValue(paused)
+    for (const t of [119, 192, 73, 239]) {
+      await slider.evaluate((el, t) => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, t)
+        el.dispatchEvent(new Event('input', { bubbles: true }))
+      }, t)
+      await expect(slider).toHaveValue(String(t))
+    }
+    await button(page, 'Продолжить').click()
+    await expect(button(page, 'Повторить')).toBeVisible()
+    await button(page, 'Повторить').click()
+    await button(page, 'Удивление').click()
+    await expect(slider).toHaveAttribute('max', '48')
+    await expect(controls.getByRole('status')).toHaveText('Удивление')
+    await button(page, 'Сбросить').click()
+    await expect(slider).toBeDisabled()
+  }
+  expect(errors).toEqual([])
+})
+
 test('Театр · все 169 поз в спокойном режиме', async ({ page }) => {
   test.setTimeout(150000)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await openTheatre(page)
+  await expect(button(page, 'Сценка')).toHaveCount(0)
   for (const [hero, total] of [
     ['Лучик', 23],
     ['Тоша', 10],

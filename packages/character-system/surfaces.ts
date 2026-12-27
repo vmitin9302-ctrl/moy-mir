@@ -1,3 +1,4 @@
+import { groom } from './pile'
 import type { GuideId } from './guideData'
 import * as T from 'three'
 
@@ -53,7 +54,7 @@ const fibers = `
  }`
 
 function textile(mat: T.MeshStandardMaterial, woven: boolean) {
-  mat.customProgramCacheKey = () => (woven ? 'woven-v1' : 'plush-v1')
+  mat.customProgramCacheKey = () => (woven ? 'woven-v2' : 'plush-v2')
   mat.roughness = woven ? 0.71 : 0.855
   mat.metalness = 0
   mat.onBeforeCompile = (shader) => {
@@ -73,15 +74,15 @@ function textile(mat: T.MeshStandardMaterial, woven: boolean) {
        woven
          ? `
       float stitch=sin(vCloth.x*206.0+vCloth.y*86.0)*sin(vCloth.y*198.0-vCloth.x*94.0);
-      outgoingLight*=1.0+nap*(.075*stitch+.12*fleck(vCloth*64.));
+      outgoingLight*=1.0+nap*(.128*stitch+.124*fleck(vCloth*64.));
       outgoingLight+=vec3(.08,.25,.235)*edge*sheen;
      `
          : `
       vec3 direction=vec3(vCloth.x-.35*vCloth.y*vCloth.x,vCloth.y,vCloth.z);
       float strands=fleck(direction*vec3(68.,18.,64.));
       float fuzz=fleck(direction*vec3(128.,40.,121.));
-      outgoingLight*=1.0+nap*(.265*strands+.135*fuzz)+.053*fleck(vCloth*10.);
-      outgoingLight+=(diffuseColor.rgb*.32+vec3(.54,.347,.20))*edge*sheen*(.89+nap*strands*.67);
+      outgoingLight*=1.0+nap*(.31*strands+.146*fuzz)+.075*fleck(vCloth*10.);
+      outgoingLight+=(diffuseColor.rgb*.41+vec3(.73,.423,.248))*edge*sheen*(.96+nap*strands*.83);
      `
      }
      #include <opaque_fragment>
@@ -89,7 +90,7 @@ function textile(mat: T.MeshStandardMaterial, woven: boolean) {
       )
   }
 }
-export function finishActor(group: T.Group, fox: boolean, id?: GuideId) {
+export function finishActor(group: T.Group, fox: boolean, id?: GuideId, detail = true) {
   group.traverse((node) => {
     if (!(node instanceof T.Mesh)) return
     for (const mat of [node.material].flat()) {
@@ -104,10 +105,32 @@ export function finishActor(group: T.Group, fox: boolean, id?: GuideId) {
         textile(mat, ['0cb6a4', 'ec6961', '5887c5', '9579ce'].includes(mat.name))
       if (fox && ['f97824', 'fff0ce', '74392b', 'ad5027', '0cb6a4'].includes(mat.name))
         textile(mat, mat.name === '0cb6a4')
-      if (mat.name === '22213c') mat.roughness = 0.153
-      if (!fox && (!id || id === 'tosha' || id === 'bip') && mat.name === '0cb6a4') mat.roughness = 0.27
+      if (mat.name === '22213c') mat.roughness = 0.24
+      if (mat.name === 'fffdfa') mat.roughness = 0.32
+      if (id === 'bip' || (!fox && !id) || id === 'tosha') {
+        if (['0cb6a4', '79cddc', '234563', 'fffbef', 'ffbd32', 'c8eff6'].includes(mat.name)) {
+          mat.roughness = 0.26
+          mat.metalness = 0.13
+          mat.customProgramCacheKey = () => 'enamel-cab'
+          mat.onBeforeCompile = (shader) => {
+            shader.fragmentShader = shader.fragmentShader.replace(
+              '#include <opaque_fragment>',
+              `
+              vec3 sky = reflect(-geometryViewDir,normal);
+              float strip = smoothstep(.39,.47,sky.y) * (1.-smoothstep(.64,.76,sky.y));
+              float rim = pow(1.-clamp(dot(normal,geometryViewDir),0.,1.),3.);
+              outgoingLight += vec3(.208,.279,.311)*strip*smoothstep(.25,.79,sky.z) + rim*vec3(.48,.34,.21);
+              #include <opaque_fragment>
+            `,
+            )
+          }
+        }
+        if (['ffeca4', '49ccec', 'ffdb65', 'fca53c'].includes(mat.name))
+          mat.emissive.copy(mat.color).multiplyScalar(0.44)
+      }
     }
   })
+  if (detail) groom(group, id ?? (fox ? 'luchik' : 'tosha'))
 }
 
 // Use object coordinates on the lathed fruit to avoid a seam on its back.

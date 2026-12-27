@@ -1,5 +1,26 @@
 # Подготовка моделей
 
+## Герои версии 0.18.0
+
+[Проверка движений](docs/GRAPHICS_3D.md) относится к текущим моделям. Файлы `build.py` и `ensemble.py` задают геометрию и базовые движения, [acting.py](tools/blender/acting.py) задаёт темп, подготовку жестов и движение отдельных частей тела. Ворс создаётся на стороне Three.js в [pile.ts](packages/character-system/pile.ts) и следует за скелетом. Его нет в исходном GLB.
+
+Для полного обновления выполните генерацию через `build.py` и настройте валидатор, как описано в разделе «Сборка в Windows». Затем выполните команды из корня проекта. Рендер обложки берёт модели из сохранённых файлов Blender.
+
+~~~powershell
+node tools/blender/validate.cjs
+node tools/blender/pack.mjs
+node tools/blender/motion.mjs
+node tools/blender/contact.mjs
+blender -b --factory-startup --python-exit-code 1 -P tools/blender/inspect_cast.py
+blender -b --factory-startup --python-exit-code 1 -P tools/blender/cover.py -- 1640 18
+pnpm build
+pnpm art:posters
+pnpm build
+pnpm test
+~~~
+
+Для одного героя добавьте в конец команды генерации, например, `-- sonya`. Ключ `--glb-only` пропускает сохранение исходников и ракурсов. После предварительного просмотра выполните полную генерацию изменённых персонажей и повторите проверки. В сборку должны попасть согласованные GLB, версии для браузера, ракурсы для спокойного режима и обложка.
+
 ## Технический пилот
 
 [Десять героев](docs/CHARACTERS_PILOT.md) поставляются с редактируемыми исходниками. Генератор дополнительных персонажей — `tools/blender/ensemble.py`. Проверка экспортов включает `node tools/blender/motion.mjs` и `node tools/blender/contact.mjs`. Обложка рендерится в Blender Cycles через `blender -b --factory-startup --python tools/blender/cover.py -- 1640 16`. После упаковки GLB выполните `pnpm art:posters` при установленном Chrome. Сценарий повторно рендерит статические виды всех 12 миров с горизонтальной и вертикальной камерами, а также 70 предметов. Повторите `pnpm build` после обновления ресурсов.

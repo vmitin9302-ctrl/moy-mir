@@ -12,7 +12,13 @@ const available = MeshoptDecoder.supported
       () => false,
     )
   : Promise.resolve(false)
-export function loadActor(url: string, render: (asset: GLTF) => void, fail: () => void, id?: GuideId) {
+export function loadActor(
+  url: string,
+  render: (asset: GLTF) => void,
+  fail: () => void,
+  id?: GuideId,
+  detail = true,
+) {
   void available.then((ready) => {
     if (!ready) {
       fail()
@@ -21,7 +27,7 @@ export function loadActor(url: string, render: (asset: GLTF) => void, fail: () =
     new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(
       url,
       (asset) => {
-        finishActor(asset.scene, url === luchik, id)
+        finishActor(asset.scene, url === luchik, id, detail)
         render(asset)
       },
       undefined,

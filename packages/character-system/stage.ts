@@ -106,6 +106,8 @@ export function mount(
       () => {
         if (!disposed) failure()
       },
+      undefined,
+      !lite,
     )
   }
   const harvests: ReturnType<typeof fruit>[] = []

@@ -74,7 +74,7 @@ async function check(id, name, clips) {
   const meta = {
     id,
     name,
-    version: '0.17.0',
+    version: '0.18.0',
     author: 'Мой мир',
     license: 'NOASSERTION',
     animations: clips,

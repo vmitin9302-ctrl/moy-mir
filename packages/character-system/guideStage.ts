@@ -3,6 +3,7 @@ import { loadGuide, bindGuide, type GuideId } from './cast'
 import type { GuideProps } from './Guide'
 import { makeMotion, type Signals } from './performance'
 import { lightRig } from './garden'
+import { cadence } from './cadence'
 
 export function mountGuide(
   host: HTMLElement,
@@ -77,11 +78,12 @@ export function mountGuide(
   host.append(canvas)
   canvas.addEventListener('webglcontextlost', fail)
   resize()
+  const due = cadence(read().gentle ? 30 : 60)
   function tick(now: number) {
     if (!alive || !player) return
     const { paused, gesture = 'idle', speaking, speechWord, gentle } = read()
     if (document.hidden || paused) then = now
-    else if (now - then >= 32) {
+    else if (due(now)) {
       const dt = Math.min(0.08, (now - then) * 0.001)
       then = now
       signals.speaking = speaking ? (cab ? 'tractor' : 'fox') : null

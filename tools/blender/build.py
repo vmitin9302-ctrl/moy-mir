@@ -179,29 +179,64 @@ def jewel_eye(x,y,z,r,s,tint):
     base=len(vertices)
     # The pupil, limbal ring and stroma share a single curved surface.
     palette=rgb(tint)
-    pupil=rgb('201831')
+    pupil=rgb('1b1026')
     for row,(size,depth,level) in enumerate([
-        (.81,.069,0),(.832,.099,0),(.796,.125,0),(.734,.133,.77),
-        (.627,.144,1),(.535,.149,.74),(.512,.15,0),(.302,.157,0),(.093,.16,0)
+        (.826,.069,0),(.872,.099,0),(.857,.123,0),(.798,.132,.54),
+        (.72,.144,1),(.636,.15,.86),(.604,.152,0),(.359,.159,0),(.084,.16,0)
     ]):
         ring=[]
         for col in range(30):
             a=tau*col/30
-            ring.append(Vector((x+r*(size*cos(a)-s*.052),y-depth,z+r*(1.116*size*sin(a)+.042*(1-row/8)))))
-            lit=(.63-.47*sin(a))*(1+.123*cos(14*a))
+            ring.append(Vector((x+r*(size*cos(a)-s*.046),y-depth,z+r*(1.102*size*sin(a)+.064*(1-row/8)))))
+            lit=(.69-.6*sin(a))*(1+.177*cos(13*a))
             color=pupil.lerp(palette,level*lit)
-            if row>5: color=pupil.lerp(rgb('422641'),max(0,-sin(a))*.51)
+            if row>5: color=pupil.lerp(rgb('452245'),max(0,-sin(a))*.49)
             paint[base+row*30+col]=color
         rings.append(ring)
     loft(rings,white,'gaze')
-    for dx,dz,scale in [(-.26,.357,.235),(.285,-.138,.101),(.042,.557,.062)]:
+    for dx,dz,scale in [(-.277,.344,.266),(.341,-.259,.115),(.131,.499,.073)]:
         rad=r*scale
-        oval((x+dx*r,y-.157,z+dz*r),(rad,min(.014,rad),rad*1.05),white,'gaze',n=12 if scale>.2 else 8)
+        oval((x+dx*r,y-.159,z+dz*r),(rad,min(.014,rad),rad*1.05),white,'gaze',n=12 if scale>.2 else 8)
+
+
+def smile(skull,sy,sz,w):
+    # One continuous mouth. Skin the upper lip to the muzzle, bend the lower
+    # lip into the jaw and let the two corners pull both edges into a smile.
+    # The tongue is painted directly into the inside of the lower lip.
+    inside,lip,tongue,light=map(rgb,('30162b','5d2533','f46577','ffada0'))
+    rows=[(1,.028),(.97,-.001),(.76,-.004),(.52,-.003),(.37,-.004),
+          (.17,-.005),(.08,-.004),(.025,-.002),(0,.009),(.12,.047),(.78,.047)]
+    count=32
+    rings=[]
+    for i in range(count+1):
+        u=2*i/count-1
+        top=.023+(.33*w-.014)*u*u
+        bottom=-.014+(.33*w)*u**4
+        middle=(top+bottom)*.5
+        taper=sqrt(1-.987*u**8)
+        ring=[]
+        for j,(v,depth) in enumerate(rows):
+            zz=middle+taper*((bottom+(top-bottom)*v)-middle)
+            y=sy+.014*u*u+depth
+            ring.append(Vector((u*w,y,sz+zz)))
+            color=inside.lerp(lip,abs(v-.68))
+            if 3<=j<=5:
+                amount=max(0,min(1,(.74-abs(u))*6))*(.21 if j==3 else .99)
+                color=color.lerp(tongue.lerp(light,.44 if j==4 else 0),amount)
+            paint[len(vertices)+i*len(rows)+j]=color
+        rings.append(ring)
+    def weight(v):
+        u=abs(v.x)/w
+        corner=min(1,u**1.83)
+        hinge=max(0,min(1,(sz+.012-v.z)/.019))
+        return {skull:(1-corner)*(1-hinge),'jaw':(1-corner)*hinge,
+                'corner1' if v.x>0 else 'corner-1':corner}
+    loft(rings,white,weight)
 
 
 def face(fox, eyes=None, mouth=None, lid_color=None, iris=None):
     skull='head' if fox else 'body'
-    spacing,y,z,r=eyes or ((.354,-.604,2.316,.198) if fox else (.31,-.345,1.975,.173))
+    spacing,y,z,r=eyes or ((.356,-.604,2.315,.207) if fox else (.312,-.345,1.976,.187))
     surface=BVHTree.FromPolygons(vertices,polygons)
     bones={'eyes':((0,y,z),skull),'gaze':((0,y-.1,z),skull),
            'lid_upper':((0,y,z),skull),'lid_lower':((0,y,z),skull)}
@@ -210,7 +245,7 @@ def face(fox, eyes=None, mouth=None, lid_color=None, iris=None):
         brow=f'brow{s}'
         bz=z+1.495*r+(.054 if name=='sonya' else .008)
         bones[brow]=((x,y,bz),skull)
-        oval((x,y+.004,z),(r*1.06,.109,r*1.225),cocoa if fox else dark,'eyes',n=24)
+        oval((x,y+.004,z),(r*1.054,.109,r*1.192),cocoa if fox else dark,'eyes',n=24)
         oval((x,y-.016,z-.003),(r,.106,r*1.15),white,skull,n=24)
         jewel_eye(x,y,z,r,s,iris or ('e2873a' if fox else '429c94'))
         # Two spherical caps pivot about the eyeball. The pupil, whites
@@ -228,28 +263,21 @@ def face(fox, eyes=None, mouth=None, lid_color=None, iris=None):
             if side<0: faces=[tuple(reversed(f)) for f in faces]
             add(verts,faces,lid_color or (orange if fox else cream),lid)
             if side>0:
-                sweep([(*point(i,start),.005+.014*sin(i*pi/16)) for i in range(17)],ink,lid,n=8)
+                sweep([(*point(i,start),.004+.019*sin(i*pi/16)**.7) for i in range(17)],ink,lid,n=8)
         # Project the brow ridge onto the individual forehead. Leave a deep root for raised poses.
         path=[]
-        for dx,dz,h in curve([(-.116,0,.005),(-.078,.017,.028),(-.01,.027,.032),
-                              (.067,.012,.023),(.117,-.017,.004)],2):
+        for dx,dz,h in curve([(-.119,-.005,.009),(-.08,.019,.033),(-.015,.031,.038),
+                              (.074,.009,.029),(.141,-.031,.003)],2):
             bx=x+s*dx
             hit=surface.ray_cast(Vector((bx,-3,bz+dz)),Vector((0,1,0)))[0]
             by=hit.y if hit else y
             path.append((bx,by+.025,bz+dz,h))
         sweep(path,ink if name in ('bip','ponya','tosha') else cocoa,brow,2.2,n=10)
-    sy,sz,w=mouth or ((-.821,1.897,.163) if fox else (-1.43,1.113,.237))
+    sy,sz,w=mouth or ((-.821,1.893,.189) if fox else (-1.43,1.113,.259))
     bones['jaw']=((0,sy,sz+.009),skull)
     for s in [-1,1]:
-        bones[f'corner{s}']=((s*w,sy,sz+.37*w),skull)
-    def smile_weight(v):
-        return blend(skull,'corner1' if v.x>0 else 'corner-1',(abs(v.x)/w)**1.7)
-    sweep([(u*w,sy+.013*u*u,sz+.37*w*u*u,.016+.005*u*u) for u in (i/10 for i in range(-10,11))],
-          ink,smile_weight,.93,10)
-    for s in (-1,1):
-        oval((s*w,sy+.013,sz+.37*w),(.021,.018,.022),ink,f'corner{s}',n=8)
-    oval((0,sy+.005,sz+.009),(.49*w,.017,.012),ink,'jaw',taper=-.16,n=18)
-    oval((0,sy-.009,sz+.003),(.287*w,.004,.0033),peach,'jaw',n=12)
+        bones[f'corner{s}']=((s*w,sy,sz+.29*w),skull)
+    smile(skull,sy,sz,w)
     return bones
 
 
@@ -309,9 +337,9 @@ def fox():
             sweep([(s*.404,-.236,1.94,.18*k),(s*.667,-.278,z-.06,.23*k),
                    (s*.81,-.248,z-.056,.157*k),(s*x,-.155,z+.083,.009)],cream,'head',1.37)
         oval((s*.365,-.445,1.928),(.494,.286,.311),cream,'head',-s*.245,n=26)
-        oval((s*.573,-.681,1.988),(.122,.042,.053),peach,'head',-s*.17)
+        oval((s*.573,-.681,1.988),(.138,.042,.064),peach,'head',-s*.17)
         for i in range(3):
-            oval((s*(.515+.047*i),-.716+.005*i,2.001+.021*(i%2)),(.015,.016,.015),cream,'head',n=10)
+            oval((s*(.515+.047*i),-.716+.005*i,2.001+.021*(i%2)),(.017,.016,.017),cream,'head',n=8)
         oval((s*.441,-.009,1.207),(.145,.148,.159),orange,'chest',n=12)
         # Lagged elbow deformation across a single bent sleeve.
         sweep([(s*.445,0,1.298,.08),(s*.527,-.009,1.19,.162),(s*.63,-.031,1.019,.159),
@@ -341,10 +369,10 @@ def fox():
                    (x+s*.021,-.485,z-.076-.013*cos(j),.007)],dark,'scarf',.9,7)
     for k in range(3):
         x=.14-.144*k
-        sweep([(x-.1,-.239,2.802,.126),(x,-.194,2.953,.129),
-               (x+.103,-.113,3.051-.063*k,.074),(x+.248,-.08,3.117-.078*k,.009)],orange,'head',1.2)
-    oval((0,-.627,1.961),(.344,.19,.24),cream,'head',n=26)
-    oval((0,-.822,2.079),(.133,.082,.086),ink,'head',taper=-.26,n=24)
+        sweep([(x-.1,-.239,2.825,.144),(x,-.316,2.97,.146),
+               (x+.122,-.263,3.095-.072*k,.09),(x+.299,-.166,3.148-.09*k,.008)],orange,'head',1.2)
+    oval((0,-.627,1.961),(.362,.19,.24),cream,'head',n=26)
+    oval((0,-.822,2.079),(.14,.082,.089),ink,'head',taper=-.26,n=24)
     oval((-.029,-.902,2.111),(.046,.007,.014),white,'head',n=12)
     enamel_star(.355,-.639,1.359,.069,cream,'scarf')
     stitch([(x,-.559+.9*x*x,1.425-.12*x) for x in [i*.082 for i in range(-5,4)]],cream,'chest')
@@ -442,6 +470,11 @@ def tractor():
         for j in [-1,0,1]:
             oval((s*(.509+.04*j),-1.441,1.067+.011*cos(j*2)),(.009,.007,.009),cream,n=8)
         box((s*.66,-1.506,.762),(.064,.034,.032),gold,.022,steps=2)
+    # Narrow sun visor and inset crest echo the hero's wheels.
+    box((0,-.453,2.448),(.633,.177,.044),gold,.039,steps=3)
+    box((0,-.547,2.423),(.624,.084,.024),dark,.022,steps=2)
+    oval((0,-.518,2.547),(.136,.046,.129),teal,n=16)
+    enamel_star(0,-.567,2.549,.096,cream,'body')
     enamel_star(0,-1.421,1.431,.083,gold,'body')
     for z,w,h,c in [(1.701,.082,.341,steel),(1.55,.111,.115,dark),
                     (2.008,.112,.093,dark),(2.098,.145,.055,gold)]:
@@ -498,8 +531,8 @@ def velvet(geo):
                 if distance is not None: blocked+=(1-distance/.198)**1.45
             x,y,z=vertex.co
             warm=1-max(0,min(1,(z-.18)/2.92))
-            factor=(1-.49*blocked/32)*(.946+.054*normal.z)
-            tint=(factor,factor*(1-.044*warm),factor*(1-.073*warm))
+            factor=(1-.69*blocked/32)*(.926+.074*normal.z)
+            tint=tuple(a*b for a,b in zip(tint,(factor,factor*(1-.043*warm),factor*(1-.058*warm))))
         colors.data[i].color=(*tint,1)
 
 
@@ -752,6 +785,7 @@ def render(scene, path, frame, angle):
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import ensemble
+import acting
 api = SimpleNamespace(**globals())
 for name in ['luchik','tosha',*ensemble.PROFILES]:
     if '--' in sys.argv and name not in sys.argv[sys.argv.index('--')+1:] and sys.argv[sys.argv.index('--')+1:]!=['--glb-only']:
@@ -767,6 +801,7 @@ for name in ['luchik','tosha',*ensemble.PROFILES]:
     vertices, polygons, weights, colors, surfaces, paint = [], [], {}, [], [], {}
     arm = rig(ensemble.build(api,name) if name in ensemble.PROFILES else fox() if name=='luchik' else tractor())
     clips=ensemble.actions(api,name) if name in ensemble.PROFILES else library(name=='luchik')
+    acting.direct(name,clips)
     for clip,channels in clips.items():
         animate(arm,clip,channels)
     for bone in arm.pose.bones:

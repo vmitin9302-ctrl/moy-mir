@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { bindGuide, guideIds, guideNames, guidePics, gestureNames, type GuideGesture } from './cast'
 import { makeMotion, type Signals } from './performance'
+import { finishActor } from './surfaces'
 import { AnimationMixer, Box3, LoopOnce, SkinnedMesh, Vector3 } from 'three'
 
 describe('Десять героев уроков', () => {
@@ -52,8 +53,7 @@ describe('Десять героев уроков', () => {
         if (clip.name === 'drive')
           for (const axis of ['steer_l', 'steer_r', 'trailer'])
             expect(Math.abs(scene.getObjectByName(axis)!.rotation.y)).toBeLessThan(0.00001)
-        for (const [i, foot] of feet.entries())
-          contact[i].push(foot.getWorldPosition(new Vector3()))
+        for (const [i, foot] of feet.entries()) contact[i].push(foot.getWorldPosition(new Vector3()))
         distance = Math.max(distance, gaze.position.distanceTo(origin))
       }
       expect(Number.isFinite(distance)).toBe(true)
@@ -72,6 +72,57 @@ describe('Десять героев уроков', () => {
     }
     mixer.uncacheRoot(scene)
   })
+  it.each(guideIds)(
+    '%s — мех следует за костью, а речь управляет губами даже при улыбке',
+    async (id) => {
+      const file = await readFile(
+        new URL('../../art/characters/' + id + '/' + id + '.web.glb', import.meta.url),
+      )
+      const { scene, animations } = await new GLTFLoader()
+        .setMeshoptDecoder(MeshoptDecoder)
+        .parseAsync(Uint8Array.from(file).buffer, '')
+      finishActor(scene, id === 'luchik', id, false)
+      expect(scene.getObjectByName('Pile')).toBeUndefined()
+      finishActor(scene, id === 'luchik', id)
+      const cab = id === 'tosha'
+      const coat = scene.getObjectByName('Pile') as SkinnedMesh | undefined
+      expect(Boolean(coat)).toBe(!cab && id !== 'bip')
+      let root = -1
+      if (coat) {
+        const indices = coat.geometry.attributes.skinIndex
+        expect(indices.count % 3).toBe(0)
+        root = Array.from({ length: indices.count / 3 }, (_, i) => 3 * i).find(
+          (i) => coat.skeleton.bones[indices.getX(i)].name === 'head',
+        )!
+        expect(root).toBeGreaterThanOrEqual(0)
+        expect(indices.getX(root)).toBe(indices.getX(root + 2))
+      }
+      const player = bindGuide(scene, animations, id)
+      const jaw = scene.getObjectByName('jaw')!
+      const state: Signals = { scene: 0, fox: 0, tractor: 0, paused: false }
+      const clock = makeMotion(state)
+      const tip = () => coat?.getVertexPosition(root + 2, new Vector3())!
+      scene.updateMatrixWorld(true)
+      const initial = tip()
+      for (let i = 0; i < 54; i++) player.apply(clock.step(state, 1 / 60), 'happy')
+      scene.updateMatrixWorld(true)
+      if (coat) expect(tip().distanceTo(initial)).toBeGreaterThan(0.01)
+      expect(jaw.scale.y).toBeGreaterThan(2)
+      const line: Signals = {
+        ...state,
+        speaking: cab ? 'tractor' : 'fox',
+        speechWord: { index: 0, text: 'М', mediaTime: () => 0 },
+      }
+      for (let i = 0; i < 22; i++) player.apply(clock.step(line, 1 / 60), 'happy')
+      expect(jaw.scale.y).toBeCloseTo(1, 4)
+      const pose = clock.sample()
+      const closed = jaw.scale.y
+      for (let i = 0; i < 18; i++) player.apply(pose, 'happy')
+      expect(jaw.scale.y).toBe(closed)
+      player.stop()
+    },
+  )
+
   it.each(guideIds)('%s — загрузка, смена жестов, пауза и реакция на речь', async (id) => {
     const bytes = await readFile(
       new URL('../../art/characters/' + id + '/' + id + '.web.glb', import.meta.url),
@@ -96,8 +147,7 @@ describe('Десять героев уроков', () => {
       for (let i = 0; i < 43; i++) {
         const pose = motion.step(input, 1 / 48)
         player.apply(pose, gesture)
-        if (gesture === 'wave')
-          seen = Math.max(seen, Math.abs(bone(cab ? 'pipe' : 'arm1').rotation.z))
+        if (gesture === 'wave') seen = Math.max(seen, Math.abs(bone(cab ? 'pipe' : 'arm1').rotation.z))
       }
       const pose = motion.sample()
       player.apply(pose, gesture)

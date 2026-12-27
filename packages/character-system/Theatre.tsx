@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ChevronLeft, ChevronRight, Pause, Play, RotateCcw, Star } from 'lucide-react'
+import { ArrowLeft, ChevronLeft, ChevronRight, Clapperboard, Pause, Play, RotateCcw } from 'lucide-react'
 import * as T from 'three'
 import { loadGuide, guideIds, guidePics, guideNames, type GuideId as Actor } from './cast'
 import { lightRig, studio } from './garden'
+import { paintCurtain, rostrum } from './proscenium'
+import { cadence } from './cadence'
 import './theatre.css'
 import AAC, { Help } from '../lesson-engine/AAC'
-import type { Preferences } from '../lesson-engine/preferences'
+import { qualityLevel, type Preferences } from '../lesson-engine/preferences'
 
 const labels = {
   wave: 'Привет',
@@ -34,6 +36,19 @@ const labels = {
   give_hint: 'Подсказка',
 }
 type Clip = keyof typeof labels
+type Selection = Clip | 'show'
+const shows: Record<Actor, Clip[]> = {
+  luchik: ['wave', 'look_right', 'surprise', 'clap', 'goodbye'],
+  tosha: ['wave', 'look_left', 'surprise', 'happy', 'smile'],
+  sonya: ['wave', 'think', 'point_left', 'smile', 'goodbye'],
+  plyusha: ['wave', 'look_left', 'surprise', 'happy', 'goodbye'],
+  pryg: ['wave', 'point_right', 'look_left', 'celebrate', 'goodbye'],
+  bip: ['wave', 'look_left', 'look_right', 'surprise', 'happy'],
+  murchik: ['wave', 'think', 'give_hint', 'celebrate', 'goodbye'],
+  shurshik: ['wave', 'point_down', 'surprise', 'smile', 'goodbye'],
+  iskorka: ['wave', 'look_right', 'point_left', 'happy', 'goodbye'],
+  ponya: ['wave', 'give_hint', 'think', 'smile', 'goodbye'],
+}
 const other: [string, Clip[]][] = [
   ['Жесты', ['wave', 'celebrate', 'goodbye', 'give_hint', 'point_left', 'point_right', 'point_down']],
   [
@@ -74,9 +89,18 @@ const gallery = import.meta.glob<string>('../../art/characters/*/*.png', {
   query: '?url',
   import: 'default',
 })
-type Player = { sample: (clip: Clip | null, t: number) => void; rotate: (dir: number) => void }
+type Player = {
+  sample: (clip: Clip | null, t: number, transition?: boolean, wink?: number) => void
+  rotate: (dir: number) => void
+}
 
-function stage(host: HTMLElement, actor: Actor, ready: (p: Player) => void, fail: () => void) {
+function stage(
+  host: HTMLElement,
+  actor: Actor,
+  low: boolean,
+  ready: (p: Player) => void,
+  fail: () => void,
+) {
   const canvas = document.createElement('canvas')
   const gl = canvas.getContext('webgl2', {
     alpha: true,
@@ -94,7 +118,7 @@ function stage(host: HTMLElement, actor: Actor, ready: (p: Player) => void, fail
   const camera = new T.OrthographicCamera(-4, 4, 3, -3, 0.1, 60)
   const fox = actor !== 'tosha',
     center = fox ? 1.61 : 1.2
-  camera.position.set(0, center + 4, 20)
+  camera.position.set(0, center + 3.36, 20)
   camera.lookAt(0, center, 0)
   const factory = studio(false, true)
   const pivot = new T.Group(),
@@ -104,6 +128,8 @@ function stage(host: HTMLElement, actor: Actor, ready: (p: Player) => void, fail
   const shade = factory.batch(pivot)
   if (fox) {
     shade.shadow(-0.1, 0, 1.29, 1.08)
+    shade.shadow(0.23, -0.25, 1.01, 0.76)
+    shade.shadow(0.61, -0.54, 0.98, 0.69)
     for (const side of [-1, 1]) shade.shadow(0.265 * side, 0.096, 0.395, 0.48)
   } else {
     shade.shadow(0, 0, 1.69, 1.72)
@@ -111,21 +137,14 @@ function stage(host: HTMLElement, actor: Actor, ready: (p: Player) => void, fail
     for (const side of [-1, 1])
       for (const z of [-1.82, -0.619 + 0.84, 0.851 + 0.84]) shade.shadow(side * 0.87, z, 0.42, 0.55)
   }
-  const cleanup = [lightRig(scene, renderer, false), shade.finish()]
-  const radius = fox ? 1.998 : 3.13
-  const platform = new T.CylinderGeometry(radius, radius, 1, 96)
-  for (const [y, h, color] of [
-    [-0.051, 0.1, 0xffe2a1],
-    [-0.13, 0.06, 0xffb248],
-    [-0.209, 0.1, 0x138889],
-  ]) {
-    const mat = new T.MeshStandardMaterial({ color })
-    const layer = new T.Mesh(platform, mat)
-    layer.position.y = y
-    layer.scale.y = h
-    scene.add(layer)
-    cleanup.push(() => mat.dispose())
-  }
+  const backdrop = document.createElement('canvas')
+  backdrop.className = 'theatre-sky'
+  host.before(backdrop)
+  const cleanup = [
+    lightRig(scene, renderer, !low, 4.8),
+    shade.finish(),
+    rostrum(scene, fox ? 1.998 : 3.13),
+  ]
   const track = factory.batch(marks)
   const step = fox ? 0.42 : 0.58
   for (const side of [-1, 1])
@@ -150,13 +169,14 @@ function stage(host: HTMLElement, actor: Actor, ready: (p: Player) => void, fail
   function size() {
     const w = Math.max(1, host.clientWidth),
       h = Math.max(1, host.clientHeight)
-    const height = Math.max(fox ? 4.66 : 4.42, ((fox ? 4.55 : 6.84) * h) / w)
+    paintCurtain(backdrop, w, h)
+    const height = Math.max(fox ? 4.56 : 4.34, ((fox ? 4.25 : 6.68) * h) / w)
     camera.left = (-height * w) / h / 2
     camera.right = -camera.left
     camera.top = height / 2
     camera.bottom = -camera.top
     camera.updateProjectionMatrix()
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65, 1540 / w, 1250 / h))
+    renderer.setPixelRatio(Math.min(devicePixelRatio, low ? 1 : 1.65, (low ? 1050 : 1540) / w, 1250 / h))
     renderer.setSize(w, h, false)
     draw()
   }
@@ -183,20 +203,53 @@ function stage(host: HTMLElement, actor: Actor, ready: (p: Player) => void, fail
         return
       }
       cleanup.push(dispose)
+      model.traverse((node) => {
+        if (node instanceof T.SkinnedMesh && node.name !== 'Pile') node.castShadow = true
+      })
       model.position.z = fox ? 0 : 0.84
       pivot.add(model)
       let selected: Clip | null = null,
         angle = 0,
         action: T.AnimationAction | undefined
-      const home = fox ? 0.21 : -0.65
+      // A held pose bridges two clips even if the second one only animates
+      // the face. Discard it after the handover, so seeking is exact.
+      let bridge: T.AnimationAction | undefined
+      function releaseBridge() {
+        if (!bridge) return
+        bridge.stop()
+        mixer.uncacheClip(bridge.getClip())
+        bridge = undefined
+      }
+      function hold() {
+        const tracks: T.KeyframeTrack[] = []
+        model.traverse((bone) => {
+          if (!(bone instanceof T.Bone)) return
+          tracks.push(
+            new T.QuaternionKeyframeTrack(bone.name + '.quaternion', [0], bone.quaternion.toArray()),
+          )
+          for (const key of ['position', 'scale'] as const)
+            tracks.push(new T.VectorKeyframeTrack(bone.name + '.' + key, [0], bone[key].toArray()))
+        })
+        return new T.AnimationClip('Transition', 0.25, tracks)
+      }
+      const eyelids = mixer.clipAction(animations.find((a) => a.name === 'blink')!)
+      const home = fox ? 0.16 : -0.57
+      let turnFrom = home
       pivot.rotation.y = home
       const markTransform = new T.Matrix4()
       const player: Player = {
-        sample(clip, t) {
+        sample(clip, t, transition = false, wink) {
           const moving = clip === 'walk' || clip === 'run' || clip === 'drive'
-          if (selected !== clip) {
+          if (selected !== clip || transition) {
+            const snapshot = transition ? hold() : null
+            turnFrom = pivot.rotation.y - angle
             selected = clip
+            releaseBridge()
             mixer.stopAllAction()
+            if (snapshot) {
+              bridge = mixer.clipAction(snapshot).play()
+              bridge.paused = true
+            }
             const source = animations.find((a) => a.name === clip)
             action = source ? mixer.clipAction(source) : undefined
             if (action) {
@@ -206,9 +259,19 @@ function stage(host: HTMLElement, actor: Actor, ready: (p: Player) => void, fail
             }
           }
           if (!clip) angle = 0
-          pivot.rotation.y = angle + (moving ? (fox ? 1.12 : -1.08) : home)
+          const mix = bridge ? T.MathUtils.smootherstep(t, 0, 0.25) : 1
+          if (mix === 1) releaseBridge()
+          bridge?.setEffectiveWeight(1 - mix)
+          pivot.rotation.y =
+            angle + T.MathUtils.lerp(turnFrom, moving ? (fox ? 1.12 : -1.08) : home, mix)
           if (action) {
+            action.setEffectiveWeight(mix)
             action.time = t
+            if (wink !== undefined && clip !== 'blink') {
+              eyelids.play()
+              eyelids.paused = true
+              eyelids.time = wink
+            } else if (eyelids !== action) eyelids.stop()
             mixer.update(0)
           }
           marks.visible = moving
@@ -247,13 +310,14 @@ function stage(host: HTMLElement, actor: Actor, ready: (p: Player) => void, fail
     () => {
       if (alive) fail()
     },
+    !low,
   )
   return () => {
     alive = false
     observer.disconnect()
     canvas.removeEventListener('webglcontextlost', fail)
     cleanup.forEach((fn) => fn())
-    platform.dispose()
+    backdrop.remove()
     factory.dispose()
     renderer.dispose()
     renderer.forceContextLoss()
@@ -272,10 +336,13 @@ export default function Theatre({
   still?: boolean
   illustrated?: boolean
 }) {
+  const low = qualityLevel(prefs) === 'low'
   const [actor, choose] = useState<Actor>('luchik')
   const [failed, fallback] = useState(illustrated)
   const [loaded, load] = useState(false)
-  const [clip, pick] = useState<Clip | null>(null)
+  const [clip, pick] = useState<Selection | null>(null)
+  const [waiting, setWaiting] = useState(true)
+  const duration = clip === 'show' ? shows[actor].length * 2 : 2
   const [running, play] = useState(false)
   const [frame, setFrame] = useState(0)
   const [view, setView] = useState('front')
@@ -284,13 +351,26 @@ export default function Theatre({
   const player = useRef<Player | null>(null)
   const time = useRef(0)
   const selected = { name: guideNames[actor], image: guidePics[actor] }
-  function seek(t: number, id = clip) {
+  function seek(t: number, id = clip, transition = false) {
     time.current = t
     setFrame(Math.round(t * 24))
-    player.current?.sample(id, t)
+    if (id === 'show') {
+      const i = Math.min(Math.floor(t / 2), shows[actor].length - 1)
+      const blink = (t + 0.86) % 3.95
+      player.current?.sample(
+        shows[actor][i],
+        t - 2 * i,
+        transition,
+        blink < 0.52 ? 0.58 + blink * 1.52 : undefined,
+      )
+    } else player.current?.sample(id, t, transition)
+  }
+  function pause() {
+    setWaiting(false)
+    play(false)
   }
   function reset() {
-    play(false)
+    pause()
     pick(null)
     seek(0, null)
   }
@@ -299,6 +379,7 @@ export default function Theatre({
     if (key === actor) return
     reset()
     load(false)
+    setWaiting(true)
     choose(key)
     setView('front')
     list.current?.scrollTo(0, 0)
@@ -316,9 +397,10 @@ export default function Theatre({
     if (inner.left < outer.left || inner.right > outer.right)
       row.scrollLeft += (inner.left + inner.right - outer.left - outer.right) / 2
   }, [actor])
-  function select(id: Clip) {
+  function select(id: Selection) {
+    setWaiting(false)
     pick(id)
-    seek(still ? (id === 'clap' ? 2 / 3 : id === 'talk' ? 0.5 : id === 'sit' ? 2 : 1) : 0, id)
+    seek(still ? (id === 'clap' ? 2 / 3 : id === 'talk' ? 0.5 : id === 'sit' ? 2 : 1) : 0, id, !still)
     play(!still)
   }
   useEffect(() => {
@@ -328,6 +410,7 @@ export default function Theatre({
       clear = stage(
         host.current!,
         actor,
+        low,
         (p) => {
           player.current = p
           load(true)
@@ -344,7 +427,7 @@ export default function Theatre({
       clear?.()
       player.current = null
     }
-  }, [actor, failed])
+  }, [actor, failed, low])
   useEffect(() => {
     const stop = () => {
       if (document.hidden) play(false)
@@ -364,16 +447,43 @@ export default function Theatre({
       play(false)
       return
     }
+    if (!clip && waiting && loaded && prefs.effects && !prefs.gentle && !failed) {
+      let id = 0,
+        previous = performance.now(),
+        elapsed = 0
+      const due = cadence(30)
+      const idle = (now: number) => {
+        if (document.hidden) previous = now
+        else if (due(now)) {
+          elapsed += Math.min(0.075, (now - previous) * 0.001)
+          previous = now
+          const blink = (elapsed + 2.17) % 4.82
+          player.current?.sample(
+            'idle',
+            (elapsed * 0.53) % 2,
+            false,
+            blink < 1.36 ? blink * 1.42 : undefined,
+          )
+        }
+        id = requestAnimationFrame(idle)
+      }
+      id = requestAnimationFrame(idle)
+      return () => cancelAnimationFrame(id)
+    }
     if (!running || !clip) return
     let then = performance.now(),
       id = 0
+    const due = cadence(low || prefs.gentle ? 30 : 60)
     function tick(now: number) {
       const elapsed = now - then
-      if (elapsed >= 1000 / 30 - 1) {
+      if (elapsed > 0 && due(now)) {
         then = now
-        const t = Math.min(2, time.current + Math.min(0.1, elapsed * 0.001))
+        const t = Math.min(
+          duration,
+          time.current + Math.min(0.1, elapsed * 0.001) * (prefs.gentle ? 0.68 : 1),
+        )
         seek(t)
-        if (t === 2) {
+        if (t === duration) {
           play(false)
           return
         }
@@ -382,7 +492,7 @@ export default function Theatre({
     }
     id = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(id)
-  }, [clip, running, still])
+  }, [clip, running, still, prefs.gentle, prefs.effects, waiting, loaded, failed, actor, duration, low])
   return (
     <main className="theatre">
       <header>
@@ -392,8 +502,8 @@ export default function Theatre({
         </button>
         <h1>Театр героев</h1>
         <div className="mm-lesson theatre-aac" data-theme={prefs.theme}>
-          <Help rate={prefs.rate} volume={prefs.volume} voice={prefs.voice} pause={() => play(false)} />
-          <AAC rate={prefs.rate} volume={prefs.volume} voice={prefs.voice} onOpen={() => play(false)} />
+          <Help rate={prefs.rate} volume={prefs.volume} voice={prefs.voice} pause={pause} />
+          <AAC rate={prefs.rate} volume={prefs.volume} voice={prefs.voice} onOpen={pause} />
         </div>
         <div className="theatre-roster">
           <button aria-label="Предыдущий герой" onClick={() => stepActor(-1)}>
@@ -415,19 +525,13 @@ export default function Theatre({
       <div className="theatre-layout">
         <section className="theatre-show" aria-label="Сцена">
           <div className="theatre-stage">
-            <div className="theatre-decor" aria-hidden>
-              <i />
-              <i />
-              <Star />
-              <Star />
-              <Star />
-              <Star />
-            </div>
             <div
               ref={host}
               className="theatre-canvas"
               role="img"
-              aria-label={selected.name + (clip ? ' · ' + labels[clip] : '')}
+              aria-label={
+                selected.name + (clip ? ' · ' + (clip === 'show' ? 'Сценка' : labels[clip]) : '')
+              }
               data-ready={loaded && !failed}
             >
               {failed ? (
@@ -453,13 +557,19 @@ export default function Theatre({
           {!failed && (
             <div className="theatre-controls">
               <strong role="status">
-                {!loaded ? 'Готовим сцену…' : clip ? labels[clip] : 'Выбери движение'}
+                {!loaded
+                  ? 'Готовим сцену…'
+                  : clip === 'show'
+                    ? 'Сценка'
+                    : clip
+                      ? labels[clip]
+                      : 'Выбери движение'}
               </strong>
               <input
                 aria-label="Кадр движения"
                 type="range"
                 min={0}
-                max={48}
+                max={duration * 24}
                 disabled={!clip}
                 value={frame}
                 onChange={(e) => {
@@ -471,12 +581,18 @@ export default function Theatre({
                 <button
                   disabled={!clip}
                   onClick={() => {
-                    if (time.current >= 2) seek(0)
+                    if (time.current >= duration) seek(0, clip, true)
                     play(!running)
                   }}
                 >
                   {running ? <Pause /> : <Play />}
-                  {running ? 'Пауза' : !clip ? 'Показать' : frame >= 48 ? 'Повторить' : 'Продолжить'}
+                  {running
+                    ? 'Пауза'
+                    : !clip
+                      ? 'Показать'
+                      : frame >= duration * 24
+                        ? 'Повторить'
+                        : 'Продолжить'}
                 </button>
               )}
               <button onClick={reset} disabled={!loaded}>
@@ -503,9 +619,22 @@ export default function Theatre({
               ))}
             </>
           ) : (
-            (groups[actor] ?? other).map(([title, items]) => (
+            (groups[actor] ?? other).map(([title, items], index) => (
               <section key={title}>
-                <h2>{title}</h2>
+                <h2>
+                  {title}
+                  {index === 0 && !still && (
+                    <button
+                      className="theatre-playlist"
+                      aria-pressed={clip === 'show'}
+                      disabled={!loaded}
+                      onClick={() => select('show')}
+                    >
+                      <Clapperboard />
+                      Сценка
+                    </button>
+                  )}
+                </h2>
                 <div>
                   {items.map((id) => (
                     <button

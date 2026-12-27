@@ -45,7 +45,10 @@ export function focus(
      vec3 base=sum/16.;
      float edge=smoothstep(.34,.76,length((st-.5)*vec2(1.05,.90)));
      vec3 color=mix(base,vec3(1.,.92,.81),mist*soft);
-     color*=1.-.28*edge;
+     float brightness = dot(base,vec3(.299,.587,.114));
+     color = mix(vec3(brightness),color,1.05);
+     color*=mix(vec3(.89,.944,1.055),vec3(1.05,1.023,1.),smoothstep(.15,.76,brightness));
+     color*=1.-.38*edge;
      color+=vec3(.019,.014,.008)*pow(st.y,3.)*(1.-edge);
      gl_FragColor=vec4(color,1.);
      #include <tonemapping_fragment>
@@ -67,7 +70,7 @@ export function focus(
         const h = Math.round(Math.min(renderer.domElement.height * 0.73, level === 'high' ? 930 : 565))
         target.setSize(Math.round((span * h) / 10), h)
         const narrow = span < 12
-        const r = narrow ? 1.13 : 0.79
+        const r = narrow ? 1.05 : 0.64
         material.uniforms.radius.value.set(r / target.width, r / target.height)
         material.uniforms.mist.value = environment === 'shapes' ? 0.008 : narrow ? 0.095 : 0.026
       }

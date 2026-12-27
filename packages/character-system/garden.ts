@@ -166,29 +166,29 @@ export function lightRig(
   renderer.outputColorSpace = T.SRGBColorSpace
   renderer.toneMapping = T.NeutralToneMapping
   renderer.toneMappingExposure = 1.04
-  const sky = new T.HemisphereLight(0xdcefff, 0xffd9b5, 1.95)
-  const key = new T.DirectionalLight(0xfff3e4, 2.27)
-  key.position.set(-14, 24, 12)
-  const bounce = new T.DirectionalLight(0xfff0d5, 1.89)
-  bounce.position.set(3, 6, -8)
+  const sky = new T.HemisphereLight(0xc4dfff, 0xffcaac, 1.62)
+  const key = new T.DirectionalLight(0xfff1dc, 2.61)
+  key.position.set(-16, 22, 14)
+  const bounce = new T.DirectionalLight(0xffdfae, 2.54)
+  bounce.position.set(6, 5, -9)
   if (high) {
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = T.PCFShadowMap
     key.castShadow = true
-    key.shadow.mapSize.set(1536, 1536)
+    key.shadow.mapSize.setScalar(width < 6 ? 1024 : 1536)
     const c = key.shadow.camera
     Object.assign(c, { left: -width, right: width, top: width, bottom: -width, far: 80 })
     c.updateProjectionMatrix()
     key.shadow.normalBias = 0.025
     key.shadow.bias = -0.00035
-    key.shadow.radius = 3
+    key.shadow.radius = width < 6 ? 5 : 3
   }
   scene.add(sky, key, bounce)
   const studioLight =
     reflections && high && renderer.extensions.has('EXT_color_buffer_float')
       ? softboxes(scene)
       : undefined
-  if (studioLight) sky.intensity = 1.61
+  if (studioLight) sky.intensity = 1.28
   return () => {
     key.shadow.dispose()
     studioLight?.()

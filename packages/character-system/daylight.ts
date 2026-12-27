@@ -127,28 +127,45 @@ const layers: Record<Pattern, string> = {
     float grain=n(vec2(p.x*.029,p.y*.46+sin(p.x*.9)*.011+medium*.034));
     float lines=sin(101.*grain)*.014+sin(37.*grain)*.033;
     pigment*=vec3(1.01,.95,.89)*(.85+.21*strip+.25*grain+lines)*(.80+.20*joint);
-    float sunspot=smoothstep(-.38,.52,sin(p.x*.52+p.y*.469+.51));
-    pigment*=mix(vec3(.82,.82,.91),vec3(1.09,1.05,1.),sunspot);
+    // Daylight crossing the floor through four panes of a tall window.
+    vec2 pane=vec2(p.x+p.y*.53,p.y-p.x*.23)*vec2(.163,.108);
+    vec2 sash=abs(fract(pane+.3)-.5);
+    float pool=(1.-smoothstep(.358,.49,sash.x))*(1.-smoothstep(.347,.49,sash.y));
+    float sunspot=smoothstep(-.36,.82,sin(p.x*.495+p.y*.31+1.5))*(.42+.58*pool);
+    pigment*=mix(vec3(.72,.74,.89),vec3(1.48,1.29,1.05),sunspot);
+    pigment+=vec3(.109,.075,.036)*pool*sunspot;
   `,
   grass: `
     float dapple=n(p*.0032+vec2(.018,.036))+sin(p.x*.52+p.y*.379)*.19;
     float shade=smoothstep(.09,.94,large*.21+dapple*.66+medium*.125);
     pigment*=mix(vec3(.49,.63,.65),vec3(1.18,1.13,.97),shade);
-    pigment*=.94+.13*fine;
+    vec2 grove=p*.005+vec2(.006*sin(.27*t),.002*cos(.47*t));
+    float canopy=n(grove)*.67+n(grove*2.79)*.33;
+    float shadePatch=smoothstep(.28,.66,canopy+medium*.15);
+    pigment*=mix(vec3(.55,.74,.89),vec3(1.31,1.14,.91),shadePatch)*(.91+.18*fine);
+    pigment+=vec3(.26,.25,.08)*smoothstep(.82,1.,fine)*shadePatch;
   `,
   snow: `
     pigment*=mix(vec3(.61,.72,.98),vec3(1.14,1.05,1.),smoothstep(.12,.9,large+.14*medium));
     pigment+=smoothstep(.86,.96,fine)*.28;
   `,
   moon: `
-    pigment*=.37+.57*n(p*.0025)+.28*large+.15*medium+.122*fine;
+    pigment*=.35+.47*n(p*.0025)+.28*large+.15*medium+.122*fine;
+    vec2 cells=p*vec2(.38,.52);
+    float crater=length(fract(cells)-.5);
+    float rim=smoothstep(.107,.18,crater)*(1.-smoothstep(.19,.267,crater));
+    float moonPatch=smoothstep(.41,.81,n(floor(cells)*.19));
+    pigment*=1.+moonPatch*(.44*rim-.42*(1.-smoothstep(.11,.18,crater)));
     pigment+=vec3(.052,.04,.12)*smoothstep(-1.,-0.1,p.y*.09);
   `,
   stone: `
     vec2 tile=p*vec2(.57,.79);
     tile.x+=floor(tile.y)*.5;
     float edge=length(pow(abs(fract(tile)-.5),vec2(4.)));
-    pigment*=(1.-.24*smoothstep(.049,.07,edge))*(.74+.22*n(floor(tile)*.149)+.15*medium+.09*fine);
+    pigment*=(1.-.34*smoothstep(.049,.07,edge))*(.74+.22*n(floor(tile)*.149)+.15*medium+.09*fine);
+    float awning=smoothstep(-.12,.36,sin(p.y*.42+p.x*.56+.35));
+    pigment*=mix(vec3(.67,.73,.84),vec3(1.14,1.08,.96),awning);
+    pigment+=vec3(.11,.082,.059)*smoothstep(.036,.047,edge)*(1.-smoothstep(.047,.056,edge));
   `,
   sand: `
     float ripple=sin(6.*p.y+sin(p.x*1.35)*1.24+medium*2.);
@@ -160,7 +177,9 @@ const layers: Record<Pattern, string> = {
     float tide=n(q*.74+vec2(.6,-t*.021));
     float light=1.-smoothstep(.012,.121,abs(flow+tide-1.));
     pigment*=mix(vec3(.44,.71,.82),vec3(1.13,1.12,.95),.19*medium+.28*large+.44*n(p*.0032));
-    pigment+=vec3(.24,.26,.18)*light*(.85-.25*large);
+    float beam=pow(.5+.5*sin(p.x*1.634-p.y*.43+1.86*flow+t*.23),6.);
+    pigment+=vec3(.29,.32,.21)*light*(.85-.25*large)+vec3(.066,.173,.209)*beam;
+    pigment*=mix(vec3(.36,.71,1.),vec3(1.,1.,1.),smoothstep(-12.,-4.,p.y));
     pigment*=.94+.12*fine;
     pigment=mix(pigment,vec3(.048,.419,.542),.81*smoothstep(1.,17.,-p.y));
   `,
@@ -184,7 +203,9 @@ const layers: Record<Pattern, string> = {
     float pool=.9+.10*stripe;
     pigment*=pool*(.81+.10*large+.046*weave+.073*fine);
     pigment*=mix(vec3(.64,.62,.67),vec3(1.25,1.19,1.09),smoothstep(.0,4.,p.y));
-    pigment+=vec3(.15,.112,.046)*smoothstep(.72,1.,sin(.6*p.x+p.y*.38));
+    vec2 window=abs(fract(vec2(p.x+p.y*.64,p.y)*vec2(.24,.41))-.5);
+    float pane=(1.-smoothstep(.358,.494,window.x))*(1.-smoothstep(.36,.49,window.y));
+    pigment+=vec3(.195,.157,.086)*smoothstep(.32,.91,sin(.61*p.x+p.y*.38))*(.53+.63*pane);
   `,
 }
 

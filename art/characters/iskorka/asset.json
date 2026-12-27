@@ -1,7 +1,7 @@
 {
   "id": "iskorka",
   "name": "Искорка",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "author": "Мой мир",
   "license": "NOASSERTION",
   "animations": [
@@ -23,13 +23,13 @@
     "think",
     "wave"
   ],
-  "bytes": 1009612,
+  "bytes": 1104848,
   "dependencies": [],
   "quality": [
     "standard",
     "quiet"
   ],
-  "triangles": 27100,
+  "triangles": 29218,
   "bones": 27,
   "preview": [
     "front.png",

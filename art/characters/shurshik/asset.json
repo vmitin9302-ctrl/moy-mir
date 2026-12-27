@@ -1,7 +1,7 @@
 {
   "id": "shurshik",
   "name": "Шуршик",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "author": "Мой мир",
   "license": "NOASSERTION",
   "animations": [
@@ -23,13 +23,13 @@
     "think",
     "wave"
   ],
-  "bytes": 998836,
+  "bytes": 1018412,
   "dependencies": [],
   "quality": [
     "standard",
     "quiet"
   ],
-  "triangles": 26712,
+  "triangles": 26674,
   "bones": 25,
   "preview": [
     "front.png",

@@ -202,6 +202,103 @@ function landmark(b: Kit, i: number) {
       break
   }
 }
+// Keep the water in world coordinates. The moving reflections stop with
+// the map clock, and the waves always meet the same shoreline after resize.
+function seaSurface() {
+  const clock = { value: 0 }
+  const grid = { value: new T.Vector4() }
+  const limits = { value: new T.Vector2() }
+  const water = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.49 })
+  water.onBeforeCompile = (shader) => {
+    shader.uniforms.seaTime = clock
+    shader.uniforms.isles = grid
+    shader.uniforms.coastLimit = limits
+    shader.vertexShader =
+      'varying vec3 ocean;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\n ocean=(modelMatrix * vec4(position,1.)).xyz;',
+      )
+    shader.fragmentShader =
+      'uniform vec2 coastLimit; uniform vec4 isles;uniform float seaTime; varying vec3 ocean;\n' +
+      shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `
+        vec2 point=ocean.xz;
+        vec2 p=point/isles.xy+isles.zw;
+        vec2 coast=p-.5-clamp(floor(p),-coastLimit,coastLimit-vec2(1.,isles.w>.2 ? 0. : 1.));
+        float t=seaTime*.57;
+        vec2 q=point*vec2(1.1,2.71);
+        float f=sin(q.x+sin(q.y*.47+t)+t)*sin(q.y+sin(q.x*.6-t)-t);
+        float ripple=sin(3.17*q.y+t+1.15*f+sin(q.x*1.77-t));
+        float foam=sin(q.x*2.24+f*4.+cos(q.y*1.73-t))*.47+sin(q.y*1.44+f*2.+t)*.53;
+        float d=length(coast)+.009*f+.004*ripple;
+        float beach=1.-smoothstep(.42,.62,d);
+        float edge=1.-smoothstep(.61,1.,length(ocean.xz/vec2(isles.x*2.55,isles.y*3.99)));
+        vec3 lagoon=mix(vec3(.014,.205,.494),vec3(.021,.456,.662),edge);
+        lagoon=mix(lagoon,vec3(.145,.791,.68),beach*.88);
+        lagoon*=.89+f*.115+ripple*.037;
+        float lace=smoothstep(.83,.997,foam);
+        float sun=max(0.,1.-abs(point.x+isles.x*.98)*.154);
+        lagoon+=vec3(.47,.76,.62)*(.18*lace+.34*(1.-smoothstep(0.,.017,abs(d-.463))));
+        lagoon+=vec3(.99,.91,.57)*smoothstep(1.31,1.61,ripple+.69*f)*(.15+sun);
+        diffuseColor.rgb=lagoon;
+      `,
+      )
+  }
+  const plane = new T.Mesh(new T.PlaneGeometry(1, 1), water)
+  plane.rotation.x = -Math.PI / 2
+  plane.position.y = -0.625
+  plane.receiveShadow = true
+  return {
+    plane,
+    clock,
+    grid,
+    limits,
+    dispose() {
+      water.dispose()
+      plane.geometry.dispose()
+    },
+  }
+}
+
+function bridge(b: Kit, x: number, z: number, length: number, across: boolean, s: number) {
+  const at = (
+    kind: Parameters<Kit['put']>[0],
+    color: number,
+    t: number,
+    offset: number,
+    y: number,
+    a: number,
+    h: number,
+    r: number,
+  ) => {
+    b.put(
+      kind,
+      color,
+      x + (across ? t * length : offset),
+      y,
+      z + (across ? offset : t * length),
+      across ? a : r,
+      h,
+      across ? r : a,
+    )
+  }
+  const depth = 0.392 * s
+  for (let k = -4; k <= 4; k++) {
+    const t = k * 0.045
+    const height = 0.139 - 0.139 * (t / 0.19) ** 2
+    at('block', k % 2 ? 0xe99d53 : 0xffc26f, t, 0, height, 0.021 * length, 0.086, depth)
+    for (const sign of [-1, 1]) {
+      if (k % 4 === 0) {
+        at('post', 0x884331, t, depth * sign, height - 0.037, 0.077, 0.32, 0.077)
+        at('puff', 0xffd782, t, depth * sign, height + 0.273, 0.087, 0.069, 0.087)
+      }
+      at('block', 0xb86735, t, depth * sign, height + 0.132, 0.024 * length, 0.031, 0.031)
+    }
+  }
+}
+
 export function mountIsland(
   canvas: HTMLCanvasElement,
   high: boolean,
@@ -221,7 +318,8 @@ export function mountIsland(
     release = lightRig(scene, renderer, high, 19)
   const main = new T.Group(),
     wave = new T.Group()
-  scene.add(main, wave)
+  const ocean = seaSurface()
+  scene.add(main, wave, ocean.plane)
   const places = Array.from({ length: 12 }, (_, i) => {
     const place = new T.Group(),
       builder = factory.batch(place)
@@ -253,19 +351,22 @@ export function mountIsland(
       dz = (H * (small ? 0.157 : 0.281)) / Math.sin(tilt)
     scale = Math.min(dx / 5.12, small ? 0.88 : 0.922)
     const z0 = small ? 0.54 : 0.64
-    const path = 0xffdc91
+    ocean.grid.value.set(dx, dz, 0, -z0 / dz + ((12 / n) % 2 === 1 ? 0.5 : 0))
+    ocean.limits.value.set(n / 2, Math.floor(6 / n))
+    ocean.plane.scale.set(W + 2, H / Math.sin(tilt) + 4, 1)
+    const flowers = stream(851)
     for (let i = 0; i < 12; i++) {
       const x = ((i % n) - (n - 1) * 0.5) * dx,
         z = (Math.floor(i / n) - (12 / n - 1) * 0.5) * dz + z0
       const group = places[i].place
-      group.position.set(x, 0, z)
+      group.position.set(x, 0.048, z - 0.21 * scale)
       group.scale.setScalar(scale)
-      const r = dx * (0.412 + 0.034 * rng()),
-        d = dz * (0.41 + 0.031 * rng())
+      const r = dx * (0.364 + 0.029 * rng()),
+        d = dz * (0.378 + 0.026 * rng())
       for (const [dy, bump, c] of [
-        [-0.64, 0.66, 0x60dbd4],
-        [-0.61, 0.49, 0xffecc8],
-        [-0.411, 0.23, 0x72ad5b],
+        [-0.75, 0.68, 0x77ded5],
+        [-0.638, 0.479, 0xffe2a4],
+        [-0.505, 0.224, i === 7 ? 0xf19a49 : i === 8 ? 0x36adba : 0x479254],
         [
           -0.388,
           0.032,
@@ -281,33 +382,33 @@ export function mountIsland(
       ]) {
         put('puff', c, x, dy, z, r + bump, 0.442, d + bump)
       }
-      // A band of stepping stones crosses between the terraces.
-      if (i % n !== n - 1) {
-        for (let k = 0; k < 10; k++) {
-          put(
-            'puff',
-            path,
-            x + k * 0.1 * dx,
-            0.014,
-            z + Math.sin(k * 0.2) * 0.618,
-            dx * 0.111,
-            0.073,
-            0.359,
-          )
+      if (i % n !== n - 1) bridge(ground, x + dx * 0.5, z + 0.26, dx, true, scale)
+      if (i + n < 12) bridge(ground, x, z + dz * 0.5, dz, false, scale)
+      // Small clusters break up the shoreline without crossing the nameplates.
+      for (const a of [-1, 1]) {
+        for (let j = 0; j < (lite ? 3 : 8); j++) {
+          const theta = flowers() * 1.82 - 0.91
+          const rr = (0.088 + 0.183 * flowers()) * scale
+          const px = x + a * Math.cos(theta) * (r + 0.34),
+            pz = z + Math.sin(theta) * (d + 0.29)
+          put('bead', j % 3 === 1 ? 0xfed387 : 0xffecbb, px, -0.547, pz, rr * 1.35, rr, rr)
+          if (!lite && j < 4) {
+            const u = x + a * (0.59 + flowers() * 0.12) * r,
+              v = z - (0.16 + 0.25 * flowers()) * d
+            const size = scale * (0.23 + 0.18 * flowers())
+            put(
+              'crown',
+              i === 8 ? 0x4ad9c3 : j % 2 ? 0x61aa51 : 0x94c64f,
+              u,
+              -0.068,
+              v,
+              size,
+              size * 1.09,
+              size,
+            )
+            bloom(ground, u + 0.092, v + 0.19, size * 1.66, [coral, 0xffdb57, ivory, 0xff7892][j], -0.04)
+          }
         }
-      }
-      if (i + n < 12) {
-        for (let k = 0; k < 10; k++)
-          put(
-            'block',
-            k % 2 ? 0xf1ac63 : 0xca8040,
-            x + 0.27 * Math.sin(k * 0.55),
-            -0.08,
-            z + k * dz * 0.1,
-            0.486,
-            0.118,
-            dz * 0.046,
-          )
       }
       for (let k = 0; k < (lite ? 3 : 9); k++) {
         const a = rng() * Math.PI * 2
@@ -356,13 +457,19 @@ export function mountIsland(
   function loop(t: number) {
     frame = requestAnimationFrame(loop)
     if (document.hidden || stop.current || t - last < 32) return
+    const dt = Math.min(0.066, (t - last) * 0.001)
     last = t
-    wave.position.x = 0.237 * Math.sin(t * 0.00074)
+    const clock = (ocean.clock.value += dt)
+    wave.position.x = 0.23 * Math.sin(clock * 0.74)
     places.forEach(({ place }, k) => {
       const hot = k === hover.current
       const f = hot ? 1.09 : 1
       place.scale.setScalar(T.MathUtils.lerp(place.scale.x, f * scale, 0.15))
-      place.rotation.y = 0.247 * Math.sin(k * 1.72) + (hot ? 0.061 * Math.sin(t * 0.003) : 0)
+      const focus = (place.scale.x / scale - 1) / 0.09
+      place.rotation.y = 0.247 * Math.sin(k * 1.72) + 0.094 * focus * Math.sin(clock * 2.9)
+      place.rotation.z = k === 8 || k === 6 ? 0.047 * Math.sin(clock * 1.74 + k) : 0
+      place.position.y =
+        0.048 + focus * 0.097 + ([6, 8].includes(k) ? 0.051 * (1 + Math.sin(clock * 2.1 + k)) : 0)
     })
     renderer.render(scene, cam)
   }
@@ -376,6 +483,7 @@ export function mountIsland(
     places.forEach((v) => v.free())
     clean()
     release()
+    ocean.dispose()
     factory.dispose()
     renderer.dispose()
     renderer.forceContextLoss()

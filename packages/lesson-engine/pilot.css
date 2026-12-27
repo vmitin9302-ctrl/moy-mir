@@ -446,8 +446,14 @@
 .pilot .pi-cue span {
   max-width: 100%;
 }
+/* Keep the live region mounted for the next hint after a retry. */
 .pilot .pi-feedback:empty {
-  display: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 /* Four directions fit on a single row even on a phone. Keep the markers

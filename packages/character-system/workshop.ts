@@ -157,6 +157,8 @@ export function mount(
           resolve()
         },
         reject,
+        undefined,
+        !lite,
       ),
     )
   }

@@ -933,6 +933,15 @@
     0 0.55em 0.44em #74390b38;
   border-radius: 0.5em;
 }
+/* Keep both rows of counting toys and the bottom controls within a 4:3 board. */
+@media (min-width: 960px) and (max-height: 820px) {
+  .adventure.counting[data-board='true'][data-workshop='true'] .mm-paper {
+    gap: 10px;
+  }
+  .adventure.counting[data-board='true'][data-workshop='true'] .adventure-stage {
+    padding-block: 8px;
+  }
+}
 .adventure[data-workshop='true'] .toy-rack button:not(.farm-hit) {
   touch-action: pan-y;
   max-width: 10em;

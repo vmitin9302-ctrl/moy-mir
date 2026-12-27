@@ -42,6 +42,14 @@ def build(a, name):
         sweep([(x+t*sin(tilt)*r,y-.036*r,z+t*cos(tilt)*r,.011*r)
                for t in [-.136,-.023,.11]],cream,joint,n=6)
 
+    def blossom(x,y,z,r,color,joint):
+        for k in range(5):
+            t=tau*k/5+.32
+            oval((x+r*.58*sin(t),y,z+r*.58*cos(t)),(.343*r,.22*r,.53*r),
+                 color,joint,t,-.16,12)
+        oval((x,y-r*.162,z),(.387*r,.277*r,.387*r),gold,joint,n=14)
+        oval((x-r*.127,y-r*.399,z+r*.144),(.105*r,.067*r,.087*r),cream,joint,n=8)
+
     # Form each torso as one continuous surface, with weight transfer above the pelvis.
     bulk=.635 if bear or panda or owl else .506 if not hare else .477
     skin=lambda v:blend('body','chest',(v.z-.415)/.46)
@@ -359,12 +367,56 @@ def build(a, name):
                            (s*.988,-.536,2.024+j*.151,.004)],trim,'head',n=6)
             else:
                 cheek=-.615 if hare or squirrel else -.543 if hog else -.564
-                oval((s*.523,cheek,1.992),(.112,.056,.054),peach,'head',-s*.11,n=14)
+                oval((s*.523,cheek,1.992),(.126,.065,.062),peach,'head',-s*.11,n=14)
             for j in range(3):
                 x=.211+.037*j
                 z=2.013+.023*(j%2)
                 depth=.612+.203*sqrt(1-((z-1.959)/.248)**2-(x/(.344 if hog else .397))**2)
                 oval((s*x,-depth,z),(.015,.014,.015),trim if hog else peach,'head',n=10)
+    # Each keeps a recognisable silhouette in profile as well as from the front.
+    if panda:
+        leaf(.773,-.203,2.753,.94,.82,'57a886','ear1')
+        leaf(.498,-.215,2.858,.93,-.528,'75cba6','ear1')
+        blossom(.638,-.265,2.692,.193,'f98aa1','ear1')
+    elif squirrel:
+        leaf(-.684,-.234,2.775,.91,-1.06,'81b843','ear-1')
+        blossom(-.566,-.287,2.803,.146,cream,'ear-1')
+        blossom(-.382,-.353,2.881,.097,'ffd589','head')
+    elif bear:
+        # A denim cap with a turned-up brim and a stitched badge.
+        oval((-.058,.035,2.872),(.655,.556,.315),cloth,'head',-.116,n=28)
+        oval((-.085,-.347,2.861),(.659,.39,.077),'425f9c','head',-.116,n=24)
+        oval((-.094,-.338,2.882),(.664,.402,.071),cloth,'head',-.116,n=24)
+        oval((-.103,.026,3.178),(.079,.076,.044),'425f9c','head',n=14)
+        for s in (-1,1):
+            feather([(-.103,.021,3.17,.01),(-.094+s*.231,-.251,3.112,.011),
+                     (-.093+s*.437,-.396,2.96+s*.052,.009)],'425f9c','head',2,8)
+        oval((-.089,-.482,3.019),(.119,.047,.118),'425f9c','head',n=16)
+        a.enamel_star(-.089,-.527,3.019,.099,gold,'head')
+    elif cat:
+        oval((.609,-.217,2.849),(.151,.076,.149),cloth,'ear1',n=18)
+        a.enamel_star(.609,-.296,2.849,.128,gold,'ear1')
+        for j in [-1,1]:
+            feather([(.606,-.255,2.814,.033),(.612+j*.068,-.272,2.707,.061),
+                     (.636+j*.092,-.256,2.634+.033*j,.027)],cloth,'ear1',.55,10)
+    elif owl:
+        for s in [-1,1]:
+            a.enamel_star(s*.617,-.887,2.39,.055,gold,'head')
+            for j in [-1,0,1]:
+                feather([(s*(.627+.029*j),-.086,2.561,.053),
+                         (s*(.797+.038*j),-.159,2.662+.063*j,.068),
+                         (s*(.974+.043*j),-.084,2.749+.11*j,.009)],fur if j else 'b297d9',f'ear{s}',.91,10)
+    elif hare:
+        oval((.002,-.351,2.717),(.638,.375,.058),cloth,'head',-.053,n=22)
+        a.stitch([(i*.084,-.727+.53*(i*.084)**2,2.722+.004*i) for i in range(-5,6)],patch,'head')
+    elif hog:
+        leaf(.385,-.595,.969,.66,.672,'89b34c','chest')
+        a.enamel_star(.308,-.65,.772,.046,cream,'chest')
+    elif bot:
+        for s in [-1,1]:
+            oval((s*.597,-.661,1.892),(.095,.016,.038),'f58c83','head',n=14)
+            box((s*.515,-.522,2.783),(.047,.026,.038),gold,.022,'head',steps=2)
+        a.enamel_star(0,-.405,1.278,.069,cream,'scarf')
     if cat:
         for i in [-1,0,1]:
             feather([(i*.183,-.19,2.989-.043*abs(i),.055),(i*.162,-.453,2.823,.082),
@@ -377,13 +429,13 @@ def build(a, name):
         oval((0,-.813,2.077),(.114 if not hog else .151,.081,.077 if not hog else .108),
              'ca617a' if cat or hare else ink,'head',taper=-.25,n=18)
         oval((-.03,-.889,2.103),(.039,.01,.014),white,'head',n=12)
-    if bear or squirrel:
+    if squirrel:
         for j in [-1,0,1]:
             feather([(j*.103,-.248,2.842,.085),(j*.117,-.164,2.963,.088),
                      (j*.13+.113,-.115,3.046-.049*abs(j),.024)],fur,'head',.93)
     y=-.736 if owl else -.667 if panda else -.624 if bot else -.599
-    eyes=(.354 if owl else .348,y,2.292 if owl else 2.307,.194 if owl or bot else .187)
-    mouth=(-.666,1.928,.177) if bot else (-.771,1.902,.115) if owl else (-.819,1.898,.157)
+    eyes=(.354 if owl else .348,y,2.292 if owl else 2.307,.197 if owl else .204 if bot else .199)
+    mouth=(-.666,1.906,.208) if bot else (-.771,1.902,.137) if owl else (-.819,1.892,.179)
     bones.update(a.face(True, eyes, mouth, patch if owl else trim if panda else 'c8eff6' if bot else fur,iris))
     return bones
 

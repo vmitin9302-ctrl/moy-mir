@@ -175,6 +175,7 @@ export function mount(
     age = 0,
     shown = false
   let lastAction = read().action
+  let jumping = read().jump
   let player: ReturnType<typeof bindGuide> | undefined
   const cab = hero === 'tosha'
   function paint() {
@@ -184,15 +185,27 @@ export function mount(
     const x = p ? span * (p.x / 100 - 0.5) : Math.min(span * 0.19, 5.4)
     const y = p ? 5 - p.y / 10 : -0.26
     if (p) body.position.x = pad.position.x = (p.x < 50 ? 1 : -1) * Math.min(5, span * 0.18)
-    const lift = read().jump && age < 0.86 && read().prefs.effects ? Math.sin((age * Math.PI) / 0.86) : 0
+    // A short anticipation, ballistic flight and soft landing. The soles
+    // stay on the floor during both compressions and the shadow fades in air.
+    const jump = read().jump && read().prefs.effects && !read().prefs.gentle
+    const flight = jump ? T.MathUtils.clamp((age - 0.18) / 0.47, 0, 1) : 0
+    const lift = 4 * flight * (1 - flight)
+    const bend =
+      jump && age < 0.18
+        ? Math.sin((Math.PI * age) / 0.18) ** 2
+        : jump && age > 0.65 && age < 0.91
+          ? Math.sin((Math.PI * (age - 0.65)) / 0.26) ** 2
+          : 0
     const floor = -3.49
     const unit = body.scale.x
-    body.position.y = floor - sole * unit + lift * lift * 0.56
+    body.scale.y = unit * (1 - (cab ? 0.026 : 0.068) * bend)
+    body.position.y = floor - sole * body.scale.y + lift * (cab ? 0.31 : 0.65)
+    pad.scale.y = (0.34 - 0.17 * lift) * unit
     pad.position.y = floor - 0.026
     for (const [i, foot] of feet.entries()) {
-      foot.visible = lift < 0.73
+      foot.visible = lift < 0.98
       foot.position.set(body.position.x + (i - 0.5) * (cab ? 1.73 : 0.68) * unit, floor - 0.015, -0.84)
-      const breadth = (1 - lift * 0.79) * unit
+      const breadth = (1 - lift * 0.94) * unit
       foot.scale.set((cab ? 0.78 : 0.439) * breadth, 0.093 * breadth, 1)
     }
     if (read().inspect !== inspect) {
@@ -253,7 +266,8 @@ export function mount(
     if (!due(now)) return
     const dt = Math.min(0.06, (now - then) * 0.001)
     then = now
-    if (lastAction !== action) {
+    if (lastAction !== action || jumping !== read().jump) {
+      jumping = read().jump
       age = 0
       lastAction = action
     }
@@ -264,7 +278,7 @@ export function mount(
     signals.speechWord = speechWord
     signals.mood =
       action === 'hint' ? 'hint' : action === 'success' || action === 'finish' ? 'success' : 'neutral'
-    const pose = motion.step(signals, dt)
+    const pose = motion.step(signals, dt * (prefs.gentle ? 0.68 : 1))
     const active =
       gesture ??
       (age < 1.8
@@ -307,6 +321,7 @@ export function mount(
         age = 0
       },
       fail,
+      !low,
     )
   if (object)
     void teachingObject(object)

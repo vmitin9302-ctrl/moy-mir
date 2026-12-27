@@ -5,8 +5,8 @@ import { bloom, cottage, sapling, stream, studio, type Kit } from './garden'
 
 type Palette = [string, string, number]
 const skies: Record<string, Palette> = {
-  fields: ['#86cef4', '#fff5ca', 0x9cc957],
-  lagoon: ['#db8db1', '#ffe391', 0xf5cb89],
+  fields: ['#62bff0', '#ffefbd', 0x99c759],
+  lagoon: ['#a377c5', '#ffbf73', 0xf5cb89],
   shapes: ['#12143f', '#46398a', 0x888dc2],
   reef: ['#4bd7d9', '#105183', 0xfad391],
   autumn: ['#90d1dc', '#ffe8b4', 0xe7b75a],
@@ -15,7 +15,7 @@ const skies: Record<string, Palette> = {
   summer: ['#55bfe5', '#fffad4', 0x9acc62],
   compare: ['#55c8c9', '#fff7b6', 0xe6c27b],
   travel: ['#78c9eb', '#fff0d8', 0xadb9c7],
-  habitats: ['#78d6cd', '#fffadc', 0x90c362],
+  habitats: ['#52c7ba', '#ffefb2', 0x82bc57],
   market: ['#72c8df', '#fff1cc', 0xe5c198],
 }
 const rooms: Record<string, number> = {
@@ -43,6 +43,75 @@ const candy = [red, gold, teal, blue, grape, pink]
 const sides = [-1, 1],
   pi = Math.PI
 const { sin, cos } = Math
+
+// One draw call for the small, backlit particles in a set. Restrict them to
+// the wings, away from the answer and the face. No wall-clock animation.
+function atmosphere(scene: T.Scene, id: string, width: number) {
+  const rng = stream(1712)
+  const sea = id === 'reef'
+  const space = id === 'shapes'
+  const snow = id === 'seasons'
+  const count = Math.min(86, Math.ceil(width * (snow ? 4.1 : 2.1)))
+  const xyz = []
+  for (let i = 0; i < count; i++)
+    xyz.push(width * (i % 2 ? 1 : -1) * (0.301 + 0.19 * rng()), 10 * rng() - 5, -3 - rng() * 2)
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.Float32BufferAttribute(xyz, 3))
+  const time = { value: 0 }
+  const material = new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: {
+      t: time,
+      speed: { value: snow ? -0.48 : sea ? 0.56 : space ? 0 : 0.123 },
+      hue: { value: new T.Color(sea || space || snow ? 0xc4ffff : 0xffde8b) },
+    },
+    vertexShader: `
+      uniform float t,speed;
+      varying float strength;
+      void main(){
+        float phase=position.z*17.;
+        vec3 p=position;
+        float age=fract(.5+.1*(position.y+t*speed*(1.+.27*cos(phase))));
+        p.y=10.*age-5.;
+        p.x+=min(1.,abs(speed)*3.)*.23*sin(t*.82+phase);
+        strength=smoothstep(.0,.18,min(age,1.-age))*(.46+.27*sin(t*1.44+phase));
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+        gl_PointSize=(${sea ? '10.' : '7.'}+5.*sin(phase))*(.93+strength*.41);
+      }`,
+    fragmentShader: `
+      uniform vec3 hue;
+      varying float strength;
+      void main(){
+        vec2 p=gl_PointCoord*2.-1.;
+        float r=length(p);
+        float a=${
+          sea
+            ? '(1.-smoothstep(.05,.18,abs(r-.82)))*.78+(1.-smoothstep(.0,.33,length(p+vec2(.38,.49))))'
+            : space
+              ? 'max(0.,1.-r)*.43+max(0.,1.-7.*abs(p.x*p.y)-r)'
+              : snow
+                ? '1.-smoothstep(.26,.87,r)'
+                : 'pow(max(0.,1.-r),2.)+.61*(1.-smoothstep(.0,.32,r))'
+        };
+        gl_FragColor=vec4(hue*1.32,clamp(a*strength,0.,1.));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  })
+  const motes = new T.Points(geo, material)
+  scene.add(motes)
+  return {
+    tick: (seconds: number) => {
+      time.value = seconds
+    },
+    dispose: () => {
+      scene.remove(motes)
+      geo.dispose()
+      material.dispose()
+    },
+  }
+}
 
 // All scenic pieces share one set of geometries. Motion is restricted to small,
 // separately batched groups so static shadows never need a per-frame update.
@@ -102,6 +171,11 @@ export function landscape(
     moving.push((t) => animate(group, t))
   }
 
+  if (!low) {
+    const airLight = atmosphere(scene, id, width)
+    moving.push(airLight.tick)
+    cleanup.push(airLight.dispose)
+  }
   const floorLight = surface(root, id, width, floor, room)
   moving.push(floorLight.update)
   cleanup.push(floorLight.dispose)
