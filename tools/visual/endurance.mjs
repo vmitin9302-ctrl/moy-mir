@@ -5,7 +5,34 @@ import { resolve } from 'node:path'
 import { preview } from 'vite'
 import { chromium } from '@playwright/test'
 import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import { performance } from 'node:perf_hooks'
+
+// OS process figures include Chrome's compositor and caches, not just the lesson.
+async function residency(session) {
+  if (process.platform !== 'win32') return null
+  try {
+    const { processInfo } = await session.send('SystemInfo.getProcessInfo')
+    const gpu = processInfo.find((p) => p.type === 'GPU')?.id
+    const ids = processInfo.map((p) => p.id)
+    assert(ids.every(Number.isSafeInteger) && Number.isSafeInteger(gpu))
+    const command = `
+      $items = @(Get-CimInstance Win32_PerfRawData_GPUPerformanceCounters_GPUProcessMemory -Filter "Name LIKE 'pid_${gpu}_%'" | Where-Object Name -Like 'pid_${gpu}_*')
+      $program = Get-Process -Id ${ids.join(',')} -ErrorAction SilentlyContinue
+      $private = ($program | Measure-Object PrivateMemorySize64 -Sum).Sum
+      if($items.Count){@{privateBytes=$private; shared=($items|Measure-Object SharedUsage -Sum).Sum; dedicated=($items|Measure-Object DedicatedUsage -Sum).Sum} |ConvertTo-Json -Compress}
+    `
+    const { stdout } = await promisify(execFile)(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-Command', command],
+      { windowsHide: true, timeout: 10000 },
+    )
+    return JSON.parse(stdout)
+  } catch {
+    return null
+  }
+}
 
 process.env.MM_TEST_DIR = 'school-test-' + randomUUID()
 process.env.MM_SCHOOL = '0'
@@ -24,13 +51,32 @@ try {
   browser = await chromium.launch({ channel: 'chrome' })
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 }, serviceWorkers: 'block' })
   const cdp = await page.context().newCDPSession(page)
+  const system = await browser.newBrowserCDPSession()
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => {
     if (m.type() === 'error' || /too many active webgl contexts/i.test(m.text())) errors.push(m.text())
   })
   await page.addInitScript(() => {
+    localStorage.setItem(
+      'mm:preferences:v1:school:demo-island',
+      JSON.stringify({ quality: 'auto', narrate: false }),
+    )
     const seen = new WeakSet()
+    const clear = WebGL2RenderingContext.prototype.clear
+    window.intervals = []
+    WebGL2RenderingContext.prototype.clear = function (mask) {
+      if (
+        window.measuring &&
+        mask & this.COLOR_BUFFER_BIT &&
+        !this.getParameter(this.DRAW_FRAMEBUFFER_BINDING)
+      ) {
+        const t = performance.now()
+        if (window.lastFrame !== null) window.intervals.push(t - window.lastFrame)
+        window.lastFrame = t
+      }
+      return clear.call(this, mask)
+    }
     const original = HTMLCanvasElement.prototype.getContext
     const stats = (window.mm = { created: 0, lost: 0 })
     HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
@@ -55,30 +101,61 @@ try {
   let rounds = 0
   do {
     await tap('Остров приключений')
-    if (rounds % 3 !== 0) {
-      const drafts = library.filter((item) => item.draft)
-      const entry = drafts[(rounds - Math.floor(rounds / 3) - 1) % drafts.length]
-      await tap(worlds[entry.worldId])
-      await tap(entry.title)
-      await page.locator('.pilot-world[data-live=true]').waitFor()
-      await pause(1900)
-      await tap('Помоги мне')
-      await pause(2400)
+    const entry = library[rounds % library.length]
+    const farm = entry.id === 'harvest'
+    await tap(worlds[entry.worldId])
+    await tap(entry.title)
+    await page
+      .locator(
+        entry.draft
+          ? '.pilot-world[data-live=true]'
+          : farm
+            ? '.farm-world[data-live=true]'
+            : '.adventure-stage[data-live=true]',
+      )
+      .waitFor()
+    await pause(1900)
+    await page.evaluate(() => {
+      window.lastFrame = null
+      window.intervals = []
+      window.measuring = true
+    })
+    await tap('Помоги мне')
+    await pause(2400)
+    if (entry.draft) {
       await tap(/^Рассмотреть предмет/)
     } else {
-      const farm = rounds % 2 === 0
-      await tap(farm ? 'Весёлая ферма' : 'Космическая станция')
-      await tap(farm ? 'Поможем Тоше собрать урожай' : 'Полетим к звёздам')
-      await page
-        .locator(farm ? '.farm-world[data-live=true]' : '.adventure-stage[data-live=true]')
-        .waitFor()
-      await pause(2400)
       if (farm && !(await page.getByRole('button', { name: 'Красное яблоко', exact: true }).isVisible()))
         await tap('Дальше')
       await tap('Повторить задание')
-      await tap(farm ? 'Красное яблоко' : 'Круг')
+      if (farm || entry.id === 'shapes') await tap(farm ? 'Красное яблоко' : 'Круг')
     }
     await pause(2200)
+    const timing = await page.evaluate(() => {
+      window.measuring = false
+      const durations = window.intervals.sort((a, b) => a - b)
+      const meanMs = durations.reduce((a, b) => a + b, 0) / durations.length
+      const max = durations.at(-1)
+      return {
+        frames: durations.length,
+        meanMs,
+        fps: 1000 / meanMs,
+        max,
+        minFps: 1000 / max,
+        p95: durations[Math.floor(0.95 * durations.length)],
+        p99: durations[Math.floor(0.99 * durations.length)],
+      }
+    })
+    assert(timing.frames > 1, entry.id)
+    console.log(
+      JSON.stringify({
+        round: rounds + 1,
+        id: entry.id,
+        world: entry.worldId,
+        hero: entry.hero,
+        ...timing,
+      }),
+    )
     await tap('Пауза и настройки')
     await tap('Выйти из урока')
     await page.locator('.arch-place').first().waitFor()
@@ -95,6 +172,7 @@ try {
       canvases: document.querySelectorAll('canvas').length,
     }))
     if (rounds % 10 === 0 || rounds === 1 || performance.now() - start >= duration) {
+      const memory = await residency(system)
       await cdp.send('HeapProfiler.collectGarbage')
       const { usedSize, backingStorageSize } = await cdp.send('Runtime.getHeapUsage')
       const { nodes, jsEventListeners } = await cdp.send('Memory.getDOMCounters')
@@ -102,6 +180,7 @@ try {
         JSON.stringify({
           elapsed: Math.round(performance.now() - start),
           rounds,
+          memory,
           usedSize,
           backingStorageSize,
           nodes,

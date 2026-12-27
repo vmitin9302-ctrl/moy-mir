@@ -1,6 +1,19 @@
 import type { Plugin } from 'vite'
 import { readFileSync } from 'node:fs'
-import { randomUUID } from 'node:crypto'
+import { createHash } from 'node:crypto'
+
+// A redeploy of the same code should preserve a family's downloaded library.
+// Include unversioned public files and the shell as well as hashed asset URLs.
+export function cacheVersion(
+  urls: string[],
+  worker: string,
+  shell: string | Uint8Array,
+  publicFiles: Uint8Array[],
+) {
+  const hash = createHash('sha256').update(JSON.stringify(urls)).update(worker).update(shell)
+  for (const data of publicFiles) hash.update(String(data.byteLength) + ':').update(data)
+  return hash.digest('hex').slice(0, 32)
+}
 
 export function offline(): Plugin {
   return {
@@ -34,14 +47,23 @@ export function offline(): Plugin {
         '/meadow.svg',
         ...Object.keys(bundle)
           .filter((x) => x.startsWith('assets/'))
+          .sort()
           .map((x) => '/' + x),
       ]
       const worker = readFileSync('packages/offline/worker.js', 'utf8')
+      const html = bundle['index.html']
+      const version = cacheVersion(
+        urls,
+        worker,
+        html?.type === 'asset' ? html.source : readFileSync('apps/web/index.html'),
+        urls
+          .filter((path) => path !== '/' && !path.startsWith('/assets/'))
+          .map((path) => readFileSync('apps/web/public' + path)),
+      )
       this.emitFile({
         type: 'asset',
         fileName: 'sw.js',
-        source:
-          'const version="moy-mir-' + randomUUID() + '", urls=' + JSON.stringify(urls) + ';\n' + worker,
+        source: 'const version="moy-mir-' + version + '", urls=' + JSON.stringify(urls) + ';\n' + worker,
       })
     },
   }

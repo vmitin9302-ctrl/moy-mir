@@ -35,13 +35,19 @@ if (!check.rows[0].rls) throw Error('Требуется роль PostgreSQL с �
 const server = createSchoolHost(pool, schoolApi(pool))
 const port = process.env.MM_TEST_DIR ? 5187 : Number(process.env.MM_PORT || 4174)
 const host = process.env.MM_CONTAINER === '1' ? '0.0.0.0' : '127.0.0.1'
+let stopDelivery,
+  closing = false
 server.listen(port, host, () => {
   console.log('Школьный сервер, порт', port)
-  startDelivery(pool)
+  if (!closing) stopDelivery = startDelivery(pool)
 })
 for (const signal of ['SIGTERM', 'SIGINT'])
   process.once(signal, () => {
+    if (closing) return
+    closing = true
+    const drained = stopDelivery?.()
     server.close(async () => {
+      await drained
       await pool.end()
       process.exit(0)
     })

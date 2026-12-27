@@ -133,7 +133,8 @@ export async function notifications(c: PoolClient, user: Identity, session: stri
 }
 
 type Deliver = (device: PushSubscription) => Promise<unknown>
-export async function deliverUpdates(pool: Pool, send: Deliver) {
+export async function deliverUpdates(pool: Pool, send: Deliver, signal?: AbortSignal) {
+  if (signal?.aborted) return
   const jobs = await transaction(pool, async (c) => {
     await c.query("SET LOCAL mm.delivery='on'")
     return (
@@ -142,6 +143,7 @@ export async function deliverUpdates(pool: Pool, send: Deliver) {
     ).rows
   })
   for (const job of jobs) {
+    if (signal?.aborted) break
     const pending = await transaction(pool, async (c) => {
       await scope(c, job.account, job.session_digest)
       // Recheck membership, the owner and any linked school every time.
@@ -198,21 +200,36 @@ export async function deliverUpdates(pool: Pool, send: Deliver) {
   }
 }
 
+// Stop acquiring jobs before the pool closes. A claimed notification gets to
+// finish, including its acknowledgement, even when shutdown was requested.
+export function scheduleDelivery(run: (signal: AbortSignal) => Promise<void>, interval = 20000) {
+  const controller = new AbortController()
+  let active: Promise<void> | undefined
+  const timer = setInterval(() => {
+    if (controller.signal.aborted || active) return
+    active = run(controller.signal)
+      .catch(() => {
+        console.warn('Не удалось обработать очередь уведомлений.')
+      })
+      .finally(() => {
+        active = undefined
+      })
+  }, interval).unref()
+  return async () => {
+    clearInterval(timer)
+    controller.abort()
+    await active
+  }
+}
+
 export function startDelivery(pool: Pool) {
   const vapidDetails = config()
   if (!vapidDetails) return
-  let busy = false
-  setInterval(async () => {
-    if (busy) return
-    busy = true
-    try {
-      await deliverUpdates(pool, (device) =>
-        sendNotification(device, 'update', { TTL: 60, timeout: 8000, vapidDetails }),
-      )
-    } catch {
-      console.warn('Не удалось обработать очередь уведомлений.')
-    } finally {
-      busy = false
-    }
-  }, 20000).unref()
+  return scheduleDelivery((signal) =>
+    deliverUpdates(
+      pool,
+      (device) => sendNotification(device, 'update', { TTL: 60, timeout: 8000, vapidDetails }),
+      signal,
+    ),
+  )
 }
