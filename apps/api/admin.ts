@@ -1,3 +1,4 @@
+import { firstGrade } from '../../packages/contracts/roster.ts'
 import { createHash, randomBytes } from 'node:crypto'
 import type { PoolClient } from 'pg'
 import type { AdminCommand, AdminState } from '../../packages/contracts/admin.ts'
@@ -19,10 +20,7 @@ function check(ok: unknown, status = 400): asserts ok {
 
 async function snapshot(c: PoolClient, school: number, platform: boolean): Promise<AdminState> {
   const schools = (
-    await c.query('SELECT id,name,archived FROM schools WHERE $1 OR id=$2 ORDER BY id', [
-      platform,
-      school,
-    ])
+    await c.query('SELECT id,name,archived FROM schools WHERE id=$1 ORDER BY id', [school])
   ).rows
   const classes = platform
     ? []
@@ -35,15 +33,15 @@ async function snapshot(c: PoolClient, school: number, platform: boolean): Promi
     ? []
     : (
         await c.query(
-          'SELECT school,child,name,class_id AS "classId",archived FROM pupils WHERE school=$1 ORDER BY child',
+          'SELECT school,child,name,class_id AS "classId",archived FROM pupils WHERE school=$1 AND class_id IN (SELECT id FROM classes) ORDER BY child',
           [school],
         )
       ).rows
   const accounts = (
     await c.query(
       `SELECT a.id,a.login,a.role,a.school,a.active,
-      ARRAY(SELECT child FROM membership m WHERE m.account=a.id AND m.active ORDER BY child) AS children
-      FROM accounts a WHERE ($1 AND a.role='director')
+      ARRAY(SELECT child FROM membership m WHERE m.account=a.id AND m.active AND EXISTS (SELECT FROM pupils p JOIN classes g ON g.id=p.class_id WHERE p.school=m.school AND p.child=m.child) ORDER BY child) AS children
+      FROM accounts a WHERE ($1 AND a.role='director' AND a.school=$2)
       OR (NOT $1 AND a.school=$2 AND a.role=ANY($3::text[])) ORDER BY a.id`,
       [platform, school, staff],
     )
@@ -90,7 +88,17 @@ async function change(c: PoolClient, user: Identity, platform: boolean, cmd: Adm
   if (cmd.op === 'school' || cmd.op === 'class' || cmd.op === 'pupil') {
     check(platform === (cmd.op === 'school'), 403)
     check(typeof cmd.name === 'string' && !/[\u0000-\u001f\u007f]/.test(cmd.name))
-    const name = cmd.name.trim()
+    let name = cmd.name.trim()
+    if (cmd.op === 'school') check(cmd.id === school, 403)
+    if (cmd.op === 'class') {
+      if (cmd.id !== undefined)
+        check(
+          (await c.query('SELECT FROM classes WHERE id=$1 AND school=$2', [cmd.id, school])).rowCount,
+          403,
+        )
+      name = name.toUpperCase().replace(/^1[ -]?([А-ЯЁ])$/, '1 $1')
+      check(firstGrade.test(name))
+    }
     check(name && name.length <= 100)
     check(cmd.archived === undefined || typeof cmd.archived === 'boolean')
     if (cmd.op === 'pupil') {
@@ -116,7 +124,7 @@ async function change(c: PoolClient, user: Identity, platform: boolean, cmd: Adm
         check(
           (
             await c.query(
-              'UPDATE pupils SET name=$1,class_id=$2,archived=coalesce($3,archived) WHERE school=$4 AND child=$5',
+              'UPDATE pupils SET name=$1,class_id=$2,archived=coalesce($3,archived) WHERE school=$4 AND child=$5 AND class_id IN (SELECT id FROM classes)',
               [name, cmd.classId, cmd.archived, school, target],
             )
           ).rowCount,
@@ -125,10 +133,11 @@ async function change(c: PoolClient, user: Identity, platform: boolean, cmd: Adm
       }
     } else if (cmd.id === undefined) {
       check(!cmd.archived)
-      const result =
-        cmd.op === 'school'
-          ? await c.query('INSERT INTO schools(name) VALUES($1) RETURNING id', [name])
-          : await c.query('INSERT INTO classes(name,school) VALUES($1,$2) RETURNING id', [name, school])
+      check(cmd.op === 'class', 403)
+      const result = await c.query('INSERT INTO classes(name,school) VALUES($1,$2) RETURNING id', [
+        name,
+        school,
+      ])
       target = result.rows[0].id
     } else {
       target = cmd.id
@@ -157,7 +166,10 @@ async function change(c: PoolClient, user: Identity, platform: boolean, cmd: Adm
     let renew = cmd.op !== 'account'
     if (cmd.op === 'invite') {
       check(numeric(cmd.school) && Array.isArray(cmd.children))
-      check(platform ? cmd.role === 'director' : staff.includes(cmd.role) && cmd.school === school, 403)
+      check(
+        cmd.school === school && (platform ? cmd.role === 'director' : staff.includes(cmd.role)),
+        403,
+      )
       check(platform ? !cmd.children.length : cmd.children.length > 0)
       check(typeof cmd.login === 'string' && /^[a-z0-9][a-z0-9._-]{2,63}$/.test(cmd.login))
       login = cmd.login
@@ -175,7 +187,7 @@ async function change(c: PoolClient, user: Identity, platform: boolean, cmd: Adm
         await c.query(
           `SELECT a.login,a.active FROM accounts a JOIN schools s ON s.id=a.school
           WHERE a.id=$1 AND NOT s.archived AND
-          (($2 AND a.role='director') OR (NOT $2 AND a.school=$3 AND a.role=ANY($4::text[])))
+          (($2 AND a.role='director' AND a.school=$3) OR (NOT $2 AND a.school=$3 AND a.role=ANY($4::text[])))
           FOR UPDATE OF a`,
           [target, platform, school, staff],
         )
@@ -200,7 +212,7 @@ async function change(c: PoolClient, user: Identity, platform: boolean, cmd: Adm
     if (renew) {
       const code = randomBytes(32).toString('base64url')
       await c.query(
-        "UPDATE accounts SET password_hash=NULL,invite_hash=$1,invite_until=now()+interval '24 hours' WHERE id=$2",
+        "UPDATE accounts SET password_hash=NULL,temporary_until=NULL,invite_hash=$1,invite_until=now()+interval '24 hours' WHERE id=$2",
         [createHash('sha256').update(code).digest('hex'), target],
       )
       invite = { login, code }

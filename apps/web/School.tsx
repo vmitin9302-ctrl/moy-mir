@@ -7,6 +7,28 @@ import { OfflineTools } from './Mobile'
 import { WelcomeArt } from './Studio'
 
 type Mode = 'login' | 'activate' | 'reset' | 'change'
+type Exit = 'logout' | 'logout-all'
+const exitPrefix = 'mm:exit:v1:'
+
+// A reload must not restore a session whose sign-out failed. A fingerprint
+// identifies only that session, even if a different adult uses the same tab.
+async function exitKey(context: string) {
+  const bytes = new TextEncoder().encode('exit:' + context)
+  const digest = await crypto.subtle.digest('SHA-256', bytes)
+  return exitPrefix + Array.from(new Uint8Array(digest), (v) => v.toString(16).padStart(2, '0')).join('')
+}
+function saveExit(key: string, endpoint?: Exit) {
+  // Keep a per-tab fallback if the shared storage quota was exhausted.
+  for (const store of ['localStorage', 'sessionStorage'] as const) {
+    try {
+      if (endpoint) {
+        window[store].setItem(key, endpoint)
+        return
+      }
+      window[store].removeItem(key)
+    } catch {}
+  }
+}
 export type SchoolActions = {
   session: SchoolSession
   logout: () => Promise<void>
@@ -58,23 +80,38 @@ function PasswordFields() {
   )
 }
 
+// The local teacher launcher passes a one-time invitation in a URL fragment.
+// Strip it before the first network call, history entry or install prompt.
+function setupInvitation() {
+  const token = location.hash.match(/^#teacher=([A-Za-z0-9_-]{43})$/)?.[1]
+  if (token) history.replaceState(null, '', location.pathname)
+  return token
+}
 export function School({ children }: { children: (actions: SchoolActions) => ReactNode }) {
   const [session, setSession] = useState<SchoolSession>()
   const active = useRef<string | undefined>(undefined)
+  const fingerprint = useRef<Promise<string> | undefined>(undefined)
   const authenticatingNow = useRef(false)
   const [leaving, setLeaving] = useState(false)
-  function adopt(next?: SchoolSession) {
+  function adopt(next?: SchoolSession, key?: string) {
     active.current = next?.context
+    fingerprint.current = next?.context
+      ? key
+        ? Promise.resolve(key)
+        : exitKey(next.context).catch(() => '')
+      : undefined
     setSession(next)
   }
   const [challenge, challengeTo] = useState<{ ticket: string; uri?: string; secret?: string }>()
-  const [mode, setMode] = useState<Mode>('login')
+  const [bootstrap, setBootstrap] = useState(setupInvitation)
+  const [temporary, requestPrivate] = useState<{ login: string; password: string; enroll: boolean }>()
+  const [mode, setMode] = useState<Mode>(bootstrap ? 'activate' : 'login')
   const [restoring, restore] = useState(true)
   const [expired, lock] = useState(false)
   const [error, setError] = useState('')
   const [pending, wait] = useState(false)
   const [changed, setChanged] = useState(false)
-  const [failedExit, retry] = useState<'logout' | 'logout-all'>()
+  const [failedExit, retry] = useState<Exit>()
   const dialog = useRef<HTMLDialogElement>(null)
   const authenticating = mode === 'login'
   const changing = mode === 'change'
@@ -88,8 +125,13 @@ export function School({ children }: { children: (actions: SchoolActions) => Rea
           signal: controller.signal,
         })
         if (response.ok) {
-          const next = await response.json()
-          if (!controller.signal.aborted) adopt(next)
+          const next: SchoolSession = await response.json()
+          const key = await exitKey(next.context)
+          if (controller.signal.aborted) return
+          // If local storage is blocked, fail closed on automatic restoration.
+          const queued = localStorage.getItem(key) ?? sessionStorage.getItem(key)
+          if (queued === 'logout' || queued === 'logout-all') retry(queued)
+          adopt(next, key)
         } else if (![401, 403].includes(response.status)) throw Error()
       } catch {
         if (!controller.signal.aborted) setError('Не удалось проверить сеанс. Попробуйте войти снова.')
@@ -103,6 +145,8 @@ export function School({ children }: { children: (actions: SchoolActions) => Rea
 
   function reset(next: Mode = 'login') {
     challengeTo(undefined)
+    setBootstrap(undefined)
+    requestPrivate(undefined)
     setMode(next)
     setChanged(false)
     setError('')
@@ -123,9 +167,15 @@ export function School({ children }: { children: (actions: SchoolActions) => Rea
     const check = () => {
       if (Date.now() >= session.until) expire()
     }
+    const signedOutElsewhere = async (event: StorageEvent) => {
+      if (!event.key?.startsWith(exitPrefix) || !event.newValue) return
+      if (event.key === (await fingerprint.current)) expire()
+    }
+    window.addEventListener('storage', signedOutElsewhere)
     document.addEventListener('visibilitychange', check)
     return () => {
       clearTimeout(timer)
+      window.removeEventListener('storage', signedOutElsewhere)
       document.removeEventListener('visibilitychange', check)
     }
   }, [session])
@@ -145,13 +195,16 @@ export function School({ children }: { children: (actions: SchoolActions) => Rea
     })
   }
 
-  async function logout(endpoint: 'logout' | 'logout-all' = 'logout') {
+  async function logout(endpoint: Exit = 'logout') {
     if (authenticatingNow.current || active.current !== session?.context) return
     authenticatingNow.current = true
     setLeaving(true)
     wait(true)
     try {
+      const key = await fingerprint.current
+      if (key) saveExit(key, endpoint)
       const response = await post(endpoint, {})
+      if (key && (response.status === 200 || response.status === 401)) saveExit(key)
       if (response.status === 401 || response.status === 403) return expire()
       if (response.status !== 200) throw Error()
       retry(undefined)
@@ -176,8 +229,12 @@ export function School({ children }: { children: (actions: SchoolActions) => Rea
     const password = field('password')
     setChanged(false)
     setError('')
-    if (!challenge && !authenticating && password !== field('repeat')) {
+    if (!challenge && (temporary || !authenticating) && password !== field('repeat')) {
       setError('Пароли не совпадают. Проверьте оба поля.')
+      return
+    }
+    if (temporary && temporary.password === password) {
+      setError('Новый пароль должен отличаться от временного.')
       return
     }
     authenticatingNow.current = true
@@ -185,20 +242,29 @@ export function School({ children }: { children: (actions: SchoolActions) => Rea
     try {
       const response = challenge
         ? await post('mfa', { ticket: challenge.ticket, otp: field('otp') })
-        : authenticating
-          ? await post('login', {
-              login: field('login').trim(),
-              password,
-              enroll: fields.has('enroll'),
-            })
-          : changing
-            ? await post('password', { currentPassword: field('currentPassword'), password })
-            : await post('activate', {
-                code: field('code').trim(),
+        : temporary
+          ? await post('login', { ...temporary, nextPassword: password })
+          : authenticating
+            ? await post('login', {
+                login: field('login').trim(),
                 password,
                 enroll: fields.has('enroll'),
               })
+            : changing
+              ? await post('password', { currentPassword: field('currentPassword'), password })
+              : await post('activate', {
+                  code: bootstrap ?? field('code').trim(),
+                  password,
+                  enroll: fields.has('enroll'),
+                })
+      if (response.status === 428 && authenticating && !temporary && !challenge) {
+        if (!form.isConnected) return
+        requestPrivate({ login: field('login').trim(), password, enroll: fields.has('enroll') })
+        form.reset()
+        return
+      }
       if (response.status === 202) {
+        requestPrivate(undefined)
         const challengeData = await response.json()
         if (!form.isConnected) return
         form.reset()
@@ -207,6 +273,11 @@ export function School({ children }: { children: (actions: SchoolActions) => Rea
       }
       if (!response.ok) {
         if (changing && [401, 403].includes(response.status)) return expire()
+        if (temporary && response.status === 401) {
+          reset()
+          setError('Пароль больше не действует. Войдите заново или попросите учителя выдать новый.')
+          return
+        }
         if (response.status === 429) setError('Слишком много попыток. Подождите и попробуйте снова.')
         else if (![400, 401, 403].includes(response.status)) throw Error()
         else if (challenge)
@@ -407,23 +478,47 @@ export function School({ children }: { children: (actions: SchoolActions) => Rea
           <p>Уроки, домашние задания и дневник для первого класса.</p>
         </section>
         <section className="school-fields">
-          {!authenticating && (
+          {(!authenticating || temporary) && (
             <button className="back" disabled={pending} onClick={() => reset()}>
               <ArrowLeft />
               Ко входу
             </button>
           )}
-          <h1>{titles[mode]}</h1>
-          {authenticating && <p>Родителям нужны логин и пароль от учителя.</p>}
-          {!authenticating && (
+          <h1>
+            {bootstrap ? 'Начать работу учителю' : temporary ? 'Придумайте свой пароль' : titles[mode]}
+          </h1>
+          {bootstrap && (
+            <p>
+              Ваш логин <strong>teacher</strong>. Задайте пароль и добавьте первого ученика.
+            </p>
+          )}
+          {temporary && (
+            <p>
+              Вы вошли по временному паролю. После сохранения войти в дневник можно будет только с новым
+              паролем.
+            </p>
+          )}
+          {authenticating && !temporary && <p>Родителям нужны логин и пароль от учителя.</p>}
+          {!authenticating && !bootstrap && (
             <p>
               {mode === 'reset'
-                ? 'Попросите в школе новое приглашение. Введите полученный код и придумайте новый пароль.'
+                ? 'Родители могут получить новый временный пароль у учителя и ввести его при обычном входе. Если вам выдали код восстановления, введите его здесь.'
                 : 'Введите одноразовый код от школы и создайте пароль. После входа вы увидите свой логин в разделе «Аккаунт».'}
             </p>
           )}
-          <form className="school-form" key={mode} onSubmit={submit}>
-            {authenticating ? (
+          <form className="school-form" key={temporary ? 'temporary' : mode} onSubmit={submit}>
+            {bootstrap || temporary ? (
+              <>
+                <input
+                  hidden
+                  readOnly
+                  name="login"
+                  autoComplete="username"
+                  value={temporary?.login ?? 'teacher'}
+                />
+                <PasswordFields />
+              </>
+            ) : authenticating ? (
               <>
                 <label>
                   Логин
@@ -460,11 +555,11 @@ export function School({ children }: { children: (actions: SchoolActions) => Rea
             )}
             {feedback}
             <button disabled={pending} className="primary">
-              {submitLabels[mode]}
+              {bootstrap ? 'Перейти к классу' : temporary ? 'Сохранить и войти' : submitLabels[mode]}
               <ArrowRight />
             </button>
           </form>
-          {authenticating && (
+          {authenticating && !temporary && (
             <div className="row">
               <button className="back" disabled={pending} onClick={() => reset('activate')}>
                 Первый вход
@@ -476,16 +571,20 @@ export function School({ children }: { children: (actions: SchoolActions) => Rea
           )}
         </section>
       </div>
+      <OfflineTools />
       <button
         className="back practice-without-login"
         onClick={() => {
+          // Do not restore the scroll offset of the long installation panel
+          // on top of the practice menu. Its sign-in button belongs on screen.
+          history.scrollRestoration = 'manual'
+          window.scrollTo({ top: 0, behavior: 'instant' })
           location.hash = 'practice'
           location.reload()
         }}
       >
         Заниматься без входа
       </button>
-      <OfflineTools />
       <footer>Используйте только тестовые профили и отдельный пароль для этой версии.</footer>
     </main>
   )

@@ -62,6 +62,7 @@ const Schedule = lazy(() => import('./Schedule'))
 const Routes = lazy(() => import('./Routes'))
 const SpecialistDesk = lazy(() => import('./SpecialistDesk'))
 const Specialist = lazy(() => import('./Specialist'))
+const TeacherRoster = lazy(() => import('./TeacherRoster'))
 const Admin = lazy(() => import('./Admin'))
 const Lesson = lazy(() => import('../../packages/lesson-engine/Lesson'))
 import { library } from '../../content/lessons/library'
@@ -105,6 +106,8 @@ type NoteDraft = {
 type GroupLesson = { expectedClass: string; expectedChildren: number[]; body: string }
 function App({ session, logout, account, expire: endSession, refresh }: Partial<SchoolActions>) {
   const profile = session?.profile
+  const [managing, manageClass] = useState(profile?.role === 'teacher' && profile.pupils.length === 0)
+  const [refreshFailed, showRetry] = useState(false)
   const savedDrafts = useMemo<MessageDrafts>(() => new Map(), [session?.context])
   const online = useConnectivity()
   const [queued, setQueued] = useState(false)
@@ -379,8 +382,10 @@ function App({ session, logout, account, expire: endSession, refresh }: Partial<
     }
   }
   useEffect(() => {
-    void sync()
-  }, [])
+    // Refresh after React commits the new child. Starting a request before
+    // that makes the previous profile's cleanup abort it and strand the lock.
+    if (!managing) void sync()
+  }, [managing])
   const list = entries.filter((e) => e.child === child)
   const last = list.find((e) => e.kind === 'task' || e.kind === 'result')
   const open = last?.kind === 'task' && !last.cancelled
@@ -521,6 +526,44 @@ function App({ session, logout, account, expire: endSession, refresh }: Partial<
   }
   const islandProfile = session ? preferenceId : 'demo-island'
   const cardProfile = island ? preferencesStorageKey(home, islandProfile) : storage
+  if (managing && teacher && session && endSession && refresh && screen === 'desk') {
+    const dismiss = async (changed: boolean) => {
+      if (changed || refreshFailed) {
+        try {
+          const response = await fetch('/api/session', { cache: 'no-store' })
+          if ([401, 403].includes(response.status)) return endSession(session.context)
+          if (!response.ok) throw Error()
+          const next: SchoolSession = await response.json()
+          if (next.context !== session.context || next.profile.role !== 'teacher')
+            return endSession(session.context)
+          const fresh = next.profile.pupils.find((p) => !profile?.children.includes(p.child))
+          if (fresh) {
+            filterClass('')
+            findPupil('')
+            selectPupil(fresh.child)
+            setTab('Дневник')
+          }
+          refresh(next)
+          showRetry(false)
+          setEntries([])
+        } catch {
+          showRetry(true)
+          return
+        }
+      }
+      manageClass(false)
+    }
+    return (
+      <Suspense fallback={<p>Открываем класс…</p>}>
+        {refreshFailed && (
+          <p role="alert">
+            Не удалось обновить класс. Восстановите соединение и нажмите «В кабинет» ещё раз.
+          </p>
+        )}
+        <TeacherRoster session={session} expire={() => endSession(session.context)} close={dismiss} />
+      </Suspense>
+    )
+  }
   if (island && screen !== 'lesson')
     return (
       <Suspense fallback={<p>Открываем остров…</p>}>
@@ -781,6 +824,17 @@ function App({ session, logout, account, expire: endSession, refresh }: Partial<
             Войти в школу
           </button>
         )}
+        {teacher && session && screen === 'desk' && (
+          <button
+            className="back teacher-class"
+            disabled={busy}
+            onClick={() => {
+              if (discardDraft()) manageClass(true)
+            }}
+          >
+            Мой класс
+          </button>
+        )}
         {account && (
           <button
             className="back school-account"
@@ -830,6 +884,7 @@ function App({ session, logout, account, expire: endSession, refresh }: Partial<
       )}
       {!role ? (
         <>
+          {packaged && <OfflineTools />}
           <section className="hero entry-art">
             <WelcomeArt />
             <div>
@@ -844,7 +899,7 @@ function App({ session, logout, account, expire: endSession, refresh }: Partial<
               </button>
             </div>
           </section>
-          <h2>Выберите роль</h2>
+          <h2>{packaged ? 'Попробовать без входа' : 'Выберите роль'}</h2>
           <section className="roles">
             {profiles.map(({ id, Icon, copy }) => (
               <button
@@ -864,7 +919,7 @@ function App({ session, logout, account, expire: endSession, refresh }: Partial<
               </button>
             ))}
           </section>
-          <OfflineTools />
+          {!packaged && <OfflineTools />}
           <footer>Данные вымышлены. Для демонстрации всех ролей используйте один браузер.</footer>
         </>
       ) : screen === 'detail' ? (
@@ -1190,7 +1245,13 @@ function App({ session, logout, account, expire: endSession, refresh }: Partial<
                   )}
                 </Suspense>
               )}
-              {!selected && <p>Нет доступных учеников. Обратитесь к директору школы.</p>}
+              {!selected && (
+                <p>
+                  {teacher
+                    ? 'Откройте «Мой класс» и добавьте первого ученика.'
+                    : 'Попросите учителя проверить доступ к дневнику.'}
+                </p>
+              )}
               {selected && done && (
                 <p className="success" role="status">
                   <CheckCircle />{' '}

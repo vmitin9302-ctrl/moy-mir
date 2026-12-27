@@ -1,3 +1,5 @@
+import { roster } from './roster.ts'
+import { installationSchool } from '../../packages/database/installation.ts'
 import { createHash, randomBytes } from 'node:crypto'
 import type { Connect } from 'vite'
 import type { Pool, PoolClient } from 'pg'
@@ -23,7 +25,7 @@ import type { Action } from '../../packages/contracts/index.ts'
 const digest = (s: string) => createHash('sha256').update(s).digest('hex')
 const context = (id: string) => digest('context:' + id)
 const ttl = 3600
-const accountSql = `SELECT a.id,a.school,a.login,a.role,a.password_hash,a.totp_secret,a.totp_last,CASE WHEN a.invite_until>now() THEN a.invite_hash END invite_hash,s.name,
+const accountSql = `SELECT a.id,a.school,a.login,a.role,a.password_hash,a.totp_secret,a.totp_last,a.temporary_until,CASE WHEN a.invite_until>now() THEN a.invite_hash END invite_hash,s.name,
  scope.children,scope.pupils
  FROM accounts a JOIN schools s ON s.id=a.school
  CROSS JOIN LATERAL (
@@ -32,7 +34,7 @@ const accountSql = `SELECT a.id,a.school,a.login,a.role,a.password_hash,a.totp_s
   FROM membership m JOIN pupils p ON p.school=m.school AND p.child=m.child
   JOIN classes g ON g.school=p.school AND g.id=p.class_id
   WHERE m.account=a.id AND m.active AND NOT p.archived AND NOT g.archived AND a.role NOT IN ('admin','director')
- ) scope WHERE a.active AND (a.role='admin' OR NOT s.archived) AND `
+ ) scope WHERE (nullif(current_setting('mm.site',true),'')::int IS NULL OR a.school=nullif(current_setting('mm.site',true),'')::int) AND a.active AND (a.role='admin' OR NOT s.archived) AND `
 const profile = (u: Identity) => ({
   preferenceScope: digest('preferences:' + u.school + ':' + u.id).slice(0, 16),
   school: u.name,
@@ -41,13 +43,7 @@ const profile = (u: Identity) => ({
   role: u.role,
   children: u.children,
 })
-const linked =
-  accountSql + "a.role='parent' AND a.id IN (SELECT member_id FROM family_links WHERE owner_id=$1)"
-const view = async (c: PoolClient, u: Identity, id: string, until: number) => ({
-  family:
-    u.role === 'parent'
-      ? (await c.query(linked + ' ORDER BY a.school', [u.id])).rows.map(profile)
-      : undefined,
+const view = (u: Identity, id: string, until: number) => ({
   mfa: !!u.totp_secret,
   profile: profile(u),
   login: u.login,
@@ -58,6 +54,7 @@ type Result = { status: number; value?: unknown; cookie?: string }
 type Input = Action & {
   login?: unknown
   password?: unknown
+  nextPassword?: unknown
   currentPassword?: unknown
   code?: unknown
   ticket?: string
@@ -75,7 +72,7 @@ async function issue(c: PoolClient, user: Identity, old: string, event: string):
     [digest(id), user.id, !!user.totp_secret],
   )
   await audit(c, event, user)
-  return { status: 200, cookie: id, value: await view(c, user, id, rows[0].expires.getTime()) }
+  return { status: 200, cookie: id, value: view(user, id, rows[0].expires.getTime()) }
 }
 
 async function route(
@@ -125,6 +122,20 @@ async function route(
       await audit(c, 'login.failed', user)
       return { status: 401 }
     }
+    if (!activate && user.temporary_until) {
+      if (user.role !== 'parent' || user.temporary_until.getTime() <= Date.now()) return { status: 401 }
+      if (data.nextPassword === undefined) return { status: 428 }
+      if (!validPassword(data.nextPassword) || data.password === data.nextPassword)
+        return { status: 400 }
+      const next = await encode(data.nextPassword)
+      if (user.totp_secret || data.enroll === true) return challenge(user, undefined, next)
+      await c.query('UPDATE accounts SET password_hash=$1,temporary_until=NULL WHERE id=$2', [
+        next,
+        user.id,
+      ])
+      await c.query('DELETE FROM sessions WHERE account=$1', [user.id])
+      await audit(c, 'password', user)
+    } else if (!activate && data.nextPassword !== undefined) return { status: 401 }
     if (!activate && data.enroll === true && !user.totp_secret && !mandatory(user))
       return challenge(user)
     if (!activate && (mandatory(user) || user.totp_secret)) {
@@ -150,42 +161,14 @@ async function route(
   )
   if (mandatory(user) && !user.totp_secret) return { status: 401 }
   if (!rows.length) return { status: 401 }
-  if (path === 'session')
-    return { status: 200, value: await view(c, user, id, rows[0].expires.getTime()) }
+  if (school !== undefined && school !== String(user.school)) return { status: 403 }
+  if (path === 'session') return { status: 200, value: view(user, id, rows[0].expires.getTime()) }
   if (csrf !== context(id)) return { status: 403 }
   if (path === 'admin') {
     if (!mandatory(user)) return { status: 403 }
     return admin(c, user, data)
   }
-  if (path === 'family') {
-    if (user.role !== 'parent') return { status: 403 }
-    const code = data?.code
-    if (typeof code !== 'string' || code.length > 128 || !code.trim()) return { status: 400 }
-    const member: Identity | undefined = (
-      await c.query(
-        accountSql +
-          `a.invite_hash=$1 AND a.invite_until>clock_timestamp() AND a.role='parent'
-       AND a.school<>$2 AND a.password_hash IS NULL AND a.totp_secret IS NULL
-       AND NOT EXISTS (SELECT 1 FROM family_links WHERE owner_id=$3 AND school=a.school)
-       FOR UPDATE OF a`,
-        [digest(code.trim()), user.school, user.id],
-      )
-    ).rows[0]
-    if (!member || !member.children.length) {
-      await audit(c, 'family.failed', user)
-      return { status: 400 }
-    }
-    await c.query('UPDATE accounts SET invite_hash=NULL,invite_until=NULL WHERE id=$1', [member.id])
-    await c.query('DELETE FROM sessions WHERE account=$1', [member.id])
-    await c.query('INSERT INTO family_links(owner_id,member_id,school) VALUES($1,$2,$3)', [
-      user.id,
-      member.id,
-      member.school,
-    ])
-    await audit(c, 'family.link', user)
-    await audit(c, 'family.member', member)
-    return { status: 200, value: await view(c, user, id, rows[0].expires.getTime()) }
-  }
+  if (path === 'roster') return roster(c, user, data)
   if (
     [
       'journal',
@@ -207,42 +190,22 @@ async function route(
       'attachment',
     ].includes(path)
   ) {
-    let actor = user
-    if (school !== undefined && school !== String(user.school)) {
-      if (user.role !== 'parent' || !/^[1-9][0-9]{0,9}$/.test(school) || Number(school) > 2147483647)
-        return { status: 403 }
-      const member = (
-        await c.query(linked + ' AND a.school=$2 FOR UPDATE OF a', [user.id, Number(school)])
-      ).rows[0]
-      // Recheck after acquiring the lock in case an invitation was reissued concurrently.
-      if (
-        !member ||
-        !(
-          await c.query('SELECT 1 FROM family_links WHERE owner_id=$1 AND member_id=$2', [
-            user.id,
-            member.id,
-          ])
-        ).rowCount
-      )
-        return { status: 403 }
-      actor = member
-    }
-    if (path === 'revisions') return revisions(c, actor, data)
-    if (path === 'exchange') return exchange(c, actor, data)
-    if (path === 'support') return support(c, actor, data)
-    if (path === 'cards') return cards(c, actor, data)
-    if (path === 'builder' || path === 'catalog') return builder(c, actor, path === 'catalog', data)
-    if (path === 'learning') return learning(c, actor, data)
-    if (path === 'journal') return diary(c, actor, data)
-    if (path === 'calendar') return calendar(c, actor, data)
-    if (path === 'history') return history(c, actor, data)
-    if (path === 'unread') return data === undefined ? unreadCount(c, actor) : { status: 400 }
-    if (path === 'notifications') return notifications(c, actor, digest(id), data)
-    if (path === 'messages') return messages(c, actor, data)
-    if (path === 'schedule') return schedule(c, actor, data)
-    if (path === 'routes') return routes(c, actor, data)
-    if (path === 'specialist') return specialist(c, actor, data)
-    return attachment(c, actor, data)
+    if (path === 'revisions') return revisions(c, user, data)
+    if (path === 'exchange') return exchange(c, user, data)
+    if (path === 'support') return support(c, user, data)
+    if (path === 'cards') return cards(c, user, data)
+    if (path === 'builder' || path === 'catalog') return builder(c, user, path === 'catalog', data)
+    if (path === 'learning') return learning(c, user, data)
+    if (path === 'journal') return diary(c, user, data)
+    if (path === 'calendar') return calendar(c, user, data)
+    if (path === 'history') return history(c, user, data)
+    if (path === 'unread') return data === undefined ? unreadCount(c, user) : { status: 400 }
+    if (path === 'notifications') return notifications(c, user, digest(id), data)
+    if (path === 'messages') return messages(c, user, data)
+    if (path === 'schedule') return schedule(c, user, data)
+    if (path === 'routes') return routes(c, user, data)
+    if (path === 'specialist') return specialist(c, user, data)
+    return attachment(c, user, data)
   }
   if (path === 'password') {
     if (
@@ -270,7 +233,7 @@ async function route(
   return { status: 404 }
 }
 
-export function schoolApi(pool: Pool): Connect.NextHandleFunction {
+export function schoolApi(pool: Pool, site = installationSchool()): Connect.NextHandleFunction {
   const failures: number[] = []
   let working = 0
   return async (req, res, next) => {
@@ -292,6 +255,7 @@ export function schoolApi(pool: Pool): Connect.NextHandleFunction {
       (!post &&
         ![
           'journal',
+          'roster',
           'admin',
           'session',
           'routes',
@@ -344,24 +308,25 @@ export function schoolApi(pool: Pool): Connect.NextHandleFunction {
         return send(400)
       }
     }
-    const auth = ['password', 'login', 'activate', 'mfa', 'family'].includes(path)
+    const auth = ['password', 'login', 'activate', 'mfa'].includes(path)
     if (auth) {
       while (failures.length && failures[0] < Date.now() - 60000) failures.shift()
       if (failures.length >= 10 || working >= 2) return send(429)
       working++
     }
     try {
-      const result = await transaction(pool, (c) =>
-        route(
+      const result = await transaction(pool, async (c) => {
+        if (site !== null) await c.query("SELECT set_config('mm.site',$1,true)", [String(site)])
+        return route(
           c,
           path,
           id,
           req.headers['x-context'] as string | undefined,
           req.headers['x-school'] as string | undefined,
           data,
-        ),
-      )
-      if (auth && result.status >= 400) failures.push(Date.now())
+        )
+      })
+      if (auth && result.status >= 400 && result.status !== 428) failures.push(Date.now())
       if (result.cookie !== undefined)
         res.setHeader(
           'Set-Cookie',

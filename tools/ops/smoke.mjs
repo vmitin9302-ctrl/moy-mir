@@ -71,12 +71,13 @@ try {
   try {
     const result = (
       await db.query(
-        'SELECT (SELECT count(*)::int FROM moy_mir.accounts) AS admins,(SELECT count(*)::int FROM moy_mir.pupils) AS pupils, (SELECT max(version) FROM moy_mir.migrations) AS version',
+        `SELECT (SELECT count(*)::int FROM moy_mir.accounts WHERE role='admin') AS admins,(SELECT count(*)::int FROM moy_mir.accounts WHERE role='teacher') AS teachers,(SELECT count(*)::int FROM moy_mir.pupils) AS pupils, (SELECT max(version) FROM moy_mir.migrations) AS version`,
       )
     ).rows[0]
     assert.equal(result.admins, 1)
     assert.equal(result.pupils, 0)
-    assert(result.version >= 26)
+    assert.equal(result.teachers, 1)
+    assert(result.version >= 27)
     const invites = JSON.parse(readFileSync(join(temp, '.local/admin-invitations.json'), 'utf8'))
     assert.deepEqual(
       invites.map((i) => i.login),
@@ -123,7 +124,7 @@ try {
       await original.query("INSERT INTO schools(name) VALUES('Проба восстановления') RETURNING id")
     ).rows[0].id
     const group = (
-      await original.query("INSERT INTO classes(school,name) VALUES($1,'Тест') RETURNING id", [school])
+      await original.query("INSERT INTO classes(school,name) VALUES($1,'1 А') RETURNING id", [school])
     ).rows[0].id
     await original.query("INSERT INTO pupils(school,child,name,class_id) VALUES($1,0,'Тест',$2)", [
       school,

@@ -1,0 +1,313 @@
+main.mm.teacher-roster {
+  --roster-space: clamp(18px, 2.25vw, 30px);
+  max-width: 1232px;
+  margin: auto;
+  padding-bottom: 44px;
+}
+.teacher-roster > header {
+  border-bottom: 1px solid var(--hair);
+  margin-bottom: var(--roster-space);
+}
+.teacher-roster h2,
+.teacher-roster .roster-add,
+.teacher-roster :is(input, select) {
+  margin: 0;
+}
+.teacher-roster p {
+  max-width: none;
+  font-size: 17px;
+  margin-top: 10px;
+}
+.teacher-roster .roster-grid {
+  display: grid;
+  grid-template-columns: minmax(320px, 2fr) minmax(0, 3fr);
+  align-items: start;
+  gap: clamp(16px, 2vw, 26px);
+  margin-top: 20px;
+}
+.roster-grid > *,
+.roster-confirm,
+.roster-ticket {
+  min-width: 0;
+  background: white;
+  padding: var(--roster-space);
+  border: 1px solid var(--hair);
+  border-radius: 24px;
+  box-shadow: var(--lift);
+}
+.teacher-roster .roster-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  background: linear-gradient(125deg, #e3f6ef, #f6fcf9 65%);
+  border-color: #c8e2db;
+}
+.teacher-roster .roster-add label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  font-size: 16px;
+}
+.teacher-roster .roster-add select {
+  margin-top: 6px;
+}
+.teacher-roster :is(input, select) {
+  min-width: 0;
+  min-height: 48px;
+  font-size: 16px;
+  font-weight: 600;
+  padding: 10px 12px;
+}
+.roster-add small {
+  margin-top: -8px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.roster-list h2 span,
+.roster-grade {
+  background: #e4f3ef;
+  color: #075c55;
+  font-weight: 850;
+  font-size: 16px;
+  letter-spacing: 0;
+  padding: 5px 10px;
+  border-radius: 10px;
+}
+.roster-grade {
+  white-space: nowrap;
+  min-width: 47px;
+  text-align: center;
+}
+.teacher-roster .roster-search {
+  position: relative;
+  margin: 18px 0 8px;
+}
+.roster-search svg {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  left: 14px;
+  color: var(--slate);
+  pointer-events: none;
+}
+.teacher-roster .roster-search input {
+  padding-left: 43px;
+}
+.roster-list ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.roster-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 16px 0;
+}
+.roster-list li + li {
+  border-top: 1px solid var(--hair);
+}
+.roster-list li:last-child {
+  padding-bottom: 0;
+}
+.roster-list strong {
+  font-weight: 850;
+}
+.roster-list small {
+  display: block;
+  font-size: 15px;
+}
+.teacher-roster .roster-list button,
+.roster-actions button:not(.primary) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid #c2dad6;
+  color: #006458;
+  background: white;
+  padding: 10px 14px;
+  border-radius: 13px;
+}
+.teacher-roster .roster-list button {
+  font-size: 15px;
+  min-height: 44px;
+}
+.teacher-roster .roster-list button:hover:enabled,
+.roster-actions button:not(.primary):hover:enabled {
+  border-color: #30887e;
+  background: #eaf8f3;
+}
+.roster-empty {
+  text-align: center;
+  padding: clamp(28px, 5vw, 72px) 0;
+}
+.roster-empty img {
+  display: block;
+  margin: 0 auto 14px;
+}
+.roster-empty strong {
+  font-size: 21px;
+  letter-spacing: -0.5px;
+}
+.teacher-roster .roster-empty p {
+  max-width: 32ch;
+  margin: 6px auto 0;
+}
+.mm .roster-confirm {
+  width: min(calc(100% - 28px), 490px);
+  max-height: 92dvh;
+  color: var(--ink);
+  margin: auto;
+  overscroll-behavior: contain;
+}
+.roster-confirm::backdrop {
+  background: #12324bb3;
+}
+.roster-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+}
+.roster-actions button {
+  flex: 1 auto;
+}
+.roster-issued {
+  max-width: 630px;
+  margin: clamp(24px, 5vh, 54px) auto 0;
+}
+.roster-issued h1:focus {
+  outline: none;
+}
+.roster-ticket {
+  margin-top: 22px;
+  border-top: 6px solid var(--jade);
+}
+.roster-ticket-brand,
+.roster-signin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  justify-content: space-between;
+}
+.roster-ticket-brand {
+  padding-bottom: 16px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--hair);
+}
+.roster-ticket-brand span {
+  font-weight: 750;
+  color: var(--slate);
+}
+.roster-ticket dl {
+  margin: 18px 0 8px;
+  background: #f0f8f6;
+  border: 1px solid #d1e5df;
+  border-radius: 16px;
+  padding: 15px 18px;
+}
+.roster-ticket dl div + div {
+  margin-top: 12px;
+}
+.roster-ticket dt {
+  font-size: 15px;
+  color: var(--slate);
+  font-weight: 750;
+}
+.roster-ticket dd {
+  user-select: all;
+  margin: 4px 0 0;
+  font:
+    700 clamp(18px, 4.6vw, 23px) / 1.3 Consolas,
+    monospace;
+  font-variant-numeric: slashed-zero;
+}
+.roster-ticket small {
+  font-size: 15px;
+}
+.roster-signin {
+  padding-top: 16px;
+  margin-top: 16px;
+  border-top: 1px dashed #a4c4bd;
+}
+.roster-signin div {
+  flex: 1 220px;
+}
+.roster-signin span {
+  display: block;
+  color: #075d54;
+  font-weight: 750;
+}
+.roster-signin svg {
+  margin: 0 auto;
+}
+@media (max-width: 1020px) {
+  .roster-list li {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .roster-list li button {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+@media (max-width: 780px) {
+  .teacher-roster .roster-grid {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 14px;
+  }
+  .teacher-roster > header {
+    gap: 8px;
+    padding-block: 10px;
+  }
+  .teacher-roster > header .badge {
+    order: 1;
+  }
+  .teacher-roster > header .brand {
+    font-size: 23px;
+    gap: 6px;
+  }
+  .teacher-roster > header .brand img {
+    width: 34px;
+  }
+  .teacher-roster > header .back {
+    font-size: 16px;
+    gap: 6px;
+  }
+}
+@media (max-width: 430px) {
+  .roster-actions {
+    flex-direction: column;
+  }
+  .roster-list li button {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+  }
+}
+@media print {
+  body:has(.roster-ticket) > :not(:has(.roster-ticket)),
+  body :has(.roster-ticket) > :not(.roster-ticket):not(:has(.roster-ticket)) {
+    display: none !important;
+  }
+  body:has(.roster-ticket),
+  body :has(.roster-ticket) {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: auto !important;
+    max-width: none !important;
+    background: white !important;
+  }
+  .teacher-roster .roster-ticket {
+    max-width: 157mm;
+    margin: 0 auto;
+    padding: 7mm;
+    border: 1px dashed #404040;
+    box-shadow: none;
+    break-inside: avoid;
+  }
+  .roster-ticket * {
+    color: #111 !important;
+  }
+}

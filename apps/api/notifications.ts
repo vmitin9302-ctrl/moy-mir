@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { sendNotification, type PushSubscription } from 'web-push'
 import type { Pool, PoolClient } from 'pg'
 import { transaction, localDir } from '../../packages/database/connect.ts'
+import { installationSchool } from '../../packages/database/installation.ts'
 import { alerts } from './messages.ts'
 import type { Identity } from './diary.ts'
 
@@ -146,7 +147,7 @@ export async function deliverUpdates(pool: Pool, send: Deliver, signal?: AbortSi
     if (signal?.aborted) break
     const pending = await transaction(pool, async (c) => {
       await scope(c, job.account, job.session_digest)
-      // Recheck membership, the owner and any linked school every time.
+      // A device belongs only to the session owner in this installation.
       const d = (
         await c.query(
           `SELECT d.endpoint,d.keys,d.since_ms,a.school,
@@ -156,9 +157,9 @@ export async function deliverUpdates(pool: Pool, send: Deliver, signal?: AbortSi
  JOIN accounts a ON a.id=d.account
  WHERE d.id=$1 AND s.expires>clock_timestamp() AND d.retry_after<=now() AND o.active AND NOT school.archived
  AND o.role='parent' AND a.role='parent' AND a.active AND s.verified=(o.totp_secret IS NOT NULL)
- AND (o.id=a.id OR EXISTS(SELECT FROM family_links WHERE owner_id=o.id AND member_id=a.id AND school=a.school))
+ AND o.id=a.id AND ($2::int IS NULL OR a.school=$2)
  FOR UPDATE OF d SKIP LOCKED`,
-          [job.id],
+          [job.id, installationSchool()],
         )
       ).rows[0]
       if (!d?.children.length || !validSubscription(d)) return

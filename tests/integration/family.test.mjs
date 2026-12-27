@@ -39,20 +39,20 @@ test('PostgreSQL: семья, маршруты, файлы и специалис
   const journal = (user, body) => request('journal', user, body)
   const teacher = await activate(users[4].code)
   const home = await activate(users[2].code)
-  const remote = { ...home, 'X-School': '2' }
+  const foreign = { ...home, 'X-School': '2' }
   const link = { code: users[6].code }
-  assert.equal((await journal(remote)).status, 403)
-  assert.equal((await request('family', teacher, link)).status, 403)
-  assert.equal((await request('family', home, { code: users[7].code })).status, 400)
+  assert.equal((await journal(foreign)).status, 403)
+  assert.equal((await request('family', teacher, link)).status, 404)
+  assert.equal((await request('family', home, { code: users[7].code })).status, 404)
   const claim = await Promise.all([request('family', home, link), request('family', home, link)])
-  assert.deepEqual(claim.map((x) => x.status).sort(), [200, 400])
+  assert.deepEqual(claim.map((x) => x.status).sort(), [404, 404])
+  const remote = await activate(link.code)
   assert.equal((await request('activate', {}, { ...link, password: pw })).status, 400)
   const session = await (await request('session', home)).json()
   assert.equal(session.profile.schoolId, 1)
-  assert.deepEqual(
-    session.family.map((p) => [p.schoolId, p.children]),
-    [[2, [1]]],
-  )
+  assert(!('family' in session))
+  assert.equal((await journal(foreign)).status, 403)
+  assert.equal((await (await request('session', remote)).json()).profile.schoolId, 2)
   const timetable = (h, data) => request('schedule', h, data)
   await t.test('расписание защищено от пересечений у ребёнка и ведущего', async () => {
     await manage('create', 'second.staff', 'Рябина', 'speech', '1')
@@ -284,11 +284,14 @@ test('PostgreSQL: семья, маршруты, файлы и специалис
   assert.equal((await request('specialist', remote)).status, 403)
   assert.equal((await request('specialist', teacher)).status, 403)
   await manage('invite', users[6].login)
-  assert.equal((await timetable(remote)).status, 403)
-  assert.equal((await journal(remote)).status, 403)
-  assert.equal((await request('attachment', remote, { id })).status, 403)
+  assert.equal((await timetable(remote)).status, 401)
+  assert.equal((await journal(remote)).status, 401)
+  assert.equal((await request('attachment', remote, { id })).status, 401)
+  assert.equal((await request('attachment', foreign, { id })).status, 403)
   const renewed = JSON.parse(readFileSync(join(localDir(), 'reset.json'), 'utf8'))
-  assert.equal((await request('family', home, { code: renewed.code })).status, 200)
+  assert.equal((await request('family', home, { code: renewed.code })).status, 404)
+  const own = await activate(renewed.code)
+  assert.equal((await journal(own)).status, 200)
   await manage('invite', users[2].login)
   const reset = await activate(JSON.parse(readFileSync(join(localDir(), 'reset.json'), 'utf8')).code)
   assert.equal((await routes({ ...reset, 'X-School': '2' })).status, 403)

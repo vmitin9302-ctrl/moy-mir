@@ -1,15 +1,11 @@
 import { test, expect } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 
 import { createSchool } from './fixture'
 
-test('семья переключает школы, скачивает файл и дополняет маршрут', async ({ page }) => {
-  const invite = await createSchool('Рассвет')
-  const users = JSON.parse(
-    readFileSync(resolve('.local', process.env.MM_TEST_DIR!, 'invitations.json'), 'utf8'),
-  )
+test('семья переключает детей своей школы, скачивает файл и дополняет маршрут', async ({ page }) => {
+  const invite = await createSchool('Рассвет', true)
   const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
   const activate = async (code: string) => {
     await click('Первый вход')
@@ -63,10 +59,9 @@ test('семья переключает школы, скачивает файл 
   await click('Сохранить оценку')
   await expect(page.getByText('Нашла яблоко')).toBeVisible()
   await click('Выйти')
-  await activate(users[5].code)
-  await page.getByText('Добавить школу').click()
-  await page.getByLabel('Код приглашения').fill(await invite('sun.family', 'parent'))
-  await click('Подключить школу')
+  await activate(await invite('sun.family', 'parent', '0,1'))
+  await expect(page.getByText('Добавить школу')).toHaveCount(0)
+  await expect(page.getByLabel('Школа ребёнка')).toHaveCount(0)
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: /Скачать Игра/ }).click()
   expect(readFileSync(await (await download).path())).toEqual(buf)
@@ -101,8 +96,8 @@ test('семья переключает школы, скачивает файл 
   await expect(page.getByRole('button', { name: 'Добавить занятие' })).toHaveCount(0)
   await expect(page.getByLabel('Посещаемость', { exact: true })).toHaveCount(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
-  await page.getByLabel('Школа ребёнка').selectOption('2')
-  await expect(page.getByRole('button', { name: 'Аня' })).toBeVisible()
+  await click('Илья')
+  await expect(page.getByRole('button', { name: 'Даша' })).toBeVisible()
   await expect(page.getByText(/Скачать Игра/)).toHaveCount(0)
   await click('Индивидуальный маршрут')
   await expect(page.getByText(/Когда педагог/)).toBeVisible()

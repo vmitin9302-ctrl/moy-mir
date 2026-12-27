@@ -202,9 +202,7 @@ export default function NotificationSettings({ session, pupil, expire, saved }: 
             </strong>
             <p>
               {reason ||
-                (enabled
-                  ? 'Включены.'
-                  : 'Выключены. Для включения разрешите уведомления в браузере.')}
+                (enabled ? 'Включены.' : 'Выключены. Для включения разрешите уведомления в браузере.')}
             </p>
             <button
               className="back"

@@ -10,11 +10,13 @@ export type Account = Identity & {
   totp_secret: string | null
   totp_last: number | null
   invite_hash: string | null
+  temporary_until?: Date | null
 }
 type Ticket = {
   account: number
   credential: string
   activate: boolean
+  replacement?: string
   password?: string
   expires: number
   attempts: number
@@ -46,7 +48,7 @@ const factor = (login: string, secret: string) =>
 export function mandatory(user: Account) {
   return user.role === 'admin' || user.role === 'director'
 }
-export function challenge(user: Account, password?: string) {
+export function challenge(user: Account, password?: string, replacement?: string) {
   const now = Date.now()
   for (const [k, v] of pending) if (v.expires <= now || v.account === user.id) pending.delete(k)
   if (pending.size >= 500) return { status: 429 }
@@ -58,6 +60,7 @@ export function challenge(user: Account, password?: string) {
     expires: now + 300000,
     attempts: 0,
     activate,
+    replacement,
     password,
     secret,
     credential: activate ? user.invite_hash! : user.password_hash!,
@@ -99,6 +102,7 @@ export async function complete(c: PoolClient, user: Account, id: string, code: u
   if (
     !t ||
     t.account !== user.id ||
+    !!(t.replacement && (!user.temporary_until || user.temporary_until.getTime() <= Date.now())) ||
     t.credential !== (t.activate ? user.invite_hash : user.password_hash)
   )
     return false
@@ -112,6 +116,14 @@ export async function complete(c: PoolClient, user: Account, id: string, code: u
       [t.password, user.id],
     )
   }
-  if (t.activate || t.secret) await c.query('DELETE FROM sessions WHERE account=$1', [user.id])
+  if (t.replacement) {
+    await c.query('UPDATE accounts SET password_hash=$1,temporary_until=NULL WHERE id=$2', [
+      t.replacement,
+      user.id,
+    ])
+    await c.query("INSERT INTO audit(account,event) VALUES($1,'password')", [user.id])
+  }
+  if (t.activate || t.secret || t.replacement)
+    await c.query('DELETE FROM sessions WHERE account=$1', [user.id])
   return true
 }

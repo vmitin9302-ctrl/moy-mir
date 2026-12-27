@@ -27,7 +27,7 @@ export async function exchange(c: PoolClient, user: Identity, data?: unknown) {
  SELECT d.school,d.author,a.id,d.id,d.version,d.draft FROM lesson_drafts d JOIN accounts a ON a.school=d.school
  WHERE d.school=$1 AND d.author=$2 AND d.id=$3 AND d.version=$4
  AND a.login=$5 AND a.active AND a.role='teacher' AND a.id<>d.author
- AND EXISTS(SELECT FROM membership m WHERE m.account=a.id AND m.school=d.school)
+ AND EXISTS(SELECT FROM message_members m WHERE m.account=a.id AND m.school=d.school)
  ON CONFLICT DO NOTHING`,
         [...scope, id, version, login.trim().toLowerCase()],
       )

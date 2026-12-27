@@ -8,24 +8,22 @@ const secret = () => randomBytes(32).toString('base64url')
 const digest = (s: string) => createHash('sha256').update(s).digest('hex')
 const dir = localDir()
 const test = process.env.MM_TEST_DIR
-const blank = !test && process.env.MM_SEED === 'blank'
+const blank = !test && process.env.MM_SEED !== 'demo'
 const schema = test ? 'mm_' + test.slice(12).replaceAll('-', '') : 'moy_mir'
 const role = schema + '_web'
 const urlFile = resolve(dir, 'postgres.url')
 const adminFile = resolve(dir, 'admin-invitations.json')
 const keyFile = resolve(dir, 'mfa.key')
+const teacherFile = resolve(dir, 'teacher-invitation.json')
 const invitesFile = resolve(dir, 'invitations.json')
 
 async function seed(c: PoolClient) {
   const invites = []
   if (blank) {
-    await c.query("INSERT INTO schools(name) VALUES('Управление платформой')")
+    await c.query("INSERT INTO schools(name) VALUES('Моя школа')")
     return []
   }
-  for (const [slug, school] of [
-    ['sosna', 'Сосна'],
-    ['ryabina', 'Рябина'],
-  ]) {
+  for (const [slug, school] of [['sosna', 'Сосна'], ...(test ? [['ryabina', 'Рябина']] : [])]) {
     const { id } = (await c.query('INSERT INTO schools(name) VALUES($1) RETURNING id', [school])).rows[0]
     await c.query('INSERT INTO pupils VALUES($1,0),($1,1)', [id])
     for (const [kind, children] of [
@@ -112,6 +110,7 @@ export async function manage(
           '024_events',
           '025_lifecycle',
           '026_message_receipts',
+          '027_first_grade',
         ]) {
           const version = Number(file.slice(0, 3))
           if ((await c.query('SELECT 1 FROM migrations WHERE version=$1', [version])).rowCount) continue
@@ -125,7 +124,7 @@ export async function manage(
               ['sosna.director', 'director', 1],
               ['ryabina.director', 'director', 2],
             ]) {
-              if (blank && kind !== 'admin') continue
+              if ((blank && kind !== 'admin') || (!test && school === 2)) continue
               const code = secret()
               await c.query(
                 "INSERT INTO accounts(login,role,school,invite_hash,invite_until) VALUES($1,$2,$3,$4,now()+interval '24 hours')",
@@ -136,6 +135,16 @@ export async function manage(
             writeFileSync(adminFile + '.pending', JSON.stringify(records, null, 2), { mode: 0o600 })
             if (!existsSync(keyFile))
               writeFileSync(keyFile, randomBytes(32), { mode: 0o600, flag: 'wx' })
+          }
+          if (version === 27 && blank && !exists) {
+            const code = secret()
+            await c.query(
+              "INSERT INTO accounts(school,role,login,invite_hash,invite_until) VALUES(1,'teacher','teacher',$1,now()+interval '7 days')",
+              [digest(code)],
+            )
+            writeFileSync(teacherFile + '.pending', JSON.stringify({ login: 'teacher', code }), {
+              mode: 0o600,
+            })
           }
           await c.query('INSERT INTO migrations(version) VALUES($1)', [version])
         }
@@ -181,7 +190,7 @@ export async function manage(
           await c.query('UPDATE accounts SET totp_secret=NULL,totp_last=NULL WHERE login=$1', [login])
         const code = secret()
         const row = await c.query(
-          "UPDATE accounts SET invite_hash=$1,invite_until=now()+interval '24 hours',password_hash=NULL WHERE login=$2 AND active RETURNING id",
+          "UPDATE accounts SET invite_hash=$1,invite_until=now()+interval '24 hours',password_hash=NULL,temporary_until=NULL WHERE login=$2 AND active RETURNING id",
           [digest(code), login],
         )
         if (!row.rowCount) throw Error('Неизвестный логин')
@@ -194,7 +203,7 @@ export async function manage(
     })
     if (action === 'disable') return
     for (const path of action === 'setup'
-      ? [urlFile, invitesFile, adminFile]
+      ? [urlFile, invitesFile, adminFile, teacherFile]
       : [resolve(dir, 'reset.json')]) {
       if (existsSync(path + '.pending')) renameSync(path + '.pending', path)
     }

@@ -26,7 +26,7 @@ import type { SchoolActions } from './School'
 import './admin.css'
 
 const sections = {
-  school: { icon: Building2, name: 'Школы', add: 'Добавить школу', label: 'Название школы' },
+  school: { icon: Building2, name: 'Школа', add: 'Настроить школу', label: 'Название школы' },
   class: { icon: Layers3, name: 'Классы', add: 'Добавить класс', label: 'Название класса' },
   pupil: { icon: GraduationCap, name: 'Ученики', add: 'Добавить ученика', label: 'Имя ученика' },
   director: { icon: ShieldCheck, name: 'Директора', add: 'Пригласить директора' },
@@ -117,7 +117,7 @@ function command(form: FormData, section: Section, data: AdminState, edit: Edito
   if (row?.account) return { op: 'account', id: row.id, active: true, children }
   return {
     op: 'invite',
-    school: section === 'director' ? Number(form.get('school')) : data.schools[0].id,
+    school: data.schools[0].id,
     role: section === 'director' ? 'director' : (form.get('role') as Account['role']),
     login: String(form.get('login')).trim(),
     children,
@@ -254,11 +254,9 @@ export default function Admin({ session, logout, account, expire }: SchoolAction
         <DeskArt role={platform ? 'admin' : 'director'} />
         <div>
           <div className="over">
-            {platform
-              ? 'Образовательные организации'
-              : (data?.schools[0]?.name ?? session.profile.school)}
+            {platform ? 'Первый класс' : (data?.schools[0]?.name ?? session.profile.school)}
           </div>
-          <h1>{platform ? 'Администрирование платформы' : 'Управление школой'}</h1>
+          <h1>{platform ? 'Настройки школы' : 'Управление школой'}</h1>
         </div>
         <button
           className="back"
@@ -367,14 +365,16 @@ export default function Admin({ session, logout, account, expire }: SchoolAction
             <h2>
               {name} <span className="badge">{visible.length}</span>
             </h2>
-            <button
-              className="primary"
-              disabled={busy || needsClass || needsPupil || needsSchool}
-              onClick={() => open({ title: add })}
-            >
-              <Plus size={19} />
-              {add}
-            </button>
+            {section !== 'school' && (
+              <button
+                className="primary"
+                disabled={busy || needsClass || needsPupil || needsSchool}
+                onClick={() => open({ title: add })}
+              >
+                <Plus size={19} />
+                {add}
+              </button>
+            )}
           </div>
           {(needsClass || needsPupil || needsSchool) && (
             <p>Сначала добавьте {needsClass ? 'класс' : needsSchool ? 'школу' : 'ученика'}.</p>
@@ -522,7 +522,9 @@ export default function Admin({ session, logout, account, expire }: SchoolAction
                       <input
                         name="name"
                         required
-                        pattern=".*\S.*"
+                        pattern={section === 'class' ? '1[ \\-]?[А-ЯЁа-яё]?' : '.*\\S.*'}
+                        placeholder={section === 'class' ? 'Например, 1 А' : undefined}
+                        title={section === 'class' ? 'Первый класс, например 1 А или 1 Б' : undefined}
                         maxLength={100}
                         defaultValue={row?.name}
                       />
@@ -560,18 +562,7 @@ export default function Admin({ session, logout, account, expire }: SchoolAction
                         Начните с буквы или цифры.
                       </small>
                       {section === 'director' ? (
-                        <label>
-                          Школа
-                          <select aria-label="Школа" name="school" required>
-                            {data.schools
-                              .filter((s) => !s.archived)
-                              .map((s) => (
-                                <option key={s.id} value={s.id}>
-                                  {s.name}
-                                </option>
-                              ))}
-                          </select>
-                        </label>
+                        <p>{data.schools[0]?.name}</p>
                       ) : (
                         <label>
                           Роль

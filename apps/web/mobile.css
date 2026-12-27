@@ -40,6 +40,34 @@
 .mm .mobile-options input {
   width: 100%;
 }
+.mm .install-app {
+  background: transparent;
+  padding: 0;
+}
+.mm .install-app button,
+.mm .install-app [role='status']:not(:empty) {
+  display: flex;
+  margin-inline: auto;
+  gap: 0.5em;
+  justify-content: center;
+  align-items: center;
+}
+.install-app p {
+  margin-inline: auto;
+}
+@media (max-width: 560px) {
+  .mm header:has(.practice-login) {
+    flex-wrap: wrap;
+  }
+  .mm header:has(.practice-login) .badge {
+    display: none;
+  }
+  .mm .practice-login {
+    font-size: 16px;
+    margin: 0;
+    padding-inline: 12px;
+  }
+}
 .net-note {
   border-radius: 1em;
   color: #4e380e;
@@ -50,5 +78,136 @@
   body {
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
       env(safe-area-inset-left);
+  }
+}
+
+.mm.hub .mobile-options.school-link {
+  max-width: 44em;
+  background: linear-gradient(115deg, #f4fffb, #e6f7f1);
+  padding: 1em 1.1em 0.35em;
+  margin-block: 0.75em 1.25em;
+}
+.mm .school-link-title {
+  display: flex;
+  align-items: center;
+  gap: 0.56em;
+  color: #075d58;
+}
+.mm.hub .school-link .school-link-title h2 {
+  color: inherit;
+  margin: 0;
+  font-size: 1.32em;
+  line-height: 1.25;
+}
+.mm .school-link form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.4em;
+}
+.mm .school-link label {
+  font-weight: 800;
+}
+.mm .school-link input {
+  border: 1.5px solid #44776f;
+  background: white;
+  color: inherit;
+  min-height: 48px;
+  border-radius: 0.75em;
+  padding: 0.55em 0.8em;
+  min-width: 0;
+  font-size: max(16px, 1em);
+}
+.mm .school-link .school-link-remember {
+  display: flex;
+  gap: 0.6em;
+  min-height: 44px;
+  align-items: center;
+  font-weight: 700;
+}
+.mm .school-link [type='checkbox'] {
+  width: 22px;
+  min-width: 22px;
+  min-height: 22px;
+  height: 22px;
+  accent-color: #075d58;
+  padding: 0;
+  margin: 0;
+}
+.mm .school-link button {
+  justify-content: center;
+  padding-inline: 1em;
+  flex: 1 1 auto;
+}
+.mm .school-link .school-link-change {
+  background: transparent;
+  color: #075d58;
+  padding-inline: 0.4em;
+  text-decoration: underline;
+}
+.mm .school-link [role='alert']:not(:empty) {
+  background: #fff0da;
+  color: #732c08;
+  display: block;
+  padding: 0.55em;
+  border-radius: 0.65em;
+  margin-top: 0.6em;
+}
+.mm .school-link p {
+  margin: 0.58em 0 0.72em;
+  font-size: 0.95em;
+  line-height: 1.38;
+}
+.mm .school-link details {
+  border-top: 1px solid #badad2;
+  padding-bottom: 0.3em;
+}
+.mm .school-link summary {
+  color: #075d58;
+  display: list-item;
+  line-height: 1.4;
+  min-height: 44px;
+  padding-block: 0.78em 0.45em;
+}
+.mm .school-host {
+  display: block;
+  overflow-wrap: anywhere;
+  margin: 0.55em 0;
+  font-size: 1.05em;
+}
+
+.mm.hub .school-link [role='alert']:empty {
+  display: none;
+}
+/* Short landscape phones need room for both toolbars. Allow taller content
+   to expand instead of clipping it when text enlargement is in effect. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
+  .mm-lesson:not([data-board='true']):not(.mm-large):has(> .mm-stage .farm-world) > .mm-bar {
+    padding-block: 4px;
+  }
+  .mm-lesson:not([data-board='true']):not(.mm-large):has(> .mm-stage .farm-world)
+    > .mm-bar
+    button:not(.farm-hit) {
+    padding-block: 0.4em;
+  }
+  .mm-lesson:not([data-board='true']):not(.mm-large) > .mm-stage:has(.farm-world) {
+    min-height: 242px;
+    padding-block: 0.25em;
+  }
+  .mm-lesson:not([data-board='true']):not(.mm-large) > .mm-stage:has(.farm-world) .farm-prompt {
+    gap: 0.14em;
+  }
+  .mm-lesson:not([data-board='true']):not(.mm-large) > .mm-stage:has(.farm-world) .farm-prompt h1 {
+    font-size: 1.21em;
+  }
+  .mm-lesson:not([data-board='true']):not(.mm-large)
+    > .mm-stage:has(.farm-world[data-live='true'])
+    .farm-prompt {
+    padding: 0.45em 0.8em !important;
+  }
+  .mm-lesson:not([data-board='true']):not(.mm-large)
+    > .mm-stage:has(.farm-world[data-live='false'])
+    .mm-paper {
+    padding: 0.5em;
+    gap: 0.3em;
   }
 }

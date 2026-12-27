@@ -82,7 +82,6 @@ export type SchoolProfile = {
   pupils: Pupil[]
 }
 export type SchoolSession = {
-  family?: SchoolProfile[]
   mfa: boolean
   login: string
   profile: SchoolProfile

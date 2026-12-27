@@ -196,11 +196,13 @@ test('Переписка и уведомления отдельного учен
     },
   )
   await t.test(
-    'Связь между школами не объединяет переписку, отзыв назначений действует сразу',
+    'Школы изолированы, переписка каждой семьи доступна по своему логину, отзыв назначений действует сразу',
     async () => {
-      const linked = { ...home, 'X-School': '2' }
-      await inbox(linked, undefined, 403)
-      await api('family', home, { code: users[5].code })
+      const foreign = { ...home, 'X-School': '2' }
+      await inbox(foreign, undefined, 403)
+      await api('family', home, { code: users[5].code }, 404)
+      await inbox(foreign, undefined, 403)
+      const linked = await activate(5)
       assert.deepEqual((await inbox(linked)).messages, [])
       const peer = (await inbox(linked)).contacts.find((c) => c.role === 'teacher')
       await inbox(linked, { ...message, to: peer.id })
