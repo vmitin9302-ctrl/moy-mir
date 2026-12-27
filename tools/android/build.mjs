@@ -21,7 +21,7 @@ const exe = process.platform === 'win32' ? '.exe' : ''
 const debug = resolve('.local/android')
 const out = resolve(process.argv[2] || '.local/moy-mir-test.apk')
 const src = resolve('apps/android')
-const dist = resolve('apps/web/dist')
+const dist = resolve(process.env.MM_DIST || 'apps/web/dist')
 if (
   !existsSync(platform) ||
   !existsSync(join(tools, 'aapt2' + exe)) ||
@@ -80,6 +80,21 @@ run(
   join(tmp, 'org', 'moymir', 'pilot', 'R.java'),
   ...sources,
 )
+// Keep the host-side regression test out of classes.dex and the APK.
+const checks = join(tmp, 'checks')
+mkdirSync(checks)
+run(
+  'javac',
+  '-encoding',
+  'UTF-8',
+  '-cp',
+  classes,
+  '-d',
+  checks,
+  resolve('tools/android/UtteranceScopeTest.java'),
+)
+run('java', '-cp', classes + delimiter + checks, 'org.moymir.pilot.UtteranceScopeTest')
+console.log('Speech callback isolation OK')
 run('jar', 'cf', 'app.jar', '-C', classes, '.')
 run(
   'java',

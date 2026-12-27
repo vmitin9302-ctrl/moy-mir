@@ -9,6 +9,8 @@ import { once } from 'node:events'
 import assert from 'node:assert/strict'
 const mode = process.argv[2] || 'webkit'
 const url = 'https://appassets.androidplatform.net'
+const dist = resolve(process.env.MM_DIST || 'apps/web/dist')
+const out = resolve(process.env.MM_MOBILE_OUT || 'test-results')
 async function review(browser, entry, assets) {
   const page = await browser.newPage({
     isMobile: true,
@@ -36,8 +38,7 @@ async function review(browser, entry, assets) {
     if (mode !== 'webkit' && r.url().includes('/api/')) errors.push('API')
   })
   const tap = async (name) => page.getByRole('button', { name, exact: typeof name === 'string' }).tap()
-  const shot = (key) =>
-    page.screenshot({ path: 'test-results/' + mode + '-' + key + '.png', fullPage: true })
+  const shot = (key) => page.screenshot({ path: join(out, mode + '-' + key + '.png'), fullPage: true })
   const lesson = library.find((l) => l.id === 'story')
   await page.goto(entry)
   await tap('Остров приключений')
@@ -80,7 +81,7 @@ async function review(browser, entry, assets) {
   assert.deepEqual(errors, [])
   console.log(mode, browser.version(), 'OK', lesson.id, 'AAC, 390x844, 844x390, 100 lessons')
 }
-if (mode === 'webkit') await withDemo(review, webkit)
+if (mode === 'webkit') await withDemo(review, webkit, dist, Number(process.env.MM_MOBILE_PORT || 5199))
 else {
   const root = resolve(process.argv[3])
   let server, assets, browser
@@ -95,9 +96,9 @@ else {
         .split(/\r?\n/)
         .filter((name) => name.startsWith('assets/') && !name.endsWith('/'))
       assert(files.every((f) => /^assets\/(assets\/)?[a-zA-Z0-9_.-]+$/.test(f) && !f.includes('..')))
-      jar('xf', root, ...files)
+      // A complete set of voice packs can exceed Windows' command-line limit.
+      for (let i = 0; i < files.length; i += 100) jar('xf', root, ...files.slice(i, i + 100))
       assets = join(dir, 'assets')
-      const dist = 'apps/web/dist'
       const expected = readdirSync(dist, { recursive: true, withFileTypes: true }).filter((f) =>
         f.isFile(),
       )

@@ -54,17 +54,23 @@ public final class LessonActivity extends Activity {
         if(local(u))return false;
         if(!request.isForMainFrame()||!request.hasGesture())return true;
         if("moymir://reminder".equals(u.toString()))configure();
-        else if("https".equals(u.getScheme())&&u.getUserInfo()==null&&"/school".equals(u.getPath())&&u.getHost()!=null){
+        else if("https".equals(u.getScheme())&&u.getUserInfo()==null&&"/school".equals(u.getEncodedPath())
+            &&u.getHost()!=null&&!u.getHost().isEmpty()&&u.getEncodedQuery()==null&&u.getEncodedFragment()==null){
           try{startActivity(new Intent(Intent.ACTION_VIEW,u).addCategory(Intent.CATEGORY_BROWSABLE));}
           catch(ActivityNotFoundException missing){say("Не найден браузер для школьного кабинета");}
         }
         return true;
       }
       @Override public void onPageFinished(WebView v,String url){
-        if(local(Uri.parse(url)))voice.connect(ORIGIN);
+        if(v==view&&voice!=null&&local(Uri.parse(url)))voice.connect(ORIGIN);
       }
       @Override public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail detail){
-        recreate();return true;
+        // This WebView is no longer usable, including in onPause().
+        if(view==v){
+          releaseView(true);
+          if(!isFinishing()&&!isDestroyed())recreate();
+        }
+        return true;
       }
     });
     view.setWebChromeClient(new WebChromeClient(){
@@ -166,10 +172,29 @@ public final class LessonActivity extends Activity {
       file=null;
     }
   }
-  @Override protected void onPause(){voice.stop();view.onPause();super.onPause();}
-  @Override protected void onResume(){super.onResume();view.onResume();}
+  @Override protected void onPause(){
+    if(voice!=null)voice.stop();
+    if(view!=null)view.onPause();
+    super.onPause();
+  }
+  @Override protected void onResume(){super.onResume();if(view!=null)view.onResume();}
   @Override public void onBackPressed(){
+    if(view==null){moveTaskToBack(true);return;}
     view.evaluateJavascript("(function(){const dlg=document.querySelector('dialog[open]');if(dlg){dlg.dispatchEvent(new Event('cancel'));return true}const b=document.querySelector('[aria-label=\"Пауза и настройки\"]');if(b){b.click();return true}return false})()",value->{if(!"true".equals(value))moveTaskToBack(true);});
   }
-  @Override protected void onDestroy(){voice.close();if(file!=null)file.onReceiveValue(null);view.destroy();super.onDestroy();}
+  private void releaseView(boolean rendererGone) {
+    if(voice!=null){voice.close();voice=null;}
+    if(!rendererGone){
+      if(file!=null)file.onReceiveValue(null);
+      if(microphone!=null)microphone.deny();
+    }
+    file=null;
+    microphone=null;
+    WebView previous=view;
+    view=null;
+    if(previous==null)return;
+    if(previous.getParent() instanceof ViewGroup)((ViewGroup)previous.getParent()).removeView(previous);
+    previous.destroy();
+  }
+  @Override protected void onDestroy(){releaseView(false);super.onDestroy();}
 }

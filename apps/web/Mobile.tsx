@@ -125,12 +125,21 @@ function schoolOrigin(value: string) {
   if (!/^https:\/\/[^/]+(?:\/school)?\/?$/i.test(text)) return ''
   try {
     const url = new URL(text)
+    const host = url.hostname
+    // A bare login or a mistyped word must never become a saved address.
+    if (
+      !host.startsWith('[') &&
+      (!host.includes('.') ||
+        host.length > 253 ||
+        !host.split('.').every((label) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label)))
+    )
+      return ''
     if (
       url.protocol !== 'https:' ||
       url.username ||
       url.password ||
       url.hostname === location.hostname ||
-      url.hostname === 'localhost' ||
+      host.endsWith('.localhost') ||
       url.hostname === '[::1]' ||
       /^127\./.test(url.hostname) ||
       url.port === '0'
@@ -271,7 +280,9 @@ function SchoolShortcut() {
       <span id="school-error" role="alert">
         {error}
       </span>
-      <p id="school-instructions">Введите логин и пароль от учителя в браузере школы.</p>
+      <p id="school-instructions">
+        В браузере откроется сайт школы. Введите там логин и пароль от учителя.
+      </p>
       <details>
         <summary>Занятия без входа</summary>
         <p>

@@ -12,6 +12,7 @@ final class LocalVoice {
   private final WebView view;
   private TextToSpeech synth;
   private WebMessagePort port;
+  private final UtteranceScope speech=new UtteranceScope();
   private final Map<String,Voice> voices=new TreeMap<>();
 
   LocalVoice(Context c,WebView v) {
@@ -26,6 +27,7 @@ final class LocalVoice {
       synth.setOnUtteranceProgressListener(new UtteranceProgressListener(){
         public void onStart(String id){event("start",id,0);}
         public void onDone(String id){event("end",id,0);}
+        @Override public void onStop(String id,boolean interrupted){event("error",id,0);}
         public void onError(String id){event("error",id,0);}
         public void onRangeStart(String id,int start,int end,int frame){event("word",id,start);}
       });
@@ -33,6 +35,7 @@ final class LocalVoice {
     }));
   }
   void connect(String origin){
+    stop();
     if(port!=null)port.close();
     WebMessagePort[] pair=view.createWebMessageChannel();
     port=pair[0];
@@ -47,7 +50,10 @@ final class LocalVoice {
           String id=request.getString("id");
           String text=request.getString("text");
           Voice voice=voices.get(request.getString("voice"));
-          if(voice==null||text.length()>1500||!id.matches("[0-9]{1,12}")){event("error",id,0);return;}
+          if(!id.matches("[0-9]{1,12}"))return;
+          stop();
+          id=speech.begin(id);
+          if(voice==null||text.length()>1500){event("error",id,0);return;}
           if(synth.setVoice(voice)!=TextToSpeech.SUCCESS){event("error",id,0);return;}
           synth.setSpeechRate((float)Math.max(.4,Math.min(1.6,request.optDouble("rate",1))));
           Bundle options=new Bundle();
@@ -62,12 +68,18 @@ final class LocalVoice {
   void advertise(){if(port!=null)port.postMessage(new WebMessage(new JSONArray(voices.keySet()).toString()));}
   void event(String type,String id,int start){
     view.post(()->{
-      if(port!=null&&id!=null&&id.matches("[0-9]{1,12}"))port.postMessage(new WebMessage(type+" "+id+" "+start));
+      String pageId=speech.resolve(id,"end".equals(type)||"error".equals(type));
+      if(port!=null&&pageId!=null)port.postMessage(new WebMessage(type+" "+pageId+" "+start));
     });
   }
-  void stop(){if(synth!=null)synth.stop();}
+  void stop(){
+    String pageId=speech.cancel();
+    if(synth!=null)synth.stop();
+    if(port!=null&&pageId!=null)port.postMessage(new WebMessage("error "+pageId+" 0"));
+  }
   void close(){
     if(port!=null){port.close();port=null;}
+    stop();
     if(synth!=null){synth.shutdown();synth=null;}
   }
 }

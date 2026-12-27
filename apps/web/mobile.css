@@ -210,4 +210,16 @@
     padding: 0.5em;
     gap: 0.3em;
   }
+  @media (min-width: 530px) and (max-width: 680px) {
+    .mm-lesson:not([data-board='true']):not(.mm-large)
+      > .mm-stage:has(.farm-world[data-live='false'])
+      .mm-paper {
+      width: 56%;
+    }
+    .mm-lesson:not([data-board='true']):not(.mm-large) .farm-world[data-live='false'] .farm-hit {
+      width: 21%;
+      height: 65%;
+      bottom: 5%;
+    }
+  }
 }
