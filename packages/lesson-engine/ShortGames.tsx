@@ -29,12 +29,16 @@ import {
   menu,
   nextChoices,
   packs,
+  shortRoutes,
   phrases,
   position,
 } from '../../content/lessons/shortGames'
 import Guide from '../character-system/Guide'
-import { guideNames, guidePics } from '../character-system/guideData'
-import { worldPics, toyPic } from '../character-system/worlds'
+import IslandGreeting from '../character-system/IslandGreeting'
+import ReefFish from './ReefFish'
+import GameLength, { type LengthChoice } from './GameLength'
+import { guideNames } from '../character-system/guideData'
+import { worldPics, toyPic, isletPic } from '../character-system/worlds'
 import { type Preferences, qualityLevel } from './preferences'
 import { useNarration } from './Narration'
 import AAC, { Help } from './AAC'
@@ -70,8 +74,8 @@ function Picture({ name, caption = false }: { name: string; caption?: boolean })
     </span>
   )
 }
-type Props = { prefs: Preferences; system: boolean; start?: WorldId; exit: () => void }
-export default function ShortGames({ prefs, system, start, exit }: Props) {
+type Props = LengthChoice & { prefs: Preferences; system: boolean; start?: WorldId; exit: () => void }
+export default function ShortGames({ length, setLength, prefs, system, start, exit }: Props) {
   const [topic, open] = useState(start)
   const [index, go] = useState(0)
   const [still, freeze] = useState(
@@ -79,7 +83,15 @@ export default function ShortGames({ prefs, system, start, exit }: Props) {
   )
   const [easy, simplify] = useState(prefs.simple)
   const pack = topic && packs[topic]
-  const game = pack?.games[index]
+  const count = length
+  const gameIndex = length === 3 && topic ? shortRoutes[topic][index] : index
+  const [completed, record] = useState<number[]>([])
+  const [creation, display] = useState<string[]>([])
+  function restart() {
+    display([])
+    record([])
+    go(0)
+  }
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
     heading.current?.focus()
@@ -87,7 +99,7 @@ export default function ShortGames({ prefs, system, start, exit }: Props) {
   const back = () => {
     if (topic) {
       open(undefined)
-      go(0)
+      restart()
     } else exit()
   }
   const voice = { rate: prefs.rate, volume: prefs.volume, voice: prefs.voice }
@@ -96,7 +108,7 @@ export default function ShortGames({ prefs, system, start, exit }: Props) {
       className="sg"
       data-theme={prefs.theme}
       data-large={prefs.large || prefs.magnify}
-      data-quiet={system || still}
+      data-quiet={system || still || !prefs.effects || prefs.theme !== 'normal'}
     >
       <header className="sg-top">
         <button onClick={back}>
@@ -112,7 +124,7 @@ export default function ShortGames({ prefs, system, start, exit }: Props) {
         )}
         {pack && (
           <span className="sg-number">
-            {Math.min(index + 1, pack.games.length)} из {pack.games.length}
+            {Math.min(index + 1, count)} из {count}
           </span>
         )}
       </header>
@@ -121,15 +133,16 @@ export default function ShortGames({ prefs, system, start, exit }: Props) {
           <h1 ref={heading} tabIndex={-1}>
             Во что поиграем?
           </h1>
-          <p>Выбери игру. Можно сделать один шаг и отдохнуть.</p>
+          <label className="sg-plan">
+            Длина игры <GameLength length={length} setLength={setLength} />
+          </label>
           <div className="sg-shelf">
             {topics.map((key) => {
               const set = packs[key]
               return (
                 <button key={key} onClick={() => open(key)} aria-label={set.name}>
-                  <span className="sg-cover" style={{ backgroundImage: 'url(' + worldPics[key] + ')' }}>
-                    <img src={guidePics[set.hero]} alt="" />
-                    <img src={toyPic(set.art)} alt="" />
+                  <span className="sg-cover">
+                    <img src={isletPic(key)} alt="" />
                   </span>
                   <span>
                     <strong>{set.name}</strong>
@@ -142,14 +155,37 @@ export default function ShortGames({ prefs, system, start, exit }: Props) {
           </div>
           <p className="sg-note">96 заданий для тренировки. Ответы не записываются в дневник.</p>
         </section>
-      ) : !game ? (
+      ) : index >= count ? (
         <section className="sg-finish">
-          <img src={guidePics[pack.hero]} alt="" />
+          <IslandGreeting
+            world={topic!}
+            goodbye
+            animate={
+              !still &&
+              !system &&
+              prefs.effects &&
+              prefs.theme === 'normal' &&
+              !prefs.magnify &&
+              qualityLevel(prefs) !== 'low' &&
+              topic !== 'calm'
+            }
+          />
           <h1 ref={heading} tabIndex={-1}>
             Конец игры
           </h1>
+          {creation.length > 0 && (
+            <div
+              className="sg-creation"
+              role="img"
+              aria-label={'Моя работа. ' + creation.map(label).join(', ')}
+            >
+              {creation.map((name, i) => (
+                <Picture key={i} name={name} />
+              ))}
+            </div>
+          )}
           <p>Можно отдохнуть или выбрать ещё одну игру.</p>
-          <button onClick={() => go(0)}>
+          <button onClick={restart}>
             <RotateCcw />
             Сыграть ещё
           </button>
@@ -163,9 +199,16 @@ export default function ShortGames({ prefs, system, start, exit }: Props) {
           key={topic + String(index)}
           topic={topic!}
           index={index}
+          gameIndex={gameIndex}
+          count={count}
+          completed={completed}
           prefs={prefs}
           close={back}
-          jump={go}
+          jump={(to, done, artwork) => {
+            if (artwork) display(artwork)
+            if (done && !completed.includes(index)) record([...completed, index])
+            go(to)
+          }}
           easy={easy}
           simplify={simplify}
           still={still || system}
@@ -179,17 +222,35 @@ export default function ShortGames({ prefs, system, start, exit }: Props) {
 type RoundProps = Pick<Props, 'prefs' | 'system'> & {
   topic: WorldId
   index: number
+  gameIndex: number
+  count: number
+  completed: number[]
   easy: boolean
   still: boolean
   simplify: (v: boolean) => void
   freeze: (v: boolean) => void
   close: () => void
-  jump: (i: number) => void
+  jump: (i: number, done: boolean, artwork?: string[]) => void
 }
-function Round({ topic, index, prefs, easy, still, system, freeze, simplify, close, jump }: RoundProps) {
+function Round({
+  topic,
+  index,
+  gameIndex,
+  count,
+  completed,
+  prefs,
+  easy,
+  still,
+  system,
+  freeze,
+  simplify,
+  close,
+  jump,
+}: RoundProps) {
   const pack = packs[topic],
-    g = pack.games[index]
+    g = pack.games[gameIndex]
   const [picks, set] = useState<string[]>([])
+  const [lastCell, depart] = useState<number>()
   const [paused, pause] = useState(false)
   const [hint, help] = useState(false)
   const [again, retry] = useState(false)
@@ -202,7 +263,7 @@ function Round({ topic, index, prefs, easy, still, system, freeze, simplify, clo
   const done = completeGame(g, picks)
   const accepted = nextChoices(g, picks)
   const tips = hint ? guideSteps(g, picks) : []
-  const options = menu(g, index, easy, picks)
+  const options = menu(g, gameIndex, easy, picks)
   const location = path ? position(g, picks) : 0
   const objective = path
     ? 'Рыбка в клетке ' + (location + 1) + '. Звезда в клетке ' + (Number(g.cue[1]) + 1) + '.'
@@ -234,6 +295,7 @@ function Round({ topic, index, prefs, easy, still, system, freeze, simplify, clo
   const audio = useNarration(speech, paused, prefs)
   const voice = { rate: prefs.rate, volume: prefs.volume, voice: prefs.voice }
   function reset() {
+    depart(undefined)
     set([])
     retry(false)
     help(false)
@@ -246,6 +308,7 @@ function Round({ topic, index, prefs, easy, still, system, freeze, simplify, clo
       retry(true)
       return
     }
+    if (path) depart(location)
     set([...picks, value])
     retry(false)
     help(false)
@@ -279,15 +342,16 @@ function Round({ topic, index, prefs, easy, still, system, freeze, simplify, clo
           <Help {...voice} pause={() => pause(true)} />
           <AAC {...voice} onOpen={() => flushSync(() => pause(true))} />
         </div>
-        <div className="sg-steps" aria-label="Выбор шага">
-          {pack.games.map((_, i) => (
+        <div className="sg-steps" role="group" data-count={count} aria-label="Выбор шага">
+          {Array.from({ length: count }, (_, i) => (
             <button
               key={i}
               aria-current={i === index ? 'step' : undefined}
               aria-label={'Шаг ' + (i + 1)}
-              onClick={() => jump(i)}
+              aria-description={completed.includes(i) ? 'Уже выполнено' : undefined}
+              onClick={() => jump(i, done)}
             >
-              {i + 1}
+              {completed.includes(i) && i !== index ? <Check aria-hidden="true" /> : i + 1}
             </button>
           ))}
         </div>
@@ -319,7 +383,7 @@ function Round({ topic, index, prefs, easy, still, system, freeze, simplify, clo
               {Array.from({ length: 9 }, (_, i) => (
                 <div key={i} data-goal={i === Number(g.cue[1])}>
                   {i === location ? (
-                    <Picture name="fish" />
+                    <ReefFish delta={location - (lastCell ?? location)} />
                   ) : i === Number(g.cue[1]) ? (
                     <Picture name="star" />
                   ) : i === Number(g.cue[2]) ? (
@@ -422,6 +486,7 @@ function Round({ topic, index, prefs, easy, still, system, freeze, simplify, clo
         {picks.length > 0 && (imageRow || path) && (
           <button
             onClick={() => {
+              if (path) depart(location)
               set(picks.slice(0, -1))
               help(false)
               retry(false)
@@ -435,8 +500,14 @@ function Round({ topic, index, prefs, easy, still, system, freeze, simplify, clo
           <RotateCcw />
           Заново
         </button>
-        <button ref={next} data-next={done} onClick={() => jump(index + 1)}>
-          {done ? (index === pack.games.length - 1 ? 'Завершить' : 'Дальше') : 'Пропустить'}
+        <button
+          ref={next}
+          data-next={done}
+          onClick={() =>
+            jump(index + 1, done, done && index === count - 1 && g.kind === 'make' ? picks : undefined)
+          }
+        >
+          {done ? (index === count - 1 ? 'Завершить' : 'Дальше') : 'Пропустить'}
           <ArrowRight />
         </button>
       </footer>

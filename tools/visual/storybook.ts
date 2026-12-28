@@ -3,6 +3,7 @@ import { pen, type Paper, ink, cream, tau, sun, coral, teal } from '../../packag
 import { drawActor, pose } from '../../packages/character-system/puppet'
 import type { GuideId } from '../../packages/character-system/guideData'
 export { drawActor, pose }
+export { drawIslet } from '../../packages/character-system/islet'
 const blue = '#459ecb',
   red = '#eb5253',
   green = '#65ac5c',

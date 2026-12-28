@@ -13,6 +13,26 @@ export const environments: Record<WorldId, string> = {
   studio: 'palette',
   calm: 'lagoon',
 }
+export const places: WorldId[] = [
+  'forest',
+  'farm',
+  'letters',
+  'numbers',
+  'space',
+  'studio',
+  'feelings',
+  'calm',
+  'sea',
+  'jobs',
+  'home',
+  'transport',
+]
+const islets = import.meta.glob<string>('../../art/paper/islets/*.webp', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+})
+export const isletPic = (id: WorldId) => islets['../../art/paper/islets/' + id + '.webp']
 const backgrounds = import.meta.glob<string>('../../art/paper/places/*.webp', {
   eager: true,
   query: '?url',

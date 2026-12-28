@@ -7,6 +7,7 @@ import {
   move,
   nextChoices,
   packs,
+  shortRoutes,
   phrases,
   position,
 } from '../../content/lessons/shortGames'
@@ -30,6 +31,16 @@ it('12 комплектов, 96 разных заданий и все иллюс
           expect([...Object.keys(toys), 'star', 'daisy', 'tulip', 'heart']).toContain(key)
       }
     }
+  }
+})
+it('Три разных доступных шага и своя иллюстрация у каждого мира', () => {
+  expect(Object.keys(shortRoutes).sort()).toEqual(Object.keys(worlds).sort())
+  for (const key of Object.keys(shortRoutes) as (keyof typeof shortRoutes)[]) {
+    const order = shortRoutes[key]
+    expect(new Set(order).size).toBe(3)
+    expect(order).toHaveLength(3)
+    expect(existsSync('art/paper/islets/' + key + '.webp'), key).toBe(true)
+    for (const i of order) expect(packs[key].games[i], key).toBeDefined()
   }
 })
 for (const pack of Object.values(packs))

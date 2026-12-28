@@ -28,6 +28,10 @@ try {
           const k = Math.min(w / 335, h / 360)
           c.scale(k, k)
           drawActor(c, id, pose(id, action, t, t, true))
+        } else if (mode === 'islets') {
+          c.scale(w / 280, h / 184)
+          c.translate(140, 132)
+          window.book.drawIslet(c, id)
         } else {
           const { paint } = window.book
           paint(c, mode, id, w, h)
@@ -45,13 +49,16 @@ try {
         .toBuffer(),
     )
   }
-  for (const id of Object.keys(heroes)) {
-    await render('cast', id, 500, 530)
-    for (const clip of ['wave', 'happy', 'think']) await render('cast', id, 440, 464, clip, 0.91)
+  for (const id of Object.keys(worlds)) await render('islets', id, 700, 460)
+  if (!process.argv.includes('--islets')) {
+    for (const id of Object.keys(heroes)) {
+      await render('cast', id, 500, 530)
+      for (const clip of ['wave', 'happy', 'think']) await render('cast', id, 440, 464, clip, 0.91)
+    }
+    for (const id of Object.keys(worlds)) await render('places', id, 1600, 800)
+    for (const id of Object.keys(toys)) await render('toys', id, 360, 360)
+    await render('cover', 'welcome', 1640, 900)
   }
-  for (const id of Object.keys(worlds)) await render('places', id, 1600, 800)
-  for (const id of Object.keys(toys)) await render('toys', id, 360, 360)
-  await render('cover', 'welcome', 1640, 900)
 } finally {
   await browser.close()
 }

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { packs, guideSteps, completeGame } from '../../content/lessons/shortGames'
+import { packs, shortRoutes, guideSteps, completeGame } from '../../content/lessons/shortGames'
 const tap = (p: Page, name: string) => p.getByRole('button', { name, exact: true }).click()
 test('Без WebGL · все 96 заданий по шагам, завершение серий и возврат', async ({ page }) => {
   test.setTimeout(145000)
@@ -118,5 +118,96 @@ test('Игры без сети, отмена хода и режим без дв�
   await expect(page.locator('.sg-card[data-hint=true]').first()).toBeVisible()
   await tap(page, 'Отменить шаг')
   await tap(page, 'Вправо')
+  await expect(page.getByRole('status')).toHaveText('Рыбка у звезды!')
+})
+
+test('По три шага во всех 12 мирах, без движения и с работой ребёнка в конце', async ({ page }) => {
+  test.setTimeout(95000)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto('/')
+  await tap(page, 'Игры по шагам')
+  const length = page.getByLabel('Длина игры')
+  await expect(length).toHaveValue('8')
+  await length.selectOption('3')
+  for (const topic of Object.keys(shortRoutes) as (keyof typeof shortRoutes)[]) {
+    const pack = packs[topic]
+    await tap(page, pack.name)
+    await expect(page.locator('.sg-steps button')).toHaveCount(3)
+    for (const [step, i] of shortRoutes[topic].entries()) {
+      const g = pack.games[i]
+      await expect(page.locator('.sg-work h1')).toHaveText(g.prompt)
+      await expect(page.locator('.sg-steps [aria-description]')).toHaveCount(step)
+      const answers: string[] = []
+      while (!completeGame(g, answers)) {
+        const value = guideSteps(g, answers)[0]
+        await page.locator('[data-option=' + JSON.stringify(value) + ']').click()
+        answers.push(value)
+        expect(answers.length).toBeLessThan(10)
+      }
+      await tap(page, step === 2 ? 'Завершить' : 'Дальше')
+    }
+    await expect(page.locator('.sg-finish h1')).toHaveText('Конец игры')
+    await expect(page.locator('canvas')).toHaveCount(0)
+    const last = pack.games[shortRoutes[topic][2]]
+    await expect(page.locator('.sg-creation .sg-picture')).toHaveCount(
+      last.kind === 'make' ? last.length : 0,
+    )
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+    await tap(page, 'Выбрать игру')
+    await expect(length).toHaveValue('3')
+  }
+})
+test('Остров · один жест, пропуск без отметки и чистый повтор игры', async ({ page }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'mm:preferences:v1:school:demo-island',
+      JSON.stringify({ quality: 'high', effects: true }),
+    ),
+  )
+  await page.goto('/')
+  await tap(page, 'Остров приключений')
+  await tap(page, 'Весёлая ферма')
+  const animation = page.locator('.arch-welcome canvas')
+  await expect(animation).toBeVisible()
+  await expect(animation).toHaveCount(0)
+  await expect(page.locator('.arch-welcome img')).toBeVisible()
+  await page.getByLabel('Длина игры').selectOption('3')
+  await tap(page, 'Игры по шагам · 3 задания')
+  await tap(page, 'Пропустить')
+  await expect(page.locator('.sg-steps [aria-description]')).toHaveCount(0)
+  await tap(page, 'Шаг 1')
+  await tap(page, 'Яблоко')
+  await tap(page, 'Дальше')
+  await expect(page.locator('.sg-steps [aria-description]')).toHaveCount(1)
+  await tap(page, 'Пропустить')
+  await tap(page, 'Пропустить')
+  await expect(page.locator('.sg-creation')).toHaveCount(0)
+  await tap(page, 'Сыграть ещё')
+  await expect(page.locator('[aria-current=step]')).toHaveText('1')
+  await expect(page.locator('.sg-steps [aria-description]')).toHaveCount(0)
+  await tap(page, 'Все игры')
+  await page.getByLabel('Длина игры').selectOption('8')
+  await tap(page, 'Пикник Лучика')
+  await expect(page.locator('.sg-steps button')).toHaveCount(8)
+})
+test('Рыбка · направление, быстрый ход, отмена, сброс и остановка движения', async ({ page }) => {
+  await page.goto('/')
+  await tap(page, 'Игры по шагам')
+  await tap(page, 'Рыбка и звезда')
+  const fish = page.locator('.sg-fish')
+  await expect(fish).toHaveCSS('animation-name', 'none')
+  await tap(page, 'Вверх')
+  await expect(fish).toHaveAttribute('data-swim', 'up')
+  await expect(fish).toHaveCSS('animation-name', 'sg-glide')
+  await tap(page, 'Вправо')
+  await expect(fish).toHaveAttribute('data-swim', 'right')
+  await tap(page, 'Отменить шаг')
+  await expect(fish).toHaveAttribute('data-swim', 'left')
+  await tap(page, 'Заново')
+  await expect(fish).toHaveCSS('animation-name', 'none')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await tap(page, 'Вправо')
+  await expect(fish).toHaveCSS('animation-name', 'none')
   await expect(page.getByRole('status')).toHaveText('Рыбка у звезды!')
 })

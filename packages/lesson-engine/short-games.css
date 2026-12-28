@@ -52,7 +52,7 @@
   border-color: var(--green);
   background-color: #eefafa;
 }
-.sg :is(button, input):focus-visible {
+.sg :is(button, input, select):focus-visible {
   outline: 4px solid #264cd2;
   outline-offset: 3px;
 }
@@ -137,29 +137,43 @@
   border-color: #ebede6;
   border-radius: 1.3em;
 }
+.sg-plan {
+  display: inline-flex;
+  gap: 0.7em;
+  align-items: center;
+  margin-top: 0.45em;
+}
+.sg-plan select {
+  font: inherit;
+  font-weight: 850;
+  color: var(--ink);
+  padding: 0.55em 0.88em;
+  border: 2px solid var(--edge);
+  background: white;
+  border-radius: 1em;
+  min-height: 48px;
+  cursor: pointer;
+}
 .sg-cover {
-  position: relative;
-  aspect-ratio: 1.15;
-  width: 31%;
+  width: 36%;
   flex-shrink: 0;
-  border-radius: 0.98em;
-  background-size: cover;
-  background-position: center;
+  background: linear-gradient(#f6f8dc, #b2eee8);
+  border-radius: 1em;
+  padding: 0.15em 0;
 }
 .sg-cover img {
-  position: absolute;
-  left: 2%;
-  bottom: 8%;
-  height: 86%;
-  width: 66%;
-  object-fit: contain;
-  object-position: center bottom;
+  display: block;
+  width: 100%;
+  aspect-ratio: 280/184;
 }
-.sg-cover img + img {
-  left: 64%;
-  width: 34%;
-  height: 48%;
-  bottom: 13%;
+.sg-shelf button:nth-child(3n + 2) .sg-cover {
+  background: linear-gradient(#ffefc9, #ffd9bc);
+}
+.sg-shelf button:nth-child(3n + 3) .sg-cover {
+  background: linear-gradient(#fcecf5, #d8dcfa);
+}
+.sg-shelf button > span {
+  overflow-wrap: anywhere;
 }
 .sg-shelf strong {
   display: block;
@@ -424,11 +438,15 @@
 }
 .sg-finish {
   max-width: 38em;
+  text-align: center;
+  background: linear-gradient(#ddf6f2, #ffffff 58%);
+  width: 94%;
   margin: 2em auto;
   padding: 1em;
 }
-.sg-finish img {
-  height: min(35vh, 18em);
+.sg-finish .islet {
+  width: min(90%, 19em, 51vh);
+  margin: 0 auto 0.7em;
 }
 .sg-finish p {
   margin: 1em;
@@ -439,13 +457,14 @@
   gap: 5px;
   padding: 7px;
   border-radius: 1.2em;
-  background: #b8e2e6;
+  background: linear-gradient(140deg, #b8ece2, #74c8e2);
   --pic: clamp(54px, min(9dvh, 7vw), 148px);
 }
 .sg-sea > div {
   display: grid;
   place-items: center;
   background: #e9fbff;
+  position: relative;
   width: calc(var(--pic) + 8px);
   aspect-ratio: 1;
   border-radius: 20%;
@@ -799,5 +818,96 @@
   .sg .sg-cover-toggle {
     padding: 0.34em;
     min-height: 44px;
+  }
+}
+
+.sg-steps[data-count='3'] {
+  display: flex;
+  justify-content: center;
+  gap: 0.9em;
+}
+.sg-steps[data-count='3'] button {
+  flex: none;
+  width: 2.9em;
+  height: 2.9em;
+  border-radius: 50%;
+}
+.sg-steps button[aria-description]:not([aria-current]) {
+  color: #086254;
+  background: #daf6e1;
+  border-color: #459875;
+}
+@media (max-width: 410px) {
+  .sg-shelf button {
+    gap: 0.5em;
+  }
+  .sg-shelf button > svg {
+    width: 1em;
+  }
+}
+
+.sg-creation {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 1em auto;
+  gap: 0.36em;
+  padding: 0.75em;
+  border-radius: 1em;
+  background: #fff5d6;
+  border: 2px dashed #e0a75b;
+  width: fit-content;
+  max-width: 100%;
+  --pic: min(4em, 12vw);
+}
+.sg-fish {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  align-items: center;
+}
+.sg-fish svg {
+  width: 100%;
+}
+.sg-fish[data-swim='right'] {
+  --from: translateX(calc(-100% - 5px));
+}
+.sg-fish[data-swim='left'] {
+  --from: translateX(calc(100% + 5px));
+}
+.sg-fish[data-swim='up'] {
+  --from: translateY(calc(100% + 5px));
+}
+.sg-fish[data-swim='down'] {
+  --from: translateY(calc(-100% - 5px));
+}
+@keyframes sg-glide {
+  from {
+    transform: var(--from);
+  }
+  to {
+    transform: translate(0);
+  }
+}
+@keyframes sg-flick {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  30% {
+    transform: rotate(-18deg);
+  }
+  70% {
+    transform: rotate(15deg);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sg[data-quiet='false'] .sg-fish[data-swim] {
+    animation: sg-glide 0.38s cubic-bezier(0.33, 0.08, 0.25, 1);
+  }
+  .sg[data-quiet='false'] .sg-fish[data-swim] .sg-tail {
+    transform-origin: 34px 50px;
+    animation: sg-flick 0.23s ease-in-out 2;
   }
 }

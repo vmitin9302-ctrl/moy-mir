@@ -1,7 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { ChevronLeft, X, LayoutGrid, Map, Play, Settings2 } from 'lucide-react'
 import { library, worlds, type WorldId } from '../../content/lessons/library'
-import { worldPics, toyPic } from '../../packages/character-system/worlds'
+import IslandGreeting from '../../packages/character-system/IslandGreeting'
+import GameLength, { type Steps } from '../../packages/lesson-engine/GameLength'
+import { isletPic, places } from '../../packages/character-system/worlds'
 import { LessonMini } from './Studio'
 import {
   loadPreferences,
@@ -17,24 +19,6 @@ import './island.css'
 
 const ShortGames = lazy(() => import('../../packages/lesson-engine/ShortGames'))
 const Theatre = lazy(() => import('../../packages/character-system/Theatre'))
-const places: WorldId[] = [
-  'forest',
-  'farm',
-  'letters',
-  'numbers',
-  'space',
-  'studio',
-  'feelings',
-  'calm',
-  'sea',
-  'jobs',
-  'home',
-  'transport',
-]
-const locations: [string, string[]][] = places.map((key) => [
-  worlds[key],
-  library.filter((item) => item.worldId === key).map((item) => item.id),
-])
 export default function Island({
   storage,
   games = false,
@@ -60,13 +44,14 @@ export default function Island({
   const [section, pick] = useState<number | null>(null)
   const [failed, fallback] = useState(false)
   const [ready, loaded] = useState(false)
-  const cursor = useRef(-1)
+  const [length, setLength] = useState<Steps>(8)
   const modal = useRef<HTMLDialogElement>(null)
   const area = useRef<HTMLDivElement>(null)
   const q = qualityLevel(prefs)
   const mapAvailable =
     !failed && q !== 'minimal' && prefs.theme === 'normal' && !system && !prefs.quiet && !prefs.magnify
   const flat = cards || !mapAvailable
+  const motion = !flat && q !== 'low' && prefs.effects && !prefs.gentle && !prefs.still
   function change(p: Partial<Preferences>) {
     const next = { ...prefs, ...p }
     update(next)
@@ -82,8 +67,6 @@ export default function Island({
     if (section === null) modal.current?.close()
     else modal.current?.showModal()
   }, [section])
-  const stop = useRef(false)
-  stop.current = section !== null
   useEffect(() => {
     if (flat || theatre || quick) return
     const el = area.current!
@@ -98,14 +81,7 @@ export default function Island({
       .then(({ mountIsland }) => {
         if (!active) return
         el.prepend(canvas)
-        clear = mountIsland(
-          canvas,
-          q === 'high',
-          q === 'low',
-          prefs.effects && !prefs.gentle && !prefs.still,
-          cursor,
-          stop,
-        )
+        clear = mountIsland(canvas, q === 'high', q === 'low', motion, fail)
         loaded(true)
       })
       .catch(fail)
@@ -115,13 +91,16 @@ export default function Island({
       canvas.remove()
       loaded(false)
     }
-  }, [theatre, quick, q, flat, prefs.effects, prefs.gentle, prefs.still])
-  const selected = section !== null ? locations[section] : null
-  const list = selected ? library.filter((l) => selected[1].includes(l.id)) : []
+  }, [theatre, quick, q, flat, motion])
+  const selected = section === null ? undefined : places[section]
+  const title = selected ? worlds[selected] : undefined
+  const list = selected ? library.filter((l) => l.worldId === selected) : []
   if (quick)
     return (
       <Suspense fallback={<p>Открываем игры…</p>}>
         <ShortGames
+          length={length}
+          setLength={setLength}
           start={quick === 'all' ? undefined : quick}
           system={system}
           prefs={prefs}
@@ -177,34 +156,14 @@ export default function Island({
       <div ref={area} className={flat ? 'arch-list' : 'arch-map'} aria-label="Выбери место">
         {!flat && !ready && <p role="status">Открываем остров…</p>}
         {(flat || ready) &&
-          locations.map(([name, ids], i) => (
-            <button
-              key={name}
-              className="arch-place"
-              onClick={() => pick(i)}
-              onFocus={() => (cursor.current = i)}
-              onBlur={() => (cursor.current = -1)}
-              onPointerEnter={() => (cursor.current = i)}
-              onPointerLeave={() => (cursor.current = -1)}
-            >
+          places.map((world, i) => (
+            <button key={world} className="arch-place" onClick={() => pick(i)}>
               {flat && (
-                <svg className="world-still" aria-hidden="true" viewBox="0 0 216 120">
-                  <image
-                    href={worldPics[places[i]]}
-                    width="216"
-                    height="120"
-                    preserveAspectRatio="xMidYMid slice"
-                  />
-                  <image
-                    href={toyPic(library.find((item) => item.id === ids[0])!.object)}
-                    x="59"
-                    y="9"
-                    width="98"
-                    height="102"
-                  />
+                <svg className="world-still" aria-hidden="true" viewBox="0 0 280 184">
+                  <image href={isletPic(world)} width="280" height="184" />
                 </svg>
               )}
-              <span>{name}</span>
+              <span>{worlds[world]}</span>
             </button>
           ))}
       </div>
@@ -213,19 +172,31 @@ export default function Island({
         <strong>Выбери место для игры</strong>
         <span>Тренировка без записи в дневник</span>
       </div>
-      <dialog ref={modal} aria-label={selected?.[0] ?? 'Настройки острова'} onCancel={() => pick(null)}>
+      <dialog
+        ref={modal}
+        data-place={!!selected}
+        aria-label={title ?? 'Настройки острова'}
+        onCancel={() => pick(null)}
+      >
         <div className="arch-sheet">
           <button aria-label="Закрыть" onClick={() => pick(null)}>
             <X />
           </button>
-          <h2>{selected?.[0] ?? 'Пауза'}</h2>
-          {section === 7 && (
+          {selected ? (
+            <div className="arch-welcome">
+              <IslandGreeting world={selected} animate={motion && selected !== 'calm'} />
+              <h2>{title}</h2>
+            </div>
+          ) : (
+            <h2>Пауза</h2>
+          )}
+          {selected === 'calm' && (
             <p>
               Можно отдохнуть здесь. Расслабь плечи, подыши спокойно. Выбирай занятие, когда будешь
               готов.
             </p>
           )}
-          {section === 7 && (
+          {selected === 'calm' && (
             <button
               className="arch-start"
               onClick={() => {
@@ -238,18 +209,21 @@ export default function Island({
               <Play />
             </button>
           )}
-          {section !== null && section >= 0 && (
-            <button
-              className="arch-start sg-shortcut"
-              onClick={() => {
-                pick(null)
-                play(places[section])
-              }}
-            >
-              <LayoutGrid />
-              Игры по шагам · 8 заданий
-              <Play />
-            </button>
+          {selected && (
+            <div className="arch-play">
+              <button
+                className="arch-start sg-shortcut"
+                aria-label={'Игры по шагам · ' + (length === 8 ? '8 заданий' : '3 задания')}
+                onClick={() => {
+                  pick(null)
+                  play(selected)
+                }}
+              >
+                <Play />
+                Игры по шагам
+              </button>
+              <GameLength length={length} setLength={setLength} />
+            </div>
           )}
           {list.map((l) => (
             <button key={l.id} className="arch-start" aria-label={l.title} onClick={() => open(l.id)}>
@@ -290,7 +264,7 @@ export default function Island({
               </button>
             </>
           )}
-          {(section === -1 || section === 7) && (
+          {(section === -1 || selected === 'calm') && (
             <div className="mm-lesson arch-aac" data-theme={prefs.theme}>
               <AAC voice={prefs.voice} volume={prefs.volume} rate={prefs.rate} />
             </div>

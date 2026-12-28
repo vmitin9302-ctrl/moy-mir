@@ -119,6 +119,21 @@ export function menu(g: Game, index: number, easy: boolean, picks: string[]) {
   return all.filter((k) => k === steps[0] || k === (other ?? steps[1]))
 }
 
+// Three linked activities per topic. Finish with a personal choice where available.
+export const shortRoutes: Record<WorldId, readonly [number, number, number]> = {
+  farm: [0, 2, 7],
+  forest: [0, 1, 2],
+  letters: [0, 3, 4],
+  numbers: [0, 3, 4],
+  space: [0, 2, 7],
+  sea: [0, 1, 2],
+  jobs: [0, 1, 7],
+  home: [0, 2, 7],
+  feelings: [0, 3, 6],
+  transport: [0, 2, 7],
+  studio: [0, 1, 5],
+  calm: [0, 2, 7],
+}
 export const packs: Record<WorldId, SetInfo> = {
   farm: {
     name: 'Пикник Лучика',
