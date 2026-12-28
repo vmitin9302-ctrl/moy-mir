@@ -358,6 +358,14 @@
 .mm.hub .hero.entry-art .island-entry.quick-start:hover {
   background: #ffcc5e;
 }
+.mm.hub .hero.entry-art .island-entry.pen-start {
+  background: #e0e6ff;
+  color: #3b4380;
+  box-shadow: 0 4px #a3afde;
+}
+.mm.hub .hero.entry-art .island-entry.pen-start:hover {
+  background: #ced9fd;
+}
 .archipelago .arch-play .sg-shortcut {
   background: #ffedb8;
   color: #563b16;

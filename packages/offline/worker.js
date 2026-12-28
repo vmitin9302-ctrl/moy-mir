@@ -7,7 +7,9 @@ const allow = new Set(resources)
 // Preload the entire speech board, including every topic, before the first offline session.
 // All drawings ship at installation. Long lesson recordings are optional.
 const boot = resources.filter(
-  (path) => !path.endsWith('.bin') || /\/voice-(urgent|sample|cards|steps|course-counting)-/.test(path),
+  (path) =>
+    !path.endsWith('.bin') ||
+    /\/voice-(urgent|sample|cards|steps|writing|course-counting)-/.test(path),
 )
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(current).then((cache) => cache.addAll(boot)))

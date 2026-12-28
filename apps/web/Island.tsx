@@ -17,20 +17,21 @@ import '../../packages/lesson-engine/lesson.css'
 import fox from '../../art/paper/cast/luchik.webp'
 import './island.css'
 
+const AirWriting = lazy(() => import('../../packages/lesson-engine/AirWriting'))
 const ShortGames = lazy(() => import('../../packages/lesson-engine/ShortGames'))
 const Theatre = lazy(() => import('../../packages/character-system/Theatre'))
 export default function Island({
   storage,
-  games = false,
+  start,
   open,
   exit,
 }: {
   storage: string
-  games?: boolean
+  start?: 'all' | 'writing'
   open: (id: string) => void
   exit: () => void
 }) {
-  const [quick, play] = useState<WorldId | 'all' | null>(games ? 'all' : null)
+  const [quick, play] = useState<WorldId | 'all' | 'writing' | null>(start ?? null)
   const [theatre, show] = useState(false)
   const [prefs, update] = useState(() => loadPreferences(storage))
   const [cards, grid] = useState(() => {
@@ -95,6 +96,13 @@ export default function Island({
   const selected = section === null ? undefined : places[section]
   const title = selected ? worlds[selected] : undefined
   const list = selected ? library.filter((l) => l.worldId === selected) : []
+  const leaveGame = () => (start ? exit() : play(null))
+  if (quick === 'writing')
+    return (
+      <Suspense fallback={<p>Открываем прописи…</p>}>
+        <AirWriting prefs={prefs} system={system} exit={leaveGame} />
+      </Suspense>
+    )
   if (quick)
     return (
       <Suspense fallback={<p>Открываем игры…</p>}>
@@ -104,7 +112,7 @@ export default function Island({
           start={quick === 'all' ? undefined : quick}
           system={system}
           prefs={prefs}
-          exit={() => (games ? exit() : play(null))}
+          exit={leaveGame}
         />
       </Suspense>
     )
@@ -139,6 +147,7 @@ export default function Island({
           <Settings2 />
         </button>
         <button onClick={() => play('all')}>Игры по шагам</button>
+        <button onClick={() => play('writing')}>Прописи</button>
         {mapAvailable && (
           <button
             onClick={() => {

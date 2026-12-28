@@ -178,7 +178,7 @@ function App({
   const [error, fail] = useState(false)
   const [fileError, fileWarning] = useState(false)
   const [island, explore] = useState(false)
-  const [games, quickStart] = useState(false)
+  const [islandStart, quickStart] = useState<'all' | 'writing'>()
   const [practice, train] = useState(false)
   const [busy, lock] = useState(false)
   const [done, finish] = useState(false)
@@ -582,10 +582,10 @@ function App({
           <PersonalCards.Provider value={activeCards}>
             <Island
               storage={cardProfile}
-              games={games}
+              start={islandStart}
               exit={() => {
                 provide([])
-                quickStart(false)
+                quickStart(undefined)
                 explore(false)
                 choose('harvest')
                 if (session) show('gate')
@@ -917,7 +917,7 @@ function App({
                 Давайте учиться <br />
                 вместе!
               </h1>
-              <p>Я Лучик. Выбирай из 100 уроков и 96 коротких заданий для первого класса.</p>
+              <p>Я Лучик. Давай играть, считать и писать вместе!</p>
               <div className="entry-buttons">
                 <button className="island-entry" onClick={() => explore(true)}>
                   Остров приключений <ArrowRight />
@@ -925,11 +925,20 @@ function App({
                 <button
                   className="island-entry quick-start"
                   onClick={() => {
-                    quickStart(true)
+                    quickStart('all')
                     explore(true)
                   }}
                 >
                   Игры по шагам <ArrowRight />
+                </button>
+                <button
+                  className="island-entry pen-start"
+                  onClick={() => {
+                    quickStart('writing')
+                    explore(true)
+                  }}
+                >
+                  Прописи с Лучиком <ArrowRight />
                 </button>
               </div>
             </div>
