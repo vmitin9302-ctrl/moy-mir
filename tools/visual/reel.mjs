@@ -7,18 +7,19 @@ import { heroes } from '../../content/lessons/library.ts'
 const output = process.argv[2] || 'test-results/paper-reel'
 mkdirSync(output, { recursive: true })
 const scenes = [
-  ['farm', ['luchik', 'wave', 'clap'], ['tosha', 'drive', 'happy']],
-  ['letters', ['sonya', 'think', 'point_right'], ['plyusha', 'look_left', 'surprise']],
-  ['space', ['pryg', 'celebrate', 'look_right'], ['bip', 'look_left', 'wave']],
-  ['forest', ['murchik', 'give_hint', 'happy'], ['shurshik', 'point_down', 'celebrate']],
-  ['studio', ['iskorka', 'happy', 'goodbye'], ['ponya', 'think', 'goodbye']],
+  ['farm', 'luchik', 'tosha'],
+  ['letters', 'sonya', 'plyusha'],
+  ['space', 'pryg', 'bip'],
+  ['sea', 'murchik', 'shurshik'],
+  ['forest', 'iskorka', 'ponya'],
 ]
+const frames = 300
 const [bundle] = await build({
   configFile: false,
   logLevel: 'error',
   build: {
     write: false,
-    lib: { entry: 'packages/character-system/puppet.ts', name: 'paper', formats: ['iife'] },
+    lib: { entry: 'packages/character-system/vignette.ts', name: 'paper', formats: ['iife'] },
   },
 })
 const data = (path, type) => 'data:' + type + ';base64,' + readFileSync(path).toString('base64')
@@ -38,7 +39,7 @@ try {
       canvas.width = 1280
       canvas.height = 720
       const c = canvas.getContext('2d', { alpha: false })
-      const { drawActor, pose } = window.paper
+      const { paintScene, scenePose } = window.paper
       const actors = [330, 950]
       window.setScene = async ({ backdrop, parts }) => {
         const bg = new Image()
@@ -47,20 +48,17 @@ try {
         window.paintFrame = (f) => {
           const t = f / 30
           c.drawImage(bg, -80, 0, 1440, 720)
-          parts.forEach(([id, first, second], i) => {
-            const action = t < 2 ? first : second
-            const actor = pose(id, action, t % 2, t + 1.28 * i)
+          parts.forEach((id, i) => {
             const x = actors[i]
+            const clock = t + (i === 0 ? 0.43 : -0.43) * Math.sin((t * Math.PI) / 10)
+            const { rig, guest } = scenePose(id, clock)
             c.save()
             c.translate(x, 568)
-            c.scale(1.48, 1.48)
-            c.beginPath()
-            c.ellipse(0, 0, (id === 'tosha' ? 140 : 84) - actor.lift * 0.41, 10, 0, 0, Math.PI * 2)
-            c.fillStyle = '#46264733'
-            c.fill()
-            drawActor(c, id, actor)
+            const k = id === 'pryg' ? 1.39 : 1.53
+            c.scale(k, k)
+            paintScene(c, id, rig, guest)
             c.restore()
-            c.font = '900 38px Nunito'
+            c.font = '900 41px Nunito'
             c.textAlign = 'center'
             const name = heroes[id]
             const width = Math.ceil(c.measureText(name).width) + 74
@@ -84,11 +82,11 @@ try {
   for (const [number, [world, ...parts]] of scenes.entries()) {
     const backdrop = data('art/paper/places/' + world + '.webp', 'image/webp')
     await page.evaluate((x) => window.setScene(x), { backdrop, parts })
-    for (let i = 0; i < 120; i++) {
-      if (process.argv.includes('--sample') && i !== 30 && i !== 90) continue
+    for (let i = 0; i < frames; i++) {
+      if (process.argv.includes('--sample') && ![20, 87, 129, 199, 254].includes(i)) continue
       const jpeg = await page.evaluate((f) => window.paintFrame(f), i)
       writeFileSync(
-        join(output, String(120 * number + i).padStart(4, '0') + '.jpg'),
+        join(output, String(frames * number + i).padStart(4, '0') + '.jpg'),
         Buffer.from(jpeg, 'base64'),
       )
     }

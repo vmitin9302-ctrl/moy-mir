@@ -11,10 +11,12 @@ pnpm test
 node tools/visual/library.mjs --review
 ~~~
 
-В `art/paper` находятся 40 поз персонажей, 12 фонов, 70 предметов и обложка. Динамический слой анимации и рисунки для режима без движения используют одну геометрию. Скрипт `node tools/visual/reel.mjs` создаёт 600 кадров в `test-results/paper-reel`. При наличии FFmpeg из них собирается короткий ролик без звука
+За траектории и мимику в театре отвечает [vignette.ts](packages/character-system/vignette.ts). Проигрыватель и видеопример используют одну и ту же функцию отрисовки.
+
+В `art/paper` находятся 40 поз персонажей, 12 фонов, 70 предметов и обложка. Динамический слой анимации и рисунки для режима без движения используют одну геометрию. Скрипт `node tools/visual/reel.mjs` создаёт 1500 кадров в `test-results/paper-reel`. При наличии FFmpeg из них собирается короткий ролик без звука
 
 ~~~sh
-ffmpeg -framerate 30 -i test-results/paper-reel/%04d.jpg -an -c:v libx264 -pix_fmt yuv420p -crf 16 -preset fast -movflags +faststart docs/heroes-2d.mp4
+ffmpeg -framerate 30 -i test-results/paper-reel/%04d.jpg -an -c:v libx264 -pix_fmt yuv420p -crf 17 -preset fast -movflags +faststart docs/heroes-2d.mp4
 ~~~
 
 ## Архив Blender

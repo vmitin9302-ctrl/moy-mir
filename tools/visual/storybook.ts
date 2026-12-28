@@ -320,7 +320,7 @@ const colours: Record<string, Theme> = {
   calm: ['#aaaddf', '#ffe7bf', '#aa98bf', '#76c9c6', '#ffe2ae'],
 }
 export function paint(c: Paper, mode: string, id: string, w: number, h: number) {
-  const { at, path: p, line: l, box: r, oval: e, star, flower, wash, text } = pen(c)
+  const { at, path: p, line: l, box: r, oval: e, star, flower, wash, glow, text } = pen(c)
   const item = (id: string, x: number, y: number, s: number, a = 0) =>
     at(x, y, a, s, s, () => toy(c, id))
   if (mode === 'toys') {
@@ -335,14 +335,12 @@ export function paint(c: Paper, mode: string, id: string, w: number, h: number) 
   const seed = (i: number) => (1 + sin(247 * i + 23.17)) * 0.5
   function cloud(x: number, y: number, s: number) {
     at(x, y, 0, s, s, () => {
-      for (const [x, y, z] of [
-        [-52, 0, 28],
-        [-24, -12, 39],
-        [12, -10, 32],
-        [44, 0, 24],
-      ])
-        e(x, y, z, z * 0.8, '#fff9e8')
-      r(-70, 1, 133, 19, 10, '#fff9e8')
+      p(
+        'M-58 20C-87 20 -92 -14 -66 -21Q-49 -28 -39 -19C-31 -63 24 -71 39 -27C66 -34 93 5 66 17Q53 25 -58 20Z',
+        wash(-55, 82, '#fffefb', '#fffbe7', '#f9dcc9'),
+      )
+      l('M-27 -27Q-8 -66 20 -40M40 -17Q54 -22 60 -11', '#ffffffc4', 6)
+      e(0, 21, 48, 4, '#fff9e782')
     })
   }
   function bush(x: number, y: number, sz: number, tint: string) {
@@ -353,19 +351,37 @@ export function paint(c: Paper, mode: string, id: string, w: number, h: number) 
         [16, -33, 48],
         [59, -5, 37],
       ])
-        e(x, dy, s, s, tint)
+        e(x, dy, s, s, glow(x - 8, dy - 19, s * 1.54, tint, tint, '#25706b'))
       for (let i = -3; i < 4; i++)
         e(i * 19, -22 - 21 * seed(i), 5, 10, '#fff6ac69', '', 0, i % 2 ? 0.68 : -0.68)
     })
   }
   function tree(x: number, y: number, s: number, tint: string) {
     at(x, y, 0, s, s, () => {
-      p('M-18 0L-9 -150H9L18 0Z', '#965446')
+      e(0, 0, 91, 10, '#255d5b32')
+      p('M-30 0Q-9 -26 -11 -150H11Q7 -23 27 0Z', wash(-156, 156, '#763d45', '#9e5344', '#c47c50'))
+      l('M-8 -57Q-3 -11 -16 -7M2 -29L6 -15', '#ffba694f', 3)
       l('M3 -50Q-24 -91 -61 -102M7 -72L44 -127', '#965446', 11)
-      const leaf = wash(-215, 150, tint, '#369575')
-      e(-48, -136, 49, 54, leaf)
-      e(46, -143, 46, 51, leaf)
-      e(0, -170, 65, 67, leaf)
+      for (const [x, y, rad] of [
+        [-51, -133, 51],
+        [42, -142, 55],
+        [-12, -151, 62],
+        [12, -193, 53],
+        [-34, -183, 43],
+      ]) {
+        e(
+          x,
+          y,
+          rad,
+          rad,
+          glow(x - 6, y - 25, rad * 1.46, tint, tint, id === 'feelings' ? '#b45d87' : '#218973'),
+        )
+        e(x - 8, y - rad * 0.58, rad * 0.55, rad * 0.24, '#ffffa72f', '', 0, -0.36)
+      }
+      for (let i = 0; i < 24; i++) {
+        const pos = (seed(i + 8) - 0.5) * 133
+        e(pos, -129 - seed(i) * 70, 3.6, 7, '#296e662b', '', 0, seed(i) * 3)
+      }
       for (let i = 0; i < 12; i++) {
         const x = ((i % 4) - 1.5) * 38
         e(x, -144 - 68 * seed(i), 6, 12, '#ecf49c99', '', 0, i % 2 ? 0.9 : -0.72)
@@ -378,10 +394,16 @@ export function paint(c: Paper, mode: string, id: string, w: number, h: number) 
   }
   function building(x: number, y: number, size: number, color: string, tower = false) {
     at(x, y, 0, size, size, () => {
-      r(-74, -130, 148, 130, 7, color, '#91534e', 3)
+      r(-74, -130, 148, 130, 7, wash(-130, 130, '#c07554', color, color), '#91534e', 3)
+      l('M-69 -8H69', '#aa584873', 6)
       p('M-87 -126L0 -195 87 -126Z', tower ? '#865da8' : coral, '#91534e', 3)
       r(-20, -75, 40, 75, 18, teal, cream, 4)
-      for (const s of [-1, 1]) r(s * 47 - 14, -93, 28, 51, 13, blue, cream, 6)
+      for (const s of [-1, 1]) {
+        r(s * 47 - 14, -93, 28, 51, 13, wash(-93, 51, '#297b9f', '#97e4f7'), cream, 5)
+        l('M' + (s * 47 - 14) + ' -71h27', cream, 3)
+        r(s * 47 - 18, -42, 36, 7, 3, '#c16b49')
+      }
+      e(11, -35, 3, 3, sun)
       if (tower) {
         for (const s of [-1, 1]) {
           r(63 * s - 22, -174, 44, 174, 4, cream, '#975060', 3)
@@ -398,15 +420,24 @@ export function paint(c: Paper, mode: string, id: string, w: number, h: number) 
   r(0, 0, 1200, 600, 0, wash(0, 375, top, bottom))
   if (!inside && id !== 'space' && id !== 'sea') {
     const x = id === 'calm' ? 800 : 853
-    for (const i of [120, 91, 78]) e(x, id === 'calm' ? 266 : 131, i, i, '#fffbc254')
-    e(x, id === 'calm' ? 266 : 131, 62, 62, '#fff3ad')
+    const sunY = id === 'calm' ? 266 : 131
+    e(x, sunY, 329, 329, glow(x, sunY, 329, '#fffdb5ee', '#fffbb27a', '#fff5a500'))
+    e(x, sunY, 76, 76, '#fff9bd44')
+    e(x, sunY, 61, 61, wash(sunY - 61, 122, '#fffef0', '#fff3ad'))
     cloud(321, 105, 0.82)
     cloud(989, 176, 0.73)
     cloud(677, 69, 0.5)
     for (const x of [482, 553, 574])
       at(x, 138 + seed(x) * 44, 0, 1, 1, () => l('M-16 0Q-8 -8 0 3Q6 -6 17 0', '#688795', 3))
   }
+  if (id === 'sea')
+    for (let i = 0; i < 7; i++)
+      p(
+        'M' + (120 + 202 * i) + ' 0l-173 410h99L' + (161 + 202 * i) + ' 0Z',
+        wash(0, 405, '#ebfffa68', '#f9ffea00'),
+      )
   if (id === 'space') {
+    e(702, 111, 529, 250, glow(702, 111, 458, '#b964ac77', '#9060d355', '#b84eaf00'))
     for (let i = 0; i < 80; i++)
       star(600 + 580 * sin(45 * i), 23 + 333 * seed(i), 2 + 5 * seed(i + 7), cream, 4, 0.33)
     at(928, 132, -0.34, 1, 1, () => {
@@ -415,13 +446,13 @@ export function paint(c: Paper, mode: string, id: string, w: number, h: number) 
       p('M-91 0A91 91 0 0 1 91 0', wash(-93, 186, '#ffe68f', '#fe8974'))
       l('M-78 -9Q-44 -27 60 -22', '#fff1bd', 6)
     })
-    e(242, 123, 53, 53, '#92dfdc')
+    e(242, 123, 53, 53, glow(218, 103, 79, '#cfffd7', '#92dfdc', '#539ab6'))
     e(217, 115, 12, 12, '#5cbcc7')
     e(262, 147, 16, 16, '#5cbcc7')
     item('rocket3', 424, 110, 0.62, 0.54)
   }
-  p('M0 289Q168 195 349 305Q513 200 759 284Q1002 161 1200 257V600H0Z', far)
-  p('M0 326Q184 264 393 330Q678 372 843 289Q1121 225 1200 312V600H0Z', land)
+  p('M0 289Q168 195 349 305Q513 200 759 284Q1002 161 1200 257V600H0Z', wash(215, 154, far, bottom))
+  p('M0 326Q184 264 393 330Q678 372 843 289Q1121 225 1200 312V600H0Z', wash(273, 161, land, land, far))
   if (inside) {
     for (let x = 0; x < 1200; x += 46) l(`M${x} 0V320`, '#ffffff36', 5)
     r(0, 300, 1200, 60, 0, land)
@@ -439,8 +470,12 @@ export function paint(c: Paper, mode: string, id: string, w: number, h: number) 
       r(784 + i * 102, 248, 90, 92, 9, '#985a45')
       item(['ball', 'bear', 'car', 'duck'][i], 830 + i * 102, 296, 0.44)
     }
-    r(0, 343, 1200, 257, 0, sand)
+    r(0, 343, 1200, 257, 0, wash(343, 257, sand, '#ffc38d'))
+    for (let i = -7; i <= 7; i++) l('M' + (600 + 86 * i) + ' 343l' + i * 43 + ' 257', '#d9875044', 2)
+    p('M118 344L479 344L692 600H150Z', '#fff7cc60')
+    e(600, 505, 478, 86, '#c2695b44')
     e(600, 497, 478, 85, id === 'home' ? '#ffa687' : '#8cd6b1', cream, 8)
+    e(600, 497, 455, 73, '', '#ffffff80', 3)
     if (id === 'studio')
       for (let i = 0; i < 8; i++)
         e(276 + 92 * i, 540 + 12 * sin(i), 19, 8, [coral, teal, sun, lilac][i % 4])
@@ -505,13 +540,32 @@ export function paint(c: Paper, mode: string, id: string, w: number, h: number) 
     const y = marine ? 409 : 387
     p(
       `M0 ${y}Q280 ${y - 28} 596 ${y + 7}T1200 ${y - 12}V600H0Z`,
-      wash(y, 231, sand, id === 'space' ? far : sand),
+      wash(
+        y,
+        231,
+        sand,
+        id === 'space' ? far : id === 'transport' ? '#6383a4' : marine ? '#ffbd81' : '#ffcf87',
+      ),
     )
+    if (!marine && id !== 'space' && id !== 'transport') {
+      for (const side of [-1, 1])
+        at(side === 1 ? 0 : 1200, 0, 0, side, 1, () => {
+          p('M0 364Q294 346 396 385Q171 394 95 478H0Z', wash(360, 130, land, '#67b770'))
+          for (let i = 0; i < 22; i++) {
+            const x = 45 + 265 * seed(i),
+              y = 373 + seed(i + 3) * 24
+            l('M' + x + ' ' + y + 'l-5 -9m5 9l5 -11', '#62955482', 3)
+            if (i % 3 === 0) flower(x, y - 9, 6 + (i % 4), cream)
+          }
+        })
+      e(614, 433, 488, 36, '#fffde530')
+    }
     for (let i = 0; i < 69; i++)
       e(seed(i + 5) * 1190, 440 + 158 * seed(7 * i), 4 + 10 * seed(i), 3, '#85544324')
     if (id === 'transport') for (let i = 0; i < 12; i++) r(i * 111, 453, 70, 10, 4, '#fffae8')
     if (id === 'space')
       for (const x of [78, 423, 1058]) e(x, 468 + 80 * seed(x), 73, 22, '#725fa7', '#ccade2', 6)
+    if (id === 'calm') for (let i = 0; i < 7; i++) e(803, 278 + i * 15, 12 + i * 9, 2, '#fff4bbab')
     if (id === 'sea') {
       for (const side of [0, 1200])
         at(side, 510, 0, side ? 1 : -1, 1, () => {
@@ -538,6 +592,10 @@ export function paint(c: Paper, mode: string, id: string, w: number, h: number) 
             [cream, '#ff95a0', '#ffd053'][i % 3],
           )
       }
+  }
+  if (!inside && id !== 'space') {
+    const gleam = glow(822, 98, 614, '#fff8da3d', '#ffe9880f', '#ffd67400')
+    r(0, 0, 1200, 600, 0, gleam)
   }
   if (cover) {
     for (const [id, x, y, s, act] of [

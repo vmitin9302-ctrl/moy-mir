@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ChevronLeft, ChevronRight, Clapperboard, Pause, Play, RotateCcw } from 'lucide-react'
-import { drawActor, pose, type Pose } from './puppet'
+import { pose, type Pose } from './puppet'
+import { scenePose, paintScene, sceneName, type Guest } from './vignette'
 import { pen } from './ink'
 import { blend } from './Players'
 import { guideIds, guidePics, guideNames, type GuideId as Actor } from './guideData'
@@ -38,18 +39,6 @@ const labels = {
 }
 type Clip = keyof typeof labels
 type Selection = Clip | 'show'
-const shows: Record<Actor, Clip[]> = {
-  luchik: ['wave', 'look_right', 'surprise', 'clap', 'goodbye'],
-  tosha: ['wave', 'look_left', 'surprise', 'happy', 'smile'],
-  sonya: ['wave', 'think', 'point_left', 'smile', 'goodbye'],
-  plyusha: ['wave', 'look_left', 'surprise', 'happy', 'goodbye'],
-  pryg: ['wave', 'point_right', 'look_left', 'celebrate', 'goodbye'],
-  bip: ['wave', 'look_left', 'look_right', 'surprise', 'happy'],
-  murchik: ['wave', 'think', 'give_hint', 'celebrate', 'goodbye'],
-  shurshik: ['wave', 'point_down', 'surprise', 'smile', 'goodbye'],
-  iskorka: ['wave', 'look_right', 'point_left', 'happy', 'goodbye'],
-  ponya: ['wave', 'give_hint', 'think', 'smile', 'goodbye'],
-}
 const other: [string, Clip[]][] = [
   ['Жесты', ['wave', 'celebrate', 'goodbye', 'give_hint', 'point_left', 'point_right', 'point_down']],
   [
@@ -91,7 +80,7 @@ const gallery = import.meta.glob<string>('../../art/paper/cast/*.webp', {
   import: 'default',
 })
 type Player = {
-  sample: (clip: Clip | null, t: number, transition?: boolean, wink?: number) => void
+  sample: (clip: Selection | null, t: number, transition?: boolean) => void
   rotate: (dir: number) => void
 }
 function stage(
@@ -113,13 +102,14 @@ function stage(
   host.before(curtain)
   host.append(canvas)
   let current = pose(actor, 'idle', 0, 0, true)
+  let guest: Guest
   let before: Pose | undefined,
     face = 0
   const draw = () => {
     const w = canvas.width,
       h = canvas.height
     c.clearRect(0, 0, w, h)
-    const k = Math.min(h / 418, w / 447)
+    const k = Math.min(h / (actor === 'pryg' ? 449 : 418), w / 447)
     c.save()
     c.translate(w * 0.5, h * 0.869)
     c.scale(k, k)
@@ -133,12 +123,16 @@ function stage(
       const angle = j * 0.23
       oval(176 * Math.sin(angle), 6 + 24 * Math.cos(angle), 2.8, 2.8, '#fff59c')
     }
-    oval(0, 2, actor === 'tosha' ? 142 : 87, 11, '#81444f3b')
-    drawActor(c, actor, {
-      ...current,
-      gaze: Math.max(-1, Math.min(1, current.gaze + face)),
-      tilt: current.tilt + face * 0.078,
-    })
+    paintScene(
+      c,
+      actor,
+      {
+        ...current,
+        gaze: Math.max(-1, Math.min(1, current.gaze + face)),
+        tilt: current.tilt + face * 0.078,
+      },
+      guest,
+    )
     c.restore()
   }
   function resize() {
@@ -155,14 +149,15 @@ function stage(
   canvas.addEventListener('contextlost', fail)
   resize()
   ready({
-    sample(clip, t, transition = false, wink) {
+    sample(clip, t, transition = false) {
       if (transition) before = current
       if (!clip) {
         face = 0
         before = undefined
       }
-      const next = pose(actor, clip ?? 'idle', t, t, !clip)
-      if (wink !== undefined) next.wink = pose(actor, 'blink', wink, wink).wink
+      const scene = clip === 'show' ? scenePose(actor, t) : undefined
+      guest = scene?.guest
+      const next = scene?.rig ?? pose(actor, clip ?? 'idle', t, t, !clip)
       if (before && t < 0.24) blend(before, next, t / 0.24)
       else before = undefined
       current = next
@@ -197,7 +192,7 @@ export default function Theatre({
   const [loaded, load] = useState(false)
   const [clip, pick] = useState<Selection | null>(null)
   const [waiting, setWaiting] = useState(true)
-  const duration = clip === 'show' ? shows[actor].length * 2 : 2
+  const duration = clip === 'show' ? 10 : 2
   const [running, play] = useState(false)
   const [frame, setFrame] = useState(0)
   const [view, setView] = useState('front')
@@ -209,16 +204,7 @@ export default function Theatre({
   function seek(t: number, id = clip, transition = false) {
     time.current = t
     setFrame(Math.round(t * 24))
-    if (id === 'show') {
-      const i = Math.min(Math.floor(t / 2), shows[actor].length - 1)
-      const blink = (t + 0.86) % 3.95
-      player.current?.sample(
-        shows[actor][i],
-        t - 2 * i,
-        transition,
-        blink < 0.52 ? 0.58 + blink * 1.52 : undefined,
-      )
-    } else player.current?.sample(id, t, transition)
+    player.current?.sample(id, t, transition)
   }
   function pause() {
     setWaiting(false)
@@ -312,13 +298,7 @@ export default function Theatre({
         else if (due(now)) {
           elapsed += Math.min(0.075, (now - previous) * 0.001)
           previous = now
-          const blink = (elapsed + 2.17) % 4.82
-          player.current?.sample(
-            'idle',
-            (elapsed * 0.53) % 2,
-            false,
-            blink < 1.36 ? blink * 1.42 : undefined,
-          )
+          player.current?.sample('idle', elapsed * 0.67)
         }
         id = requestAnimationFrame(idle)
       }
@@ -385,7 +365,7 @@ export default function Theatre({
               className="theatre-canvas"
               role="img"
               aria-label={
-                selected.name + (clip ? ' · ' + (clip === 'show' ? 'Сценка' : labels[clip]) : '')
+                selected.name + (clip ? ' · ' + (clip === 'show' ? sceneName(actor) : labels[clip]) : '')
               }
               data-ready={loaded && !failed}
             >
@@ -419,7 +399,7 @@ export default function Theatre({
                 {!loaded
                   ? 'Готовим сцену…'
                   : clip === 'show'
-                    ? 'Сценка'
+                    ? sceneName(actor)
                     : clip
                       ? labels[clip]
                       : 'Выбери движение'}

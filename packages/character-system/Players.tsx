@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { drawActor, pose, type Pose } from './puppet'
+import { drawActor, pose, shadow, type Pose } from './puppet'
 import { cadence } from './cadence'
 import { makeMotion, type Signals } from './motion'
 import { guidePics, type GuideId } from './guideData'
-import { pen } from './ink'
 
 type Part = { id: GuideId; gesture: string; speaking?: boolean }
 type Props = {
@@ -92,7 +91,7 @@ export default function Players(props: Props) {
         c.save()
         c.translate(x, y)
         c.scale(k, k)
-        pen(c).oval(0, 0, id === 'tosha' ? 137 : 84, 11, '#582d4630')
+        shadow(c, id, live)
         drawActor(c, id, live)
         c.restore()
       })

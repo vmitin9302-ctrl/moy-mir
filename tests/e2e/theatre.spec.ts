@@ -61,22 +61,32 @@ test('Сценки десяти героев, перемотка и прерыв
   const slider = page.getByRole('slider', { name: 'Кадр движения' })
   const cast = page.locator('.theatre-cast button')
   await expect(cast).toHaveCount(10)
+  const guests = new Set<string>()
   for (const actor of await cast.all()) {
     await actor.click()
     await expect(page.locator('.theatre-canvas[data-ready=true]')).toBeVisible({ timeout: 20000 })
     await button(page, 'Сценка').click()
     await expect(slider).toHaveAttribute('max', '240')
+    guests.add(await controls.getByRole('status').innerText())
     await expect.poll(async () => Number(await slider.inputValue())).toBeGreaterThan(3)
     await button(page, 'Пауза').click()
     const paused = await slider.inputValue()
     await page.waitForTimeout(100)
     await expect(slider).toHaveValue(paused)
-    for (const t of [119, 192, 73, 239]) {
+    let saved = ''
+    for (const t of [119, 192, 73, 119, 239]) {
       await slider.evaluate((el, t) => {
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, t)
         el.dispatchEvent(new Event('input', { bubbles: true }))
       }, t)
       await expect(slider).toHaveValue(String(t))
+      if (t === 119) {
+        const frame = await page
+          .locator('.theatre-canvas canvas')
+          .evaluate((c) => (c as HTMLCanvasElement).toDataURL())
+        if (saved) expect(frame === saved).toBe(true)
+        saved = frame
+      }
     }
     await button(page, 'Продолжить').click()
     await expect(button(page, 'Повторить')).toBeVisible()
@@ -87,6 +97,7 @@ test('Сценки десяти героев, перемотка и прерыв
     await button(page, 'Сбросить').click()
     await expect(slider).toBeDisabled()
   }
+  expect(guests.size).toBe(10)
   expect(errors).toEqual([])
 })
 

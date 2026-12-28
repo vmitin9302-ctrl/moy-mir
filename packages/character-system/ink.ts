@@ -85,6 +85,11 @@ export function pen(c: Paper) {
     colours.forEach((col, i) => fill.addColorStop(i / (colours.length - 1), col))
     return fill
   }
+  function glow(x: number, y: number, r: number, ...colours: string[]) {
+    const fill = c.createRadialGradient(x, y, 0, x, y, r)
+    colours.forEach((col, i) => fill.addColorStop(i / (colours.length - 1), col))
+    return fill
+  }
   function text(word: string, x: number, y: number, size: number, color: string) {
     c.fillStyle = color
     c.textAlign = 'center'
@@ -92,5 +97,5 @@ export function pen(c: Paper) {
     c.font = `900 ${size}px "Nunito Variable", "Segoe UI", sans-serif`
     c.fillText(word, x, y)
   }
-  return { path, line, oval, at, box, star, flower, wash, text }
+  return { path, line, oval, at, box, star, flower, wash, glow, text }
 }
