@@ -331,6 +331,9 @@ export default function AirWriting({ prefs, system, exit }: Props) {
                 </button>
                 <button
                   className="aw-main"
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' && event.repeat) event.preventDefault()
+                  }}
                   onClick={(event) => {
                     if (!repeated(event.currentTarget, event.nativeEvent as PointerEvent)) advance()
                   }}

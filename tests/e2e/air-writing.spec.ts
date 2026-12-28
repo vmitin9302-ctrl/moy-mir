@@ -36,12 +36,36 @@ test('Лучик рисует, ребёнок повторяет без каса
     await tap(page, 'Готово')
   }
   await expect(page.locator('.aw-finish .aw-example')).toHaveCount(3)
+  for (const [width, height] of [
+    [844, 390],
+    [568, 320],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await expect(button(page, 'Сыграть ещё')).toBeInViewport({ ratio: 1 })
+  }
   await tap(page, 'Сыграть ещё')
   await expect(page.locator('h1')).toHaveText('Дождик')
   await expect(page.locator('.aw-bloom')).toHaveCount(0)
   await tap(page, 'К образцам')
   await tap(page, 'Назад')
   await expect(button(page, 'Остров приключений')).toBeVisible()
+})
+
+test('удержание Enter продвигает прописи только на один шаг', async ({ page }) => {
+  await page.goto('/')
+  await tap(page, 'Прописи с Лучиком')
+  await tap(page, 'Дождик')
+  await button(page, 'Вместе').focus()
+  // Повторные keydown до keyup воспроизводят автоповтор клавиатуры.
+  for (let i = 0; i < 3; i++) await page.keyboard.down('Enter')
+  await page.keyboard.up('Enter')
+  await expect(page.locator('h1')).toHaveText('Дождик')
+  await expect(button(page, 'Теперь я')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(button(page, 'Готово')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('h1')).toHaveText('Мостик')
+  await expect(page.locator('.aw-garden .aw-bloom')).toHaveCount(1)
 })
 
 test('пошаговый показ без движения, работа с клавиатуры и все 61 образец', async ({ page }) => {

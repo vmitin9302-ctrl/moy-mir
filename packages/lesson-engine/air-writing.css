@@ -518,6 +518,15 @@
   .aw .aw-page {
     padding: 0.32em;
   }
+  .aw-finish {
+    padding: 0.35em;
+  }
+  .aw-finish > div {
+    margin: 0.5em auto;
+  }
+  .aw-finish .aw-flower {
+    max-height: 20dvh;
+  }
   .aw .aw-tabs button {
     font-size: 0.84em;
     flex-direction: row;
