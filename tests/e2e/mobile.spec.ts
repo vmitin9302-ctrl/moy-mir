@@ -19,11 +19,16 @@ test('PWA · выборочная установка, полная загруз�
         ),
       ),
     )
-  expect((await paths()).flat().some((s) => s.includes('/iskorka.web-'))).toBe(false)
+  const installed = (await paths()).flat()
+  expect(installed.some((s) => s.includes('/iskorka-') && s.endsWith('.webp'))).toBe(true)
+  expect(installed.some((s) => s.includes('/voice-steps-'))).toBe(true)
+  expect(installed.some((s) => s.includes('/voice-course-' + quest.id + '-'))).toBe(false)
   await page.locator('details.mobile-options summary').click()
   await tap('Сохранить все уроки')
   await expect(page.getByText(/Все 100 уроков сохранены/)).toBeVisible({ timeout: 60000 })
-  expect((await paths()).flat().some((s) => s.includes('/iskorka.web-'))).toBe(true)
+  const all = (await paths()).flat()
+  expect(all.some((s) => s.includes('/voice-course-' + quest.id + '-'))).toBe(true)
+  expect(all.some((s) => s.endsWith('.glb'))).toBe(false)
   expect((await paths()).flat().some((s) => s.startsWith('/api/'))).toBe(false)
   await context.setOffline(true)
   await page.reload()

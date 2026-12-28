@@ -1,3 +1,4 @@
+import { observeDrawings } from './drawing.mjs'
 // Run against a frozen, built demo. No school profiles, database, audio or personal files.
 import { library, worlds } from '../../content/lessons/library.ts'
 import { randomUUID } from 'node:crypto'
@@ -55,38 +56,19 @@ try {
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => {
-    if (m.type() === 'error' || /too many active webgl contexts/i.test(m.text())) errors.push(m.text())
+    if (m.type() === 'error') errors.push(m.text())
   })
+  await page.addInitScript(observeDrawings, 'mm')
   await page.addInitScript(() => {
     localStorage.setItem(
       'mm:preferences:v1:school:demo-island',
       JSON.stringify({ quality: 'auto', narrate: false }),
     )
-    const seen = new WeakSet()
-    const clear = WebGL2RenderingContext.prototype.clear
     window.intervals = []
-    WebGL2RenderingContext.prototype.clear = function (mask) {
-      if (
-        window.measuring &&
-        mask & this.COLOR_BUFFER_BIT &&
-        !this.getParameter(this.DRAW_FRAMEBUFFER_BINDING)
-      ) {
-        const t = performance.now()
-        if (window.lastFrame !== null) window.intervals.push(t - window.lastFrame)
-        window.lastFrame = t
-      }
-      return clear.call(this, mask)
-    }
-    const original = HTMLCanvasElement.prototype.getContext
-    const stats = (window.mm = { created: 0, lost: 0 })
-    HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
-      const gl = original.call(this, kind, ...args)
-      if (kind === 'webgl2' && gl && !seen.has(gl)) {
-        seen.add(gl)
-        stats.created++
-        this.addEventListener('webglcontextlost', () => stats.lost++, { once: true })
-      }
-      return gl
+    window.mm.frame = (t) => {
+      if (!window.measuring) return
+      if (window.lastFrame !== null) window.intervals.push(t - window.lastFrame)
+      window.lastFrame = t
     }
   })
   await page.goto('http://127.0.0.1:' + port + '/')
@@ -190,7 +172,7 @@ try {
         }),
       )
     }
-    assert.equal(stats.created, stats.lost)
+    assert.equal(stats.created, stats.removed)
     assert.equal(stats.canvases, 0)
     assert.deepEqual(errors, [])
   } while (performance.now() - start < duration)

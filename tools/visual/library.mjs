@@ -1,3 +1,4 @@
+import { observeDrawings } from './drawing.mjs'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -31,17 +32,17 @@ try {
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => {
-    if (m.type() === 'error' || /too many active webgl/i.test(m.text())) errors.push(m.text())
+    if (m.type() === 'error') errors.push(m.text())
   })
+  await page.addInitScript(observeDrawings, 'measure')
   await page.addInitScript(
     ({ quality, profile }) => {
       localStorage.setItem(
         'mm:preferences:v1:school:demo-island',
         JSON.stringify({ quality, narrate: false }),
       )
-      const original = WebGL2RenderingContext.prototype.clear
-      const contexts = new WeakSet()
-      const data = (window.measure = { marks: [], tasks: [], created: 0, lost: 0 })
+      const data = Object.assign(window.measure, { marks: [], tasks: [] })
+      data.frame = (t) => data.marks.push(t)
       // In diagnostic runs, compare frame submission to a separate browser clock.
       // A delayed requestAnimationFrame callback is distinguishable from an expensive draw.
       data.profile = []
@@ -62,16 +63,6 @@ try {
         new PerformanceObserver((list) => {
           for (const t of list.getEntries()) data.tasks.push({ start: t.startTime, ms: t.duration })
         }).observe({ entryTypes: ['longtask'] })
-      WebGL2RenderingContext.prototype.clear = function (mask) {
-        if (!contexts.has(this)) {
-          contexts.add(this)
-          data.created++
-          this.canvas.addEventListener('webglcontextlost', () => data.lost++, { once: true })
-        }
-        if (mask & this.COLOR_BUFFER_BIT && !this.getParameter(this.DRAW_FRAMEBUFFER_BINDING))
-          data.marks.push(performance.now())
-        return original.call(this, mask)
-      }
       document.addEventListener(
         'click',
         (e) => {
@@ -130,8 +121,6 @@ try {
           .map((t, i) => t - a.marks[i])
           .sort((a, b) => a - b)
         const canvas = document.querySelector('canvas')
-        const gl = canvas.getContext('webgl2'),
-          extension = gl.getExtension('WEBGL_debug_renderer_info')
         return {
           screen: [canvas.width, canvas.height],
           duration,
@@ -146,8 +135,8 @@ try {
           gaps: a.marks.slice(1).flatMap((t, i) => (t - a.marks[i] >= 50 ? [[i, t - a.marks[i]]] : [])),
           stalls: a.profile.slice(0, 10).map((t) => [t.at - s, t.gap, t.timestamp, t.lag]),
           max: interval.at(-1),
-          live: a.created - a.lost,
-          renderer: extension && gl.getParameter(extension.UNMASKED_RENDERER_WEBGL),
+          live: a.created - a.removed,
+          renderer: 'Canvas 2D',
         }
       },
       sample ? 400 : Number(process.env.MM_SAMPLE_MS || 3100),
@@ -172,10 +161,10 @@ try {
   const { nodes, jsEventListeners } = await cdp.send('Memory.getDOMCounters')
   const result = await page.evaluate(() => ({
     created: window.measure.created,
-    lost: window.measure.lost,
+    removed: window.measure.removed,
     canvases: document.querySelectorAll('canvas').length,
   }))
-  assert.equal(result.created, result.lost)
+  assert.equal(result.created, result.removed)
   assert.equal(result.canvases, 0)
   console.log(
     JSON.stringify({

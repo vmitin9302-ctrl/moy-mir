@@ -20,12 +20,8 @@ import {
 } from '../../content/lessons/adventures'
 
 export const Workshop = createContext(false)
-const pictures = import.meta.glob<string>('./workshop/*.webp', {
-  eager: true,
-  query: '?url',
-  import: 'default',
-})
-export const model = (name: string) => pictures['./workshop/' + name + '.webp']
+export { toyPic as model } from '../character-system/worlds'
+import { toyPic as model } from '../character-system/worlds'
 const palette = {
   circle: ['#93efff', '#3abade', '#2374b2'],
   square: ['#ffe797', '#ffbc44', '#d37a19'],

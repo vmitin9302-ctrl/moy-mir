@@ -12,7 +12,7 @@ import { PersonalCards, type PersonalCard } from '../../packages/lesson-engine/p
 import { AACProfile } from '../../packages/lesson-engine/AAC'
 import { personalCards } from './cardMedia'
 import LessonPicker from './LessonPicker'
-import foxPicture from '../../art/characters/luchik/quiet.webp'
+import foxPicture from '../../art/paper/cast/luchik.webp'
 import './island.css'
 const Island = lazy(() => import('./Island'))
 const CardEditor = lazy(() => import('./CardEditor'))
@@ -176,6 +176,7 @@ function App({
   const [error, fail] = useState(false)
   const [fileError, fileWarning] = useState(false)
   const [island, explore] = useState(false)
+  const [games, quickStart] = useState(false)
   const [practice, train] = useState(false)
   const [busy, lock] = useState(false)
   const [done, finish] = useState(false)
@@ -578,8 +579,10 @@ function App({
           <PersonalCards.Provider value={activeCards}>
             <Island
               storage={cardProfile}
+              games={games}
               exit={() => {
                 provide([])
+                quickStart(false)
                 explore(false)
                 choose('harvest')
                 if (session) show('gate')
@@ -901,10 +904,21 @@ function App({
                 Давайте учиться <br />
                 вместе!
               </h1>
-              <p>Я Лучик. На острове нас ждут 12 миров и 100 занятий для первоклассников.</p>
-              <button className="island-entry" onClick={() => explore(true)}>
-                Остров приключений <ArrowRight />
-              </button>
+              <p>Я Лучик. Выбирай из 100 уроков и 96 коротких заданий для первого класса.</p>
+              <div className="entry-buttons">
+                <button className="island-entry" onClick={() => explore(true)}>
+                  Остров приключений <ArrowRight />
+                </button>
+                <button
+                  className="island-entry quick-start"
+                  onClick={() => {
+                    quickStart(true)
+                    explore(true)
+                  }}
+                >
+                  Игры по шагам <ArrowRight />
+                </button>
+              </div>
             </div>
           </section>
           <h2>{packaged ? 'Попробовать без входа' : 'Выберите роль'}</h2>

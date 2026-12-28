@@ -1,0 +1,200 @@
+import { articulation, speechTimeline, type SpeechWord } from './expression'
+
+export type Signals = {
+  picked?: number[]
+  hover?: number
+  scene: number
+  fox: number
+  tractor: number
+  paused: boolean
+  speaking?: 'fox' | 'tractor' | null
+  speechWord?: SpeechWord | null
+  mood?: 'neutral' | 'hint' | 'success'
+}
+
+export const smooth = (v: number) => {
+  const t = Math.min(1, Math.max(v, 0))
+  return t * t * (3 - 2 * t)
+}
+export const ease = (value: number, target: number, dt: number, speed = 9) =>
+  value + (target - value) * (1 - Math.exp(-speed * dt))
+const greeting = (scene: number) => scene === 1 || scene === 8
+const blink = (time: number, period: number) =>
+  Math.min(2, ((time + 0.077 * Math.sin(time * 1.58)) % period) * 1.49)
+export const pulse = (t: number, length: number) => Math.sin(Math.PI * smooth(t / length))
+
+// The lesson owns the clock. Neither speech synthesis nor browser timeouts advance a paused pose.
+export function makeMotion(initial: Signals) {
+  let time = 0,
+    entered = 0,
+    previous = { ...initial }
+  let framing = greeting(initial.scene) ? 1 : 0
+  let entry = initial.scene === 1 ? 1 : 0
+  let wave = greeting(initial.scene) ? 0 : 2,
+    nod = initial.scene === 8 ? 0 : 2
+  let hint = 0,
+    stretch = 0,
+    foxSpeech = 0,
+    tractorSpeech = 0,
+    look = 0
+  let joy = 0,
+    listener = 0,
+    open = 0,
+    width = 1,
+    wordStart = 0
+  let timeline = initial.speechWord?.timeline ?? speechTimeline(initial.speechWord?.text ?? '')
+  let accent = 0,
+    successAt = -10,
+    hintAt = -10,
+    aim = 0,
+    bye = initial.scene === 8,
+    wag = 0,
+    mouthAge = 0
+  let presenting = 0
+
+  function sample() {
+    const answer = time - successAt,
+      clue = time - hintAt
+    const nodBeat = pulse(answer, 0.46) - 0.45 * pulse(answer - 0.46, 0.38)
+    const glance = pulse((time % 8.1) - 5.6, 0.84)
+    const twitch = pulse((time % 6.1) - 2.11, 0.36)
+    return {
+      time,
+      bye,
+      aim,
+      presenting,
+      clapTime: Math.min(2, Math.max(0, (answer - 1.35) * 1.15)),
+      wag,
+      foxSpeech,
+      tractorSpeech,
+      foxAccent: accent * foxSpeech,
+      tractorAccent: accent * tractorSpeech,
+      ears: 0.114 * twitch + 0.157 * hint - 0.138 * pulse(answer, 0.63) + 0.063 * tractorSpeech,
+      brow: 0.027 * pulse(clue, 0.78) + 0.022 * pulse(answer, 0.6),
+
+      scene: previous.scene,
+      age: time - entered,
+      framing,
+      entry,
+      wave,
+      nod,
+      hint,
+      stretch,
+      joy,
+      foxMouth: previous.speaking === 'tractor' ? 0 : foxSpeech * open,
+      tractorMouth: previous.speaking === 'fox' ? 0 : tractorSpeech * open,
+      mouthWidth: width,
+      foxGaze: look * 0.038 - glance * 0.008 * (1 - look),
+      tractorGaze: -listener * 0.043 - 0.012 * glance,
+      gazeHeight: stretch * 0.03 + joy * 0.013 - hint * 0.012 - 0.012 * aim + 0.006 * glance,
+      eyeHeight: 1 + hint * 0.1 - joy * 0.23,
+      foxBlink: blink(time + 1.4, 4.85),
+      tractorBlink: blink(time + 1.85, 5.62),
+      headPitch:
+        0.033 * Math.sin(time * 1.8) +
+        0.041 * foxSpeech * Math.sin(time * 5.1) -
+        0.16 * stretch +
+        0.145 * nodBeat +
+        0.075 * aim -
+        0.059 * accent * foxSpeech +
+        0.06 * pulse(clue, 0.9),
+      headYaw: look * 0.26,
+      headTilt: hint * 0.12 + 0.043 * tractorSpeech + 0.085 * Math.sin((wave * Math.PI) / 2),
+      cabPitch:
+        0.018 * tractorSpeech * Math.sin(time * 5.2) + 0.038 * nodBeat - 0.021 * tractorSpeech * accent,
+    }
+  }
+  return {
+    sample,
+    step(input: Signals, delta: number) {
+      if (input.paused || delta <= 0) return sample()
+      const dt = Math.min(0.08, delta)
+      time += dt
+      const changed = input.scene !== previous.scene
+      if (changed) entered = time
+      const age = time - entered
+      const success = input.mood === 'success' && previous.mood !== 'success'
+      if (success) successAt = time
+      if (input.mood === 'hint' && previous.mood !== 'hint') hintAt = time
+      const salute = changed && greeting(input.scene)
+      if (wave >= 2) bye = input.scene === 8
+      aim = ease(
+        aim,
+        [2, 3, 5, 7].includes(input.scene) &&
+          age < 1.78 &&
+          input.mood !== 'success' &&
+          input.mood !== 'hint'
+          ? 1
+          : 0,
+        dt,
+        6,
+      )
+      presenting = ease(presenting, wave < 2 ? 1 : 0, dt, 11)
+      wag += dt * (0.47 + 0.43 * pulse(time - successAt, 2.14) + 0.14 * foxSpeech)
+      // Let the current gesture finish rather than snapping back on a rapid second tap.
+      if ((input.fox !== previous.fox || salute || success) && wave >= 2) wave = 0
+      if ((input.tractor !== previous.tractor || (changed && input.scene === 8) || success) && nod >= 2)
+        nod = 0
+      wave = Math.min(2, wave + dt)
+      nod = Math.min(2, nod + dt * 1.28)
+      const goal = greeting(input.scene) ? 1 : 0
+      framing = Math.abs(framing - goal) < 0.0001 ? goal : ease(framing, goal, dt)
+      if (entry > 0) entry = 1 - smooth(time / 2)
+      hint = ease(hint, input.mood === 'hint' ? 1 : 0, dt, 6)
+      const reaching = input.scene === 6 ? smooth(age / 1.1) * (1 - smooth((age - 2.2) / 1.2)) : 0
+      stretch = ease(stretch, reaching, dt)
+      foxSpeech = ease(foxSpeech, input.speaking === 'fox' ? 1 : 0, dt, 17)
+      tractorSpeech = ease(tractorSpeech, input.speaking === 'tractor' ? 1 : 0, dt, 17)
+      look = ease(
+        look,
+        input.speaking === 'tractor'
+          ? 1
+          : Math.max(hint * 0.82, aim * (input.speaking === 'fox' ? 0.32 : 0.53)),
+        dt,
+        5,
+      )
+      listener = ease(listener, input.speaking === 'fox' ? 1 : 0, dt, 8)
+      joy = ease(joy, input.mood === 'success' ? 1 : 0, dt, 7)
+      if (input.speaking && previous.speaking !== input.speaking) {
+        width = 1
+        open = accent = 0
+      }
+      const word = input.speechWord
+      if (
+        input.speaking !== previous.speaking ||
+        changed ||
+        word?.index !== previous.speechWord?.index ||
+        word?.text !== previous.speechWord?.text ||
+        word?.timeline !== previous.speechWord?.timeline
+      ) {
+        wordStart = time - dt
+        timeline = word?.timeline ?? speechTimeline(word?.text ?? '')
+      }
+      // Speech follows its own monotonic clock even on dropped frames and in gentle mode.
+      const tempo = word?.pace ?? (word?.rate ?? 0.9) / 0.9
+      const elapsed =
+        word?.started === undefined ? time - wordStart : (performance.now() - word.started) / 1000
+      const planned = word?.mediaTime?.() ?? elapsed * tempo + (word?.offset ?? 0)
+      // Hold the mouth at rest for a late sentence boundary. A missing
+      // callback cannot stall the rest of a phrase indefinitely.
+      const stop = word?.pauseUntil
+      const ageOfSound =
+        stop !== undefined && planned >= stop ? Math.max(stop - 0.04, planned - 0.92) : planned
+      const shape = word
+        ? articulation(timeline.cues, ageOfSound)
+        : {
+            open: 0.44 + 0.29 * Math.sin(19 * ageOfSound) + 0.125 * Math.sin(32 * ageOfSound),
+            width: 1 + 0.098 * Math.sin(13 * ageOfSound),
+            accent: 0,
+          }
+      const voiceStep =
+        word?.started === undefined ? dt : Math.min(0.1, Math.max(dt, ageOfSound - mouthAge))
+      mouthAge = ageOfSound
+      accent = ease(accent, input.speaking ? shape.accent : 0, voiceStep, 13)
+      open = ease(open, input.speaking ? shape.open : 0, voiceStep, shape.open < 0.1 ? 52 : 37)
+      width = ease(width, input.speaking ? shape.width : 1, voiceStep, 33)
+      previous = { ...input }
+      return sample()
+    },
+  }
+}

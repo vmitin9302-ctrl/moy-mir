@@ -2,30 +2,16 @@ import { useNarration, NarrationSettings } from './Narration'
 import { classicLine, joinSentences, lessonNote } from '../../content/lessons/lessonLines'
 import { LessonModel } from './LessonModel'
 import { useEffect, useRef, useState } from 'react'
-import {
-  ArrowRight,
-  Check,
-  Lightbulb,
-  Maximize,
-  Pause,
-  Play,
-  RotateCcw,
-  Volume2,
-  X,
-} from 'lucide-react'
+import { ArrowRight, Check, Lightbulb, Maximize, Pause, Play, RotateCcw, Volume2, X } from 'lucide-react'
 import { library } from '../../content/lessons/library'
 import { symbols, type Picture } from '../../content/lessons/adventures'
 import { adventure, choose, initial, resume, solved } from './adventure'
-import {
-  loadPreferences,
-  preferencesStorageKey,
-  savePreferences,
-  type Preferences,
-} from './preferences'
+import { loadPreferences, preferencesStorageKey, savePreferences, type Preferences } from './preferences'
 import { PromptArt, Rocket, TileArt, Workshop, model } from './AdventureArt'
 import { qualityLevel } from './preferences'
 import Graphics from './Graphics'
 import Board from './Board'
+import { worldPics } from '../character-system/worlds'
 import World from '../character-system/World'
 import AAC, { Help } from './AAC'
 import Difficulty, { useDifficulty } from './Difficulty'
@@ -117,22 +103,11 @@ function Journey({
   const quality = qualityLevel(prefs)
   const rich = !missing && quality !== 'minimal' && prefs.theme === 'normal'
   const quiet = reduce || prefs.quiet || prefs.gentle || paused || !rich
-  const volume = rich && !prefs.quiet && !reduce && !!globalThis.WebGL2RenderingContext
+  const animated = rich && !prefs.quiet && !reduce
   const art = scene.prompt?.[Math.min(current, scene.prompt.length - 1)]
   const season =
-    art && 'season' in art
-      ? done && art.next
-        ? scene.solution[current - 1]
-        : art.season
-      : undefined
+    art && 'season' in art ? (done && art.next ? scene.solution[current - 1] : art.season) : undefined
   const background = season && season !== 'winter' ? season : id
-  // Only request the next assembly stage. Existing lessons keep their offline cache.
-  useEffect(() => {
-    if (volume || !rich || paused || !space || quality === 'low' || parts.length >= 3) return
-    const nextPart = new Image()
-    nextPart.decoding = 'async'
-    nextPart.src = model('rocket' + (parts.length + 1))
-  }, [quality, paused, rich, space, parts.length, volume])
   const stage = useRef<HTMLDivElement>(null)
   const task =
     prompt && scene.prompt!.length > 1
@@ -188,14 +163,9 @@ function Journey({
   function select(item: Picture, source: HTMLButtonElement) {
     const result = choose(scene, p, item)
     if (result === p)
-      tell(
-        'Попробуем ещё раз. ' +
-          (difficulty.level === 'challenge' && !prefs.simple ? '' : scene.hint),
-      )
+      tell('Попробуем ещё раз. ' + (difficulty.level === 'challenge' && !prefs.simple ? '' : scene.hint))
     else {
-      if (live && space && scene.part && !quiet)
-        stage.current?.dispatchEvent(new CustomEvent('fit-part', { detail: { item, source } }))
-      if (!live && rich && space && scene.part && !quiet && quality !== 'low') {
+      if (rich && space && scene.part && !quiet && quality !== 'low') {
         const target = stage.current?.querySelector('.rocket-box svg')?.getBoundingClientRect()
         const start = source.querySelector('svg')?.getBoundingClientRect()
         if (target && start && stage.current) {
@@ -269,12 +239,7 @@ function Journey({
           <Pause />
           <span>Пауза</span>
         </button>
-        <Help
-          pause={() => pause(true)}
-          rate={prefs.rate}
-          volume={prefs.volume}
-          voice={prefs.voice}
-        />
+        <Help pause={() => pause(true)} rate={prefs.rate} volume={prefs.volume} voice={prefs.voice} />
         <div
           className="mm-track"
           role="progressbar"
@@ -302,13 +267,12 @@ function Journey({
       <div
         ref={stage}
         className="adventure-stage"
-        data-live={live && volume}
+        data-live={live && animated}
         onError={() => fallback(true)}
       >
-        {volume && (
+        {animated && (
           <World
             id={id}
-            environment={background}
             prefs={prefs}
             ready={ready}
             signals={{
@@ -319,14 +283,17 @@ function Journey({
               speechWord: audio.word,
             }}
             onHero={(hero) =>
-              tell(
-                (hero === 'fox' ? 'Лучик. ' : 'Тоша. ') + (done ? scene.praise : scene.hint),
-                hero,
-              )
+              tell((hero === 'fox' ? 'Лучик. ' : 'Тоша. ') + (done ? scene.praise : scene.hint), hero)
             }
           />
         )}
-        {rich && <img alt="" className="workshop-backdrop" src={model(background)} />}
+        {rich && (
+          <img
+            alt=""
+            className="workshop-backdrop"
+            src={worldPics[library.find((item) => item.id === id)!.worldId]}
+          />
+        )}
         <Workshop.Provider value={rich}>
           <div className="mm-paper">
             <div key={'title' + p.index} className="workshop-note">
@@ -388,9 +355,7 @@ function Journey({
                 <button
                   key={item}
                   className="mm-tile"
-                  data-example={
-                    !done && difficulty.level === 'guided' && choose(scene, p, item) !== p
-                  }
+                  data-example={!done && difficulty.level === 'guided' && choose(scene, p, item) !== p}
                   aria-label={symbols[item]}
                   disabled={done}
                   onClick={(event) => select(item, event.currentTarget)}

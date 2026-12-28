@@ -30,7 +30,7 @@ test('Театр · два персонажа, пауза, выбор кадра
   await expect(slider).toHaveValue('1')
   await tap('Продолжить')
   await expect(button(page, 'Повторить')).toBeVisible({ timeout: 12000 })
-  await tap('Повернуть вправо')
+  await tap('Посмотреть вправо')
   await tap('Сбросить')
   await expect(slider).toHaveValue('0')
   await page.screenshot({ path: 'test-results/theatre-luchik.png' })
@@ -123,12 +123,12 @@ test('Театр · все 169 поз в спокойном режиме', async
   await expect(page.locator('.theatre')).toHaveCount(0)
 })
 
-test('Театр без WebGL · четыре ракурса', async ({ page }) => {
+test('Театр без Canvas · четыре рисунка', async ({ page }) => {
   await page.addInitScript(() => {
     const get = HTMLCanvasElement.prototype.getContext
     Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
       value: function (kind: string, ...args: unknown[]) {
-        if (kind === 'webgl2') return null
+        if (kind === '2d') return null
         return Reflect.apply(get, this, [kind, ...args])
       },
     })
@@ -137,7 +137,7 @@ test('Театр без WebGL · четыре ракурса', async ({ page }) 
   page.on('pageerror', (err) => errors.push(err.message))
   await openTheatre(page)
   await button(page, 'Тоша').click()
-  for (const name of ['Спереди', 'Сбоку', 'Сзади', 'С жестом']) {
+  for (const name of ['Спереди', 'Радость', 'Раздумье', 'С жестом']) {
     await button(page, name).click()
     await page.locator('.theatre-canvas img').evaluate((el) => (el as HTMLImageElement).decode())
   }

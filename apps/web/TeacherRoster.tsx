@@ -16,7 +16,7 @@ import {
   type Roster,
   type RosterCommand,
 } from '../../packages/contracts/roster'
-import fox from '../../art/characters/luchik/quiet.webp'
+import fox from '../../art/paper/cast/luchik.webp'
 import './teacher-roster.css'
 
 type Props = { session: SchoolSession; expire: () => void; close: (changed: boolean) => void }

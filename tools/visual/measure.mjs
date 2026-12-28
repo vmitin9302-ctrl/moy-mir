@@ -1,3 +1,4 @@
+import { observeDrawings } from './drawing.mjs'
 import { withDemo } from './demo.mjs'
 import { execFileSync } from 'node:child_process'
 
@@ -31,15 +32,10 @@ await withDemo(async (browser, url) => {
   for (const mode of ['auto', 'low', 'medium', 'high']) {
     const page = await browser.newPage({ viewport, serviceWorkers: 'block' })
     try {
+      await page.addInitScript(observeDrawings, 'mm')
       await page.addInitScript((quality) => {
         localStorage.setItem('mm:preferences:v1:school:demo-island', JSON.stringify({ quality }))
-        const gl = WebGL2RenderingContext.prototype
-        const clear = gl.clear
-        gl.clear = function (mask) {
-          if (mask & this.COLOR_BUFFER_BIT && !this.getParameter(this.DRAW_FRAMEBUFFER_BINDING))
-            performance.mark('main')
-          return clear.call(this, mask)
-        }
+        window.mm.frame = () => performance.mark('main')
         document.addEventListener(
           'click',
           (e) => {

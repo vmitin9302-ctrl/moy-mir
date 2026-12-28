@@ -337,3 +337,35 @@
     display: none;
   }
 }
+
+.entry-art .entry-buttons {
+  display: grid;
+  gap: 0.9em;
+  justify-items: stretch;
+  width: min(100%, 19em);
+  margin-top: 1.25em;
+}
+.mm.hub .hero.entry-art .entry-buttons .island-entry {
+  margin: 0;
+}
+.mm.hub .hero.entry-art .island-entry.quick-start {
+  background: #ffda7b;
+  color: #55391d;
+  box-shadow: 0 4px #dc9346;
+}
+.mm.hub .hero.entry-art .island-entry.quick-start:hover {
+  background: #ffcc5e;
+}
+.archipelago .sg-shortcut {
+  background: #ffedb8;
+  color: #563b16;
+}
+@media (max-width: 650px) {
+  .entry-art .entry-buttons {
+    width: 100%;
+    gap: 0.85em;
+  }
+  .entry-art .entry-buttons .island-entry {
+    margin-top: 0.56em;
+  }
+}

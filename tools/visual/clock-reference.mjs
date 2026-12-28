@@ -1,13 +1,13 @@
-// Control for the library profiler. A fresh blank tab, no WebGL, no school app.
+// Control for the library profiler. A fresh blank tab, optional Canvas 2D, no school app.
 import { chromium } from '@playwright/test'
 const browser = await chromium.launch({ channel: 'chrome' })
 try {
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 }, serviceWorkers: 'block' })
-  const webgl = process.argv.includes('--webgl')
-  const result = await page.evaluate(async (webgl) => {
+  const drawing = process.argv.includes('--canvas')
+  const result = await page.evaluate(async (drawing) => {
     const canvas = document.createElement('canvas')
-    const gl = webgl ? canvas.getContext('webgl2') : null
-    if (gl) document.body.append(canvas)
+    const ctx = drawing ? canvas.getContext('2d') : null
+    if (ctx) document.body.append(canvas)
     const stalls = []
     let max = 0
     const long = []
@@ -24,9 +24,9 @@ try {
           gap = now - last
         if (gap > 42 && frames) stalls.push([now - start, gap, t - prior, now - t])
         if (frames) max = Math.max(max, gap)
-        if (gl) {
-          gl.clearColor(0.1, 0.12 + 0.02 * Math.sin(t * 0.001), 0.17, 1)
-          gl.clear(gl.COLOR_BUFFER_BIT)
+        if (ctx) {
+          ctx.fillStyle = 'rgb(26,' + Math.round(31 + 5 * Math.sin(t * 0.001)) + ',43)'
+          ctx.fillRect(0, 0, canvas.width, canvas.height)
         }
         frames++
         prior = t
@@ -36,8 +36,8 @@ try {
       }
       requestAnimationFrame(paint)
     })
-    return { webgl: !!gl, duration: last - start, frames, stalls, long, max }
-  }, webgl)
+    return { drawing: !!ctx, duration: last - start, frames, stalls, long, max }
+  }, drawing)
   console.log(JSON.stringify({ chrome: browser.version(), ...result }))
 } finally {
   await browser.close()

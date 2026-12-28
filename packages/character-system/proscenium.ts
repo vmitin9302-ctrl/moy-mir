@@ -1,6 +1,6 @@
-import * as T from 'three'
-import { stream } from './garden'
-
+function stream(seed: number) {
+  return () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+}
 // A painted cyclorama behind the moving set. Repaint only on resize.
 // The central cone is intentionally free of stars, even on narrow screens.
 export function paintCurtain(canvas: HTMLCanvasElement, width: number, height: number) {
@@ -169,69 +169,5 @@ export function paintCurtain(canvas: HTMLCanvasElement, width: number, height: n
       c.stroke()
     }
     c.restore()
-  }
-}
-
-// Rounded gold piping, spotlit velvet, inset brass rings and footlights.
-export function rostrum(scene: T.Scene, r: number) {
-  const base = new T.Group()
-  scene.add(base)
-  function part(geometry: T.BufferGeometry, material: T.Material, y: number) {
-    const mesh = new T.Mesh(geometry, material)
-    mesh.position.y = y
-    mesh.receiveShadow = true
-    base.add(mesh)
-    return mesh
-  }
-  const metal = new T.MeshStandardMaterial({ color: 0xffb33c, metalness: 0.34, roughness: 0.33 })
-  const velvet = new T.MeshStandardMaterial({ color: 0x613270, roughness: 0.81 })
-  const top = new T.MeshStandardMaterial({ color: 0xffcf8d, roughness: 0.79 })
-  top.onBeforeCompile = (shader) => {
-    shader.vertexShader =
-      'varying vec3 stage;\n' +
-      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n stage=position;')
-    shader.fragmentShader =
-      'varying vec3 stage;\n' +
-      shader.fragmentShader.replace(
-        '#include <color_fragment>',
-        `
-      #include <color_fragment>
-      float d=length(stage.xz)/${r.toFixed(3)};
-      float grain=sin(107.0*stage.z+sin(stage.x*6.)*1.52+sin(12.*stage.z))*.021;
-      float boards=smoothstep(.948,1.,abs(fract(2.*stage.z)-.5)*2.);
-      diffuseColor.rgb*=(1.+grain-.13*boards)*mix(vec3(1.08,1.07,1.05),vec3(.69,.45,.38),smoothstep(.38,1.,d));
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.042,.073),smoothstep(.895,.898,d));
-    `,
-      )
-  }
-  part(new T.CylinderGeometry(r, r, 0.052, 112), top, -0.027)
-  part(new T.CylinderGeometry(r * 0.99, r, 0.217, 112), velvet, -0.154)
-  for (const [scale, y, thickness] of [
-    [1, -0.046, 0.038],
-    [1, -0.245, 0.035],
-    [0.955, -0.001, 0.011],
-    [0.891, -0.001, 0.009],
-  ]) {
-    const ring = part(new T.TorusGeometry(scale * r, thickness, 8, 112), metal, y)
-    ring.rotation.x = Math.PI / 2
-  }
-  const lamps = new T.InstancedMesh(
-    new T.SphereGeometry(0.042, 12, 8),
-    new T.MeshBasicMaterial({ color: 0xffeb97 }),
-    28,
-  )
-  for (let i = 0; i < lamps.count; i++) {
-    const a = (i * 2 * Math.PI) / lamps.count
-    lamps.setMatrixAt(i, new T.Matrix4().makeTranslation(r * Math.sin(a), -0.145, r * Math.cos(a)))
-  }
-  base.add(lamps)
-  return () => {
-    scene.remove(base)
-    lamps.dispose()
-    for (const mesh of base.children)
-      if (mesh instanceof T.Mesh) {
-        mesh.geometry.dispose()
-        mesh.material.dispose()
-      }
   }
 }

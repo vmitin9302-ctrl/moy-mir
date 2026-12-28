@@ -1,8 +1,29 @@
-# Подготовка моделей
+# Подготовка графики
+
+## Рабочая графика 2D · 28 декабря 2026
+
+[Герои и игры](docs/PAPER.md) используют Canvas 2D, рисунки WebP и SVG. Общие примитивы описаны в [ink.ts](packages/character-system/ink.ts), конструкция героев и движения в [puppet.ts](packages/character-system/puppet.ts), фоны и предметы в [storybook.ts](tools/visual/storybook.ts). Для обновления установите зависимости и Chrome. Из корня проекта выполните
+
+~~~sh
+pnpm art:posters
+pnpm build
+pnpm test
+node tools/visual/library.mjs --review
+~~~
+
+В `art/paper` находятся 40 поз персонажей, 12 фонов, 70 предметов и обложка. Динамический слой анимации и рисунки для режима без движения используют одну геометрию. Скрипт `node tools/visual/reel.mjs` создаёт 600 кадров в `test-results/paper-reel`. При наличии FFmpeg из них собирается короткий ролик без звука
+
+~~~sh
+ffmpeg -framerate 30 -i test-results/paper-reel/%04d.jpg -an -c:v libx264 -pix_fmt yuv420p -crf 16 -preset fast -movflags +faststart docs/heroes-2d.mp4
+~~~
+
+## Архив Blender
+
+Следующие разделы описывают предыдущий графический стек. Исходные файлы и проверки моделей оставлены для работы с архивом. Для текущего приложения достаточно сборки 2D.
 
 ## Герои версии 0.18.0
 
-[Проверка движений](docs/GRAPHICS_3D.md) относится к текущим моделям. Файлы `build.py` и `ensemble.py` задают геометрию и базовые движения, [acting.py](tools/blender/acting.py) задаёт темп, подготовку жестов и движение отдельных частей тела. Ворс создаётся на стороне Three.js в [pile.ts](packages/character-system/pile.ts) и следует за скелетом. Его нет в исходном GLB.
+[Проверка движений](docs/GRAPHICS_3D.md) относится к архивным моделям. Файлы `build.py` и `ensemble.py` задают геометрию и базовые движения, [acting.py](tools/blender/acting.py) задаёт темп, подготовку жестов и движение отдельных частей тела. Ворс создаётся на стороне Three.js в [pile.ts](tools/blender/pile.ts) и следует за скелетом. Его нет в исходном GLB.
 
 Для полного обновления выполните генерацию через `build.py` и настройте валидатор, как описано в разделе «Сборка в Windows». Затем выполните команды из корня проекта. Рендер обложки берёт модели из сохранённых файлов Blender.
 
@@ -13,9 +34,6 @@ node tools/blender/motion.mjs
 node tools/blender/contact.mjs
 blender -b --factory-startup --python-exit-code 1 -P tools/blender/inspect_cast.py
 blender -b --factory-startup --python-exit-code 1 -P tools/blender/cover.py -- 1640 18
-pnpm build
-pnpm art:posters
-pnpm build
 pnpm test
 ~~~
 
@@ -23,7 +41,7 @@ pnpm test
 
 ## Технический пилот
 
-[Десять героев](docs/CHARACTERS_PILOT.md) поставляются с редактируемыми исходниками. Генератор дополнительных персонажей — `tools/blender/ensemble.py`. Проверка экспортов включает `node tools/blender/motion.mjs` и `node tools/blender/contact.mjs`. Обложка рендерится в Blender Cycles через `blender -b --factory-startup --python tools/blender/cover.py -- 1640 16`. После упаковки GLB выполните `pnpm art:posters` при установленном Chrome. Сценарий повторно рендерит статические виды всех 12 миров с горизонтальной и вертикальной камерами, а также 70 предметов. Повторите `pnpm build` после обновления ресурсов.
+[Десять героев](docs/CHARACTERS_PILOT.md) поставляются с редактируемыми исходниками. Генератор дополнительных персонажей — `tools/blender/ensemble.py`. Проверка экспортов включает `node tools/blender/motion.mjs` и `node tools/blender/contact.mjs`. Обложка рендерится в Blender Cycles через `blender -b --factory-startup --python tools/blender/cover.py -- 1640 16`.
 
 ## Исходная мастерская
 

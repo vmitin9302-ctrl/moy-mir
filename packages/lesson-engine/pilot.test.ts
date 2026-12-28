@@ -26,7 +26,7 @@ for (const l of drafts)
     const story = stories[l.id]
     it('есть цель, предмет, объяснение, подсказки, выбор и действие в каждой сцене', () => {
       expect(l.description.length).toBeGreaterThan(25)
-      expect(existsSync(resolve('art/workshop/web/' + l.object + '.web.glb'))).toBe(true)
+      expect(existsSync(resolve('art/paper/toys/' + l.object + '.webp'))).toBe(true)
       expect(story).toHaveLength(4)
       expect(story[0].answers.length).toBeGreaterThan(0)
       expect(story[0].tiles.some((t) => !possible(story[0], fresh()).includes(t))).toBe(true)

@@ -12,9 +12,10 @@ import {
 import Graphics from '../../packages/lesson-engine/Graphics'
 import AAC, { Help } from '../../packages/lesson-engine/AAC'
 import '../../packages/lesson-engine/lesson.css'
-import fox from '../../art/characters/luchik/quiet.webp'
+import fox from '../../art/paper/cast/luchik.webp'
 import './island.css'
 
+const ShortGames = lazy(() => import('../../packages/lesson-engine/ShortGames'))
 const Theatre = lazy(() => import('../../packages/character-system/Theatre'))
 const places: WorldId[] = [
   'forest',
@@ -36,13 +37,16 @@ const locations: [string, string[]][] = places.map((key) => [
 ])
 export default function Island({
   storage,
+  games = false,
   open,
   exit,
 }: {
   storage: string
+  games?: boolean
   open: (id: string) => void
   exit: () => void
 }) {
+  const [quick, play] = useState<WorldId | 'all' | null>(games ? 'all' : null)
   const [theatre, show] = useState(false)
   const [prefs, update] = useState(() => loadPreferences(storage))
   const [cards, grid] = useState(() => {
@@ -81,7 +85,7 @@ export default function Island({
   const stop = useRef(false)
   stop.current = section !== null
   useEffect(() => {
-    if (flat || theatre) return
+    if (flat || theatre || quick) return
     const el = area.current!
     const canvas = document.createElement('canvas')
     canvas.setAttribute('aria-hidden', 'true')
@@ -90,7 +94,6 @@ export default function Island({
     const fail = () => {
       if (active) fallback(true)
     }
-    canvas.addEventListener('webglcontextlost', fail)
     import('../../packages/character-system/island')
       .then(({ mountIsland }) => {
         if (!active) return
@@ -99,7 +102,7 @@ export default function Island({
           canvas,
           q === 'high',
           q === 'low',
-          prefs.effects && !prefs.gentle,
+          prefs.effects && !prefs.gentle && !prefs.still,
           cursor,
           stop,
         )
@@ -108,21 +111,31 @@ export default function Island({
       .catch(fail)
     return () => {
       active = false
-      canvas.removeEventListener('webglcontextlost', fail)
       clear?.()
       canvas.remove()
       loaded(false)
     }
-  }, [theatre, q, flat, prefs.effects, prefs.gentle])
+  }, [theatre, quick, q, flat, prefs.effects, prefs.gentle, prefs.still])
   const selected = section !== null ? locations[section] : null
   const list = selected ? library.filter((l) => selected[1].includes(l.id)) : []
+  if (quick)
+    return (
+      <Suspense fallback={<p>Открываем игры…</p>}>
+        <ShortGames
+          start={quick === 'all' ? undefined : quick}
+          system={system}
+          prefs={prefs}
+          exit={() => (games ? exit() : play(null))}
+        />
+      </Suspense>
+    )
   if (theatre)
     return (
       <Suspense fallback={<p>Открываем театр…</p>}>
         <Theatre
           prefs={prefs}
-          illustrated={q === 'minimal'}
-          still={prefs.quiet || prefs.still || prefs.gentle || system || flat}
+          illustrated={false}
+          still={prefs.quiet || prefs.still || prefs.gentle || system || q === 'minimal'}
           exit={() => {
             pick(null)
             show(false)
@@ -146,6 +159,7 @@ export default function Island({
         <button onClick={() => pick(-1)} aria-label="Пауза и настройки">
           <Settings2 />
         </button>
+        <button onClick={() => play('all')}>Игры по шагам</button>
         {mapAvailable && (
           <button
             onClick={() => {
@@ -221,6 +235,19 @@ export default function Island({
             >
               <img src={fox} width="62" height="62" alt="" />
               Театр героев
+              <Play />
+            </button>
+          )}
+          {section !== null && section >= 0 && (
+            <button
+              className="arch-start sg-shortcut"
+              onClick={() => {
+                pick(null)
+                play(places[section])
+              }}
+            >
+              <LayoutGrid />
+              Игры по шагам · 8 заданий
               <Play />
             </button>
           )}

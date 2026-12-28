@@ -23,11 +23,11 @@ export const gestureNames = {
   goodbye: 'Прощание',
 } as const
 export type GuideGesture = keyof typeof gestureNames
-const images = import.meta.glob<string>('../../art/characters/*/quiet.webp', {
+const images = import.meta.glob<string>('../../art/paper/cast/*.webp', {
   eager: true,
   query: '?url',
   import: 'default',
 })
 export const guidePics = Object.fromEntries(
-  guideIds.map((id) => [id, images['../../art/characters/' + id + '/quiet.webp']]),
+  guideIds.map((id) => [id, images['../../art/paper/cast/' + id + '.webp']]),
 ) as Record<GuideId, string>

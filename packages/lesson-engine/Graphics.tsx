@@ -2,15 +2,15 @@ import { qualityModes, type GraphicsSettings } from '../contracts/learning'
 import './graphics.css'
 const names = {
   auto: 'Автоматически',
-  minimal: 'Минимальное · рисунки',
-  low: 'Низкое · простая сцена',
-  medium: 'Среднее · 3D',
-  high: 'Высокое · 3D и мягкий свет',
+  minimal: 'Статичные рисунки',
+  low: 'Экономное · 2D',
+  medium: 'Обычное · 2D',
+  high: 'Чёткие рисунки · 2D',
 }
 const flags = [
-  ['flat', 'Плоские задания'],
+  ['flat', 'Упрощённое оформление'],
   ['magnify', 'Увеличить картинки'],
-  ['still', 'Неподвижная камера'],
+  ['still', 'Без фонового движения'],
   ['gentle', 'Меньше движения'],
   ['effects', 'Фоновые эффекты'],
 ] as const

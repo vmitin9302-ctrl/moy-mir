@@ -153,7 +153,10 @@ for (const [id, choice, title, actions, extra] of [
     if (id === 'reef') {
       await click('Показать линию')
       await expect(page.locator('.reef-guide')).toBeVisible()
-      await expect(page.locator('.lesson-world canvas')).toHaveAttribute('data-subject', 'ring:above:1')
+      await expect(page.locator('.mm-paper [data-figure]').first()).toHaveAttribute(
+        'data-figure',
+        'ring:above:1',
+      )
       await expect(page.locator('.coral-reef small')).toHaveText('Рыбка выше обруча.')
       await page.screenshot({ path: 'test-results/reef-guide.png' })
       await click('Скрыть линию')
@@ -174,8 +177,8 @@ for (const [id, choice, title, actions, extra] of [
     if (id === 'compare') {
       await click('Наложить следы')
       await expect(page.locator('.foot-merge')).toBeVisible()
-      await expect(page.locator('.lesson-world canvas')).toHaveAttribute(
-        'data-subject',
+      await expect(page.locator('.mm-paper [data-figure]').first()).toHaveAttribute(
+        'data-figure',
         /^tracks:size:.*:1$/,
       )
       await click('Как было')
@@ -185,8 +188,8 @@ for (const [id, choice, title, actions, extra] of [
       await expect(page.getByRole('button', { name: 'Дальше', exact: true })).toBeDisabled()
       await click('Автобус')
       await expect(page.locator('.journey-pass')).toBeVisible()
-      await expect(page.locator('.lesson-world canvas')).toHaveAttribute(
-        'data-subject',
+      await expect(page.locator('.mm-paper [data-figure]').first()).toHaveAttribute(
+        'data-figure',
         'road:street:bus',
       )
       await click('Повторить задание')

@@ -1,3 +1,4 @@
+import { observeDrawings } from './drawing.mjs'
 import { strict as assert } from 'node:assert'
 import { chromium, webkit } from '@playwright/test'
 import { withDemo } from './demo.mjs'
@@ -23,9 +24,7 @@ await withDemo(async (browser, url) => {
     page.setDefaultTimeout(13500)
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))
-    page.on('console', (e) => {
-      if (e.type() === 'error' && /THREE|WebGLProgram/.test(e.text())) errors.push(e.text())
-    })
+    await page.addInitScript(observeDrawings, 'sheets')
     if (!apple) {
       await page.addInitScript(() => {
         Object.defineProperty(navigator, 'deviceMemory', { get: () => 2 })
@@ -36,13 +35,8 @@ await withDemo(async (browser, url) => {
     }
     const tap = (name) => page.getByRole('button', { name, exact: true }).tap()
     await page.goto(url)
-    const gl = await page.evaluate(() => {
-      const ctx = document.createElement('canvas').getContext('webgl2')
-      ctx?.getExtension('WEBGL_lose_context')?.loseContext()
-      return Boolean(ctx)
-    })
     const mode = apple ? 'webkit' : 'chrome-low'
-    console.log(mode, browser.version(), width, height, 'WebGL2', gl)
+    console.log(mode, browser.version(), width, height, 'Canvas 2D')
     await tap('Остров приключений')
     for (const [place, title, stage, answer] of [
       ['Весёлая ферма', 'Поможем Тоше собрать урожай', '.farm-world', 'Красное яблоко'],
@@ -50,13 +44,10 @@ await withDemo(async (browser, url) => {
     ]) {
       await tap(place)
       await tap(title)
-      if (gl) {
-        await page.locator(stage + '[data-live=true]').waitFor({ timeout: 24000 })
-        if (!apple)
-          assert.equal(await page.locator(stage + ' canvas').getAttribute('data-quality'), 'low')
-      }
+      await page.locator(stage + '[data-live=true]').waitFor({ timeout: 24000 })
+      if (!apple) assert.equal(await page.locator(stage + ' canvas').getAttribute('data-quality'), 'low')
       if (stage === '.farm-world') {
-        if (gl) await page.waitForTimeout(2250)
+        await page.waitForTimeout(2250)
         await tap('Дальше')
       }
       await page.evaluate(() => document.fonts.ready)

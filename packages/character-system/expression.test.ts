@@ -7,7 +7,7 @@ import {
   speechClock,
   speechTimeline,
 } from './expression'
-import { makeMotion, type Signals } from './performance'
+import { makeMotion, type Signals } from './motion'
 
 describe('Русская артикуляция', () => {
   it('смыкает губы на губных согласных и меняет форму перед гласной', () => {

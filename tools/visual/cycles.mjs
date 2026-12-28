@@ -1,3 +1,4 @@
+import { observeDrawings } from './drawing.mjs'
 import { strict as assert } from 'node:assert'
 import { classic as library, worlds } from '../../content/lessons/library.ts'
 import { withDemo } from './demo.mjs'
@@ -15,29 +16,16 @@ await withDemo(async (browser, url) => {
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => {
-    if (m.type() === 'error' || /too many active WebGL/i.test(m.text())) errors.push(m.text())
+    if (m.type() === 'error') errors.push(m.text())
   })
-  await page.addInitScript(() => {
-    const seen = new WeakSet()
-    const original = HTMLCanvasElement.prototype.getContext
-    const stats = (window.mmContexts = { created: 0, lost: 0 })
-    HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
-      const ctx = original.call(this, kind, ...args)
-      if (ctx && kind === 'webgl2' && !seen.has(ctx)) {
-        seen.add(ctx)
-        stats.created++
-        this.addEventListener('webglcontextlost', () => stats.lost++, { once: true })
-      }
-      return ctx
-    }
-  })
+  await page.addInitScript(observeDrawings, 'mmContexts')
   const cdp = await page.context().newCDPSession(page)
   const tap = (name) => page.getByRole('button', { name, exact: true }).tap()
   const check = async (selector) => {
     await page.locator(selector).waitFor()
     await page.waitForFunction(
       () =>
-        window.mmContexts.created - window.mmContexts.lost === 1 &&
+        window.mmContexts.created - window.mmContexts.removed === 1 &&
         document.querySelectorAll('canvas').length === 1,
       undefined,
       { timeout: 7000 },
@@ -76,7 +64,7 @@ await withDemo(async (browser, url) => {
         backingStorageSize: heap.backingStorageSize,
       }),
     )
-    assert.equal(contexts.created - contexts.lost, 1)
+    assert.equal(contexts.created - contexts.removed, 1)
     // Allow a small variation between Chrome builds and lazy-loaded icons.
     baseline ??= dom
     assert.ok(dom.nodes <= baseline.nodes + 50)

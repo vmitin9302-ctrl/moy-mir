@@ -1,6 +1,6 @@
 import { library } from '../../content/lessons/library'
 import { toyPic } from '../../packages/character-system/worlds'
-import welcome from '../../art/posters/welcome.webp'
+import welcome from '../../art/paper/cover/welcome.webp'
 import { useId, useState } from 'react'
 import {
   BookOpenText,

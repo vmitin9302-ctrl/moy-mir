@@ -73,6 +73,13 @@ it('во всех 72 сочетаниях конструктора доступ�
 })
 
 describe('учебная озвучка', () => {
+  it('короткие игры имеют встроенную запись всех инструкций и подсказок', async () => {
+    const { packs } = await import('../../content/lessons/shortGames')
+    for (const pack of Object.values(packs))
+      for (const game of pack.games) {
+        for (const line of [game.prompt, game.hint]) expect(clipsFor(line), line).toBeTruthy()
+      }
+  })
   it('100 вводных реплик и подсказки записаны полностью', () => {
     expect(library).toHaveLength(100)
     expect(library.filter((l) => !clipsFor(firstLine(l.id))).map((l) => l.id)).toEqual([])

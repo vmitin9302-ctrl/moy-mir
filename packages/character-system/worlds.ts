@@ -13,23 +13,17 @@ export const environments: Record<WorldId, string> = {
   studio: 'palette',
   calm: 'lagoon',
 }
-const backgrounds = import.meta.glob<string>('../../art/posters/worlds/*.webp', {
+const backgrounds = import.meta.glob<string>('../../art/paper/places/*.webp', {
   eager: true,
   query: '?url',
   import: 'default',
 })
-const portraits = import.meta.glob<string>('../../art/posters/portrait/*.webp', {
-  eager: true,
-  query: '?url',
-  import: 'default',
-})
-export const portraitPic = (w: WorldId) => portraits['../../art/posters/portrait/' + w + '.webp']
-const pictures = import.meta.glob<string>('../../art/posters/toys/*.webp', {
+const pictures = import.meta.glob<string>('../../art/paper/toys/*.webp', {
   eager: true,
   query: '?url',
   import: 'default',
 })
 export const worldPics = Object.fromEntries(
-  Object.keys(environments).map((w) => [w, backgrounds['../../art/posters/worlds/' + w + '.webp']]),
+  Object.keys(environments).map((w) => [w, backgrounds['../../art/paper/places/' + w + '.webp']]),
 ) as Record<WorldId, string>
-export const toyPic = (name: string) => pictures['../../art/posters/toys/' + name + '.webp']
+export const toyPic = (name: string) => pictures['../../art/paper/toys/' + name + '.webp']

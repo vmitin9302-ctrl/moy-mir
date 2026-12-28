@@ -80,10 +80,10 @@ it('работает без доступа к локальному хранил�
   expect(loadPreferences(child)).toEqual(adapted)
 })
 
-it('выбирает уровень по возможностям устройства и сохраняет приоритет плоского режима', () => {
+it('выбирает уровень по возможностям устройства и сохраняет приоритет статичных рисунков без WebGL', () => {
   vi.stubGlobal('WebGL2RenderingContext', undefined)
+  vi.stubGlobal('navigator', undefined)
   expect(qualityLevel(initial)).toBe('minimal')
-  vi.stubGlobal('WebGL2RenderingContext', class {})
   vi.stubGlobal('navigator', { hardwareConcurrency: 2, deviceMemory: 2 })
   expect(qualityLevel(initial)).toBe('low')
   vi.stubGlobal('navigator', { hardwareConcurrency: 8, deviceMemory: 8 })

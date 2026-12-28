@@ -4,10 +4,10 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import PilotWorld from '../character-system/PilotWorld'
 import { actorId, toys } from '../contracts/scenery'
 import { worldPics as backgrounds } from '../character-system/worlds'
-import bird from './workshop/bird.webp'
-import rabbit from './workshop/rabbit0.webp'
-import fish from './workshop/fish.webp'
-import carrot from './workshop/carrot.webp'
+import bird from '../../art/paper/toys/bird.webp'
+import rabbit from '../../art/paper/toys/rabbit0.webp'
+import fish from '../../art/paper/toys/fish.webp'
+import carrot from '../../art/paper/toys/carrot.webp'
 
 import { ArrowRight, Check, Lightbulb, Maximize, Pause, Play, RotateCcw, Volume2, X } from 'lucide-react'
 import {

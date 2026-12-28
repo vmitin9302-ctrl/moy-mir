@@ -1,7 +1,4 @@
-.farm-world,
-.farm-layer,
-.farm-layer canvas,
-.farm-land {
+.farm-world {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -98,150 +95,66 @@
   filter: none;
 }
 
-.farm-world[data-live='true'] {
-  background:
-    radial-gradient(ellipse 33% 54% at 13% 3%, #fff9d99e, transparent 94%),
-    linear-gradient(to bottom, #60c3ef 0%, #bdeafa 18%, #fff7d8 36%, #fff5d1 100%);
-}
-.farm-world[data-live='true'] .farm-hit {
-  height: 57%;
-  width: 27%;
-  bottom: 3%;
-}
-@media (min-width: 681px) {
-  .farm-world[data-live='true'] .farm-hit.fox {
-    left: 2%;
-    width: 28%;
-  }
-  .farm-world[data-live='true'] .farm-hit.tractor {
-    right: 4%;
-    width: 30%;
-  }
-}
 .farm-prompt {
   display: grid;
-  gap: 0.33em;
+  gap: 0.32em;
 }
-.mm-stage:has(.farm-world[data-live='true']) {
-  align-items: flex-start;
-  padding: clamp(12px, 3vh, 48px) 0 0;
+.farm-world .farm-hit {
+  height: 61%;
+  bottom: 8%;
+  width: 24%;
 }
-.mm-stage:has(.farm-world[data-live='true']) .mm-paper {
-  position: static;
-  width: min(94%, 35em);
-  background: transparent;
-  border: 0;
-  padding: 0;
-  box-shadow: none;
-  z-index: 1;
+.farm-world.farm-greeting .farm-hit {
+  width: 31%;
+  height: 64%;
+  bottom: 3%;
 }
-.mm-stage:has(.farm-world[data-live='true']) .farm-prompt {
-  background: #fffef5f7;
-  padding: 0.72em 1.8em 0.82em;
-  border-radius: 1.6em;
-  box-shadow:
-    0 4px 0 #ffffff8c,
-    0 8px 22px #3f5d5f24;
+.mm-stage.mm-story:has(.farm-world) {
+  padding-top: clamp(12px, 3dvh, 32px);
 }
-.mm-stage:has(.farm-world[data-live='true']) .mm-paper .mm-line:has(.mm-tile) {
-  position: absolute;
-  flex-wrap: nowrap;
-  top: 50%;
-  left: 50%;
-  width: auto;
-  transform: translate(-50%, -50%);
-  display: grid;
-  /* A board can rotate before the canvas ResizeObserver runs. Cap the
-     previous projection for that frame. The orchard uses at most 27.4vw. */
-  grid-template-columns: repeat(3, min(var(--step), 28vw));
-  justify-items: center;
-  gap: 0;
+.mm-stage:has(.farm-world) .mm-paper {
+  padding: clamp(12px, 2vh, 28px);
+  gap: 0.48em;
 }
-.mm-stage:has(.farm-world[data-live='true']) .mm-paper button.mm-tile:not(.farm-hit) {
-  background: transparent;
-  border: 0;
-  width: min(var(--fruit), 24vw);
-  height: min(var(--fruit), 24vw);
-  min-width: 0;
-  min-height: 0;
-  box-shadow: none;
-  border-radius: 50%;
-}
-.mm-stage:has(.farm-world[data-live='true'])
-  .mm-paper
-  button.mm-tile:enabled:is(:hover, :focus-visible) {
-  outline: 4px dashed #fffbea;
-  filter: drop-shadow(0 0 2px #67461e);
-}
-.mm-stage:has(.farm-world[data-live='true']) .mm-line .mm-tile .mm-produce,
-.mm-stage:has(.farm-world[data-live='true']) .mm-basket .mm-produce {
-  visibility: hidden;
-  position: absolute;
-}
-.mm-stage:has(.farm-world[data-live='true']) .mm-basket {
-  position: absolute;
-  width: auto;
-  left: 50%;
-  transform: translateX(-50%);
-  bottom: 2%;
-  background: #fffff7;
-  border-radius: 50px;
-  padding: 0.4em 1em;
-}
-.mm-stage:has(.farm-world[data-live='true']) .mm-tile svg:last-child:not(.mm-produce) {
-  right: 30%;
-  top: 30%;
-  width: 40%;
-  height: 40%;
-}
-@media (max-width: 680px) {
-  .mm-stage:has(.farm-world[data-live='true']) .farm-prompt {
-    font-size: 0.93em;
-    padding: 0.64em !important;
+@media (min-width: 681px) {
+  .farm-world.farm-greeting .farm-hit.fox {
+    left: 4%;
   }
-  .farm-world[data-live='true'] .farm-hit {
-    height: 34%;
-    width: 33%;
+  .farm-world.farm-greeting .farm-hit.tractor {
+    right: 4%;
   }
-  .farm-world.farm-greeting[data-live='true'] .farm-hit {
-    bottom: 0;
-    left: auto;
+}
+@media (max-width: 680px) and (orientation: portrait) {
+  .mm-stage:has(.farm-world) {
+    align-items: flex-start;
+    padding-bottom: 143px;
   }
-  .farm-world.farm-greeting[data-live='true'] .farm-hit.fox {
+  .farm-world .farm-hit,
+  .farm-world.farm-greeting .farm-hit {
+    bottom: 1%;
+    height: 138px;
+    width: 42%;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .mm-stage:has(.farm-world) .mm-paper {
+    width: min(57%, 35em);
+    gap: 0.25em;
+    padding: 0.48em;
+  }
+  .mm-stage:has(.farm-world) .mm-paper .mm-tile:not(.farm-hit) {
+    width: min(25%, 18dvh);
+  }
+  .farm-world .farm-hit,
+  .farm-world.farm-greeting .farm-hit {
+    height: 65%;
+    width: 21%;
+    bottom: 4%;
+  }
+  .farm-world.farm-greeting .farm-hit.fox {
     left: 0;
   }
-  .mm-stage:has(.farm-world[data-live='true']) .mm-basket {
-    font-size: 0.78em;
-    padding: 0.3em 0.55em;
-  }
-}
-
-.mm-stage[data-step='4']:has([data-live='true']) .mm-line {
-  position: absolute;
-  width: auto;
-  left: 50%;
-  transform: translateX(-50%);
-  top: 56%;
-  padding: 0.3em 0.6em;
-  background: #fffcf0;
-  border-radius: 40px;
-}
-.mm-stage[data-step='4']:has([data-live='true']) .mm-line .mm-produce {
-  display: none;
-}
-.mm-stage[data-step='4']:has([data-live='true']) .mm-line:last-child {
-  top: 64%;
-  flex-wrap: nowrap;
-  box-shadow: 0 4px 10px #26442924;
-}
-.mm-stage[data-step='4']:has([data-live='true']) .mm-line button {
-  flex: none;
-}
-@media (max-width: 680px) {
-  .mm-stage[data-step='4']:has([data-live='true']) .mm-line {
-    top: 51%;
-  }
-  .mm-stage[data-step='4']:has([data-live='true']) .mm-line:last-child {
-    top: 58%;
+  .farm-world.farm-greeting .farm-hit.tractor {
+    right: 0;
   }
 }

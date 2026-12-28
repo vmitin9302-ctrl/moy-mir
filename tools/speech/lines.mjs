@@ -17,6 +17,8 @@ import { arrangement, fresh } from '../../packages/lesson-engine/pilot.ts'
 import { spokenLine, sentences } from '../../packages/lesson-engine/spoken.ts'
 import { composedPhrases, vocabulary } from '../../packages/contracts/communication.ts'
 
+import { packs as shortGames } from '../../content/lessons/shortGames.ts'
+
 const lines = new Map()
 function take(group, line, voice = 'dmitri') {
   const text = spokenLine(line)
@@ -106,6 +108,14 @@ for (const { id, hero } of library) {
     }
   }
 }
+// New packs come last so previously recorded offsets remain stable.
+for (const { games } of Object.values(shortGames)) {
+  for (const game of games) {
+    take('steps', game.prompt)
+    take('steps', game.hint)
+  }
+}
+for (const line of ['Рыбка у звезды!', 'Готово!', 'Получилось!']) take('steps', line)
 const result = [...lines.values()]
 writeFileSync(process.argv[2], JSON.stringify(result, null, 2))
 console.log(

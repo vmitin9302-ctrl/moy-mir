@@ -9,7 +9,7 @@
     "android:test": "node tools/android/build.mjs",
     "db:backup": "node tools/ops/backup.mjs backup",
     "db:probe": "node tools/ops/backup.mjs probe",
-    "art:posters": "node tools/visual/posters.mjs",
+    "art:posters": "node tools/visual/paper.mjs",
     "art:pack": "node tools/blender/pack.mjs && node tools/blender/workshop_pack.mjs",
     "push:setup": "node apps/api/setup-push.mjs",
     "db:setup": "node packages/database/cli.mjs setup",
@@ -19,7 +19,7 @@
     "school": "node apps/api/serve-school.mjs",
     "dev": "vite apps/web",
     "build": "tsc --noEmit && vite build apps/web",
-    "test": "vitest run packages",
+    "test": "vitest run packages tools/blender",
     "e2e:school": "playwright test --config tests/school/config.ts",
     "e2e": "playwright test",
     "start": "vite preview apps/web --host 127.0.0.1"
@@ -33,7 +33,6 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "sharp": "0.35.6",
-    "three": "0.188.0",
     "web-push": "4.0.0"
   },
   "devDependencies": {
@@ -45,6 +44,7 @@
     "@types/three": "0.188.0",
     "@types/web-push": "3.6.4",
     "meshoptimizer": "1.1.1",
+    "three": "0.188.0",
     "typescript": "7.1.2",
     "vite": "8.4.6",
     "vitest": "5.1.2"

@@ -3,7 +3,7 @@ export function qualityLevel(p: GraphicsSettings): Exclude<GraphicsSettings['qua
   if (p.flat || p.quality === 'minimal') return 'minimal'
   if (p.quality !== 'auto') return p.quality
   const hw = globalThis.navigator as Navigator & { deviceMemory?: number }
-  if (!globalThis.WebGL2RenderingContext || !hw) return 'minimal'
+  if (!hw || !hw.hardwareConcurrency) return 'minimal'
   const memory = hw.deviceMemory ?? 6,
     cores = hw.hardwareConcurrency || 4
   if (memory <= 2 || cores < 4) return 'low'

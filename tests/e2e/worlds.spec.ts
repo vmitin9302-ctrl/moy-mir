@@ -22,7 +22,7 @@ test('Смена качества и потеря контекста сохра�
   await expect(stage.getByRole('status')).toContainText('Тоша.')
   await tap('Круг')
   await expect(stage.locator('.rocket-box svg')).toHaveAttribute('data-figure', 'rocket1')
-  await expect(layer).toHaveAttribute('data-subject', 'rocket1')
+  await expect(layer).toHaveAttribute('data-render', '2d')
   await tap('Пауза и настройки')
   await page.getByText('Графика и движение').click()
   for (const quality of ['low', 'medium', 'high']) {
@@ -33,8 +33,7 @@ test('Смена качества и потеря контекста сохра�
   }
   await tap('Продолжить')
   await layer.evaluate((el) => {
-    const gl = (el as HTMLCanvasElement).getContext('webgl2')!
-    gl.getExtension('WEBGL_lose_context')!.loseContext()
+    el.dispatchEvent(new Event('contextlost'))
   })
   await expect(stage).toHaveAttribute('data-live', 'false')
   await expect(stage.locator('.workshop-backdrop')).toBeVisible()
@@ -43,24 +42,25 @@ test('Смена качества и потеря контекста сохра�
   await expect(stage.locator('.rocket-box svg')).toHaveAttribute('data-figure', 'rocket2')
 })
 
-for (const mode of ['отключена анимация', 'нет WebGL', 'нет файла модели']) {
+for (const mode of ['отключена анимация', 'нет WebGL', 'нет Canvas']) {
   test('Задание доступно, если ' + mode, async ({ page }) => {
     if (mode === 'отключена анимация') await page.emulateMedia({ reducedMotion: 'reduce' })
-    if (mode === 'нет WebGL')
-      await page.addInitScript(() =>
-        Object.defineProperty(window, 'WebGL2RenderingContext', { value: undefined }),
-      )
-    if (mode === 'нет файла модели') {
-      await page.route(/rocket0[^/]*\.glb/, (route) => route.abort())
-    }
-    const failed =
-      mode === 'нет файла модели'
-        ? page.waitForEvent('requestfailed', { predicate: (r) => /rocket0[^/]*\.glb/.test(r.url()) })
-        : null
+    await page.addInitScript((withoutCanvas) => {
+      Object.defineProperty(window, 'WebGL2RenderingContext', { value: undefined })
+      const get = HTMLCanvasElement.prototype.getContext
+      Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+        value: function (kind: string, ...args: unknown[]) {
+          if (kind.includes('webgl')) throw Error('Неожиданный вызов WebGL')
+          return withoutCanvas ? null : Reflect.apply(get, this, [kind, ...args])
+        },
+      })
+    }, mode === 'нет Canvas')
     const tap = await rocket(page)
-    if (failed) await failed
-    else await expect(page.locator('.lesson-world')).toHaveCount(0)
-    await expect(page.locator('.adventure-stage')).toHaveAttribute('data-live', 'false')
+    await expect(page.locator('.adventure-stage')).toHaveAttribute(
+      'data-live',
+      String(mode === 'нет WebGL'),
+    )
+    await expect(page.locator('.rocket-box svg')).toBeVisible()
     await tap('Круг')
     await expect(page.getByRole('button', { name: 'Дальше' })).toBeEnabled()
   })
@@ -89,7 +89,6 @@ test('Ракета и кнопки героев помещаются в экра
     await expect(page.locator('.world-fox')).toBeInViewport({ ratio: 0.94 })
     await expect(page.locator('.rocket-box')).toBeInViewport()
     if (width <= 390) {
-      await expect(page.locator('.world-tractor')).toHaveAttribute('hidden', '')
       await expect(page.locator('.world-tractor')).toBeHidden()
       await expect(page.getByRole('button', { name: 'Трактор Тоша' })).toHaveCount(0)
     } else if (width >= 1366) {

@@ -100,12 +100,13 @@ test('AND-01 · вход семьи, один адрес по желанию, и
   await expect(address).toHaveValue('')
 })
 
-for (const webgl of [true, false]) {
-  test('AND-02 · касание, звук и поворот ' + (webgl ? 'в 3D' : 'без WebGL'), async ({ page }) => {
+for (const motion of [true, false]) {
+  test('AND-02 · касание, звук и поворот ' + (motion ? 'в 2D' : 'без движения'), async ({ page }) => {
     const errors: string[] = []
     page.on('pageerror', (err) => errors.push(err.message))
-    await page.addInitScript((enable) => {
-      if (!enable) Object.defineProperty(window, 'WebGL2RenderingContext', { value: undefined })
+    if (!motion) await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'WebGL2RenderingContext', { value: undefined })
       const original = HTMLMediaElement.prototype.play
       HTMLMediaElement.prototype.play = function () {
         this.addEventListener(
@@ -115,7 +116,7 @@ for (const webgl of [true, false]) {
         )
         return original.call(this)
       }
-    }, webgl)
+    })
     await load(page)
     await page.locator('.school-link details summary').tap()
     await expect(button(page, 'Настроить напоминание')).toBeVisible()
@@ -123,10 +124,10 @@ for (const webgl of [true, false]) {
     await expect(page.locator('.arch-place')).toHaveCount(12)
     await button(page, 'Весёлая ферма').tap()
     await button(page, 'Поможем Тоше собрать урожай').tap()
-    await expect(page.locator('.farm-world')).toHaveAttribute('data-live', String(webgl), {
+    await expect(page.locator('.farm-world')).toHaveAttribute('data-live', String(motion), {
       timeout: 25000,
     })
-    await expect(page.locator('canvas')).toHaveCount(webgl ? 1 : 0)
+    await expect(page.locator('canvas')).toHaveCount(motion ? 1 : 0)
     await button(page, 'Повторить инструкцию').tap()
     await expect(page.locator('html')).toHaveAttribute('data-played', 'true')
     await button(page, 'Дальше').tap()
@@ -142,7 +143,7 @@ for (const webgl of [true, false]) {
       await fits(page)
       await expect(button(page, 'Дальше')).toBeInViewport({ ratio: 1 })
       await expect(button(page, 'Пауза и настройки')).toBeInViewport({ ratio: 1 })
-      if (!webgl && width > height) {
+      if (!motion && width > height) {
         const prompt = await page.locator('.mm-paper').boundingBox()
         const fox = await page.locator('.farm-hit.fox').boundingBox()
         const tractor = await page.locator('.farm-hit.tractor').boundingBox()
@@ -150,7 +151,7 @@ for (const webgl of [true, false]) {
         expect(tractor!.x).toBeGreaterThanOrEqual(prompt!.x + prompt!.width)
       }
       await page.screenshot({
-        path: join(out, 'android11-' + (webgl ? '3d' : '2d') + '-' + width + '.png'),
+        path: join(out, 'android11-' + (motion ? '2d' : 'still') + '-' + width + '.png'),
       })
     }
     await button(page, 'Пауза и настройки').tap()

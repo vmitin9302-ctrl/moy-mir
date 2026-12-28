@@ -1,19 +1,7 @@
-.lesson-world,
-.lesson-world canvas {
+.lesson-world {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
   pointer-events: none;
-}
-.lesson-world {
-  visibility: hidden;
-}
-.adventure-stage[data-live='true'] .lesson-world {
-  visibility: visible;
-}
-.adventure-stage[data-live='true'] .workshop-backdrop {
-  visibility: hidden;
 }
 .adventure-stage[data-live='true'] .mm-paper {
   position: relative;
@@ -25,129 +13,56 @@
 }
 .mm-lesson.adventure .lesson-world button:not(.farm-hit) {
   position: absolute;
+  bottom: 9%;
   pointer-events: auto;
-  border: none;
+  width: min(26%, 40vh);
+  height: 62%;
+  border: 0;
+  border-radius: 45%;
   padding: 0;
-  background: none;
   box-shadow: none;
-  transform: none;
+  background: none;
   filter: none;
 }
-.adventure-stage[data-live='true'] :is([data-figure], [data-choice] > svg, [data-animal] > svg) {
-  opacity: 0 !important;
+.lesson-world .world-fox {
+  left: 1%;
 }
-.adventure-stage[data-live='true']
-  .mm-paper
-  :is(
-    .mm-line,
-    .mm-tile,
-    .discovery-task,
-    .word-pair,
-    .purchase-purse,
-    .toy-rack button,
-    .toy-rack,
-    .story-task,
-    .animal-path,
-    .animal-path > div,
-    .pigment
-  ) {
-  background: none !important;
-  box-shadow: none !important;
-  border-color: transparent !important;
+.lesson-world .world-tractor {
+  right: 1%;
 }
-.adventure-stage[data-live='true'] .mm-paper .mm-tile:focus-visible {
-  outline-offset: 3px;
+.lesson-world [data-speaking='true'] {
+  outline: 3px solid #24798e;
 }
-.adventure-stage[data-live='true'] .mm-paper .mm-tile:enabled:hover,
-.adventure-stage[data-live='true'] .mm-paper .pigment[aria-pressed='true'] {
-  outline: 3px solid #12846e;
-  outline-offset: -2px;
+@media (max-width: 1040px) {
+  .mm-lesson.adventure .lesson-world button:not(.farm-hit) {
+    width: 19%;
+    bottom: 23%;
+    height: 41%;
+  }
 }
-.adventure-stage[data-live='true'] .paint-line {
-  background: none;
-  color: #17324e;
-}
-.adventure-stage[data-live='true'] .purchase-purse {
-  text-shadow: 0 1px 2px #62341b;
-}
-.adventure-stage[data-live='true'] .rocket-box .launch {
-  animation: none;
-}
-@media (max-aspect-ratio: 5/4) {
-  .adventure[data-workshop='true']
-    .adventure-stage[data-live='true']
+@media (max-width: 800px) {
+  .adventure-stage[data-live='true']
     .mm-paper
     > :is(.animal-path, .story-task, .rocket-box, .illustrated-task, .discovery-task) {
-    width: 70%;
-    justify-self: end;
-    display: grid;
-    justify-items: center;
+    width: 71%;
+    margin-left: auto;
+    max-width: 71%;
   }
-  .adventure[data-workshop='true'] .adventure-stage[data-live='true'] .mm-paper > .animal-path {
-    display: flex;
+  .mm-lesson.adventure .lesson-world .world-fox:not(.farm-hit) {
+    width: 27%;
+    bottom: 40%;
+    height: 23%;
   }
-  .adventure[data-workshop='true'] .adventure-stage[data-live='true'] .story-task > svg {
+  .mm-lesson.adventure .lesson-world .world-tractor:not(.farm-hit) {
+    display: none;
+  }
+  .adventure-stage[data-live='true'] .mm-paper .animal-path > div {
+    min-width: 0;
+  }
+  .adventure-stage[data-live='true'] .mm-paper .story-task > svg {
     width: 100%;
   }
-  .adventure[data-workshop='true'] .adventure-stage[data-live='true'] .rocket-box svg {
+  .adventure-stage[data-live='true'] .mm-paper .rocket-box svg {
     max-width: 100%;
   }
-
-  .adventure[data-workshop='true']:is(.market, .palette)
-    .adventure-stage[data-live='true']
-    .mm-paper
-    > .discovery-task {
-    width: 100%;
-  }
-  .adventure-stage[data-live='true'] :is(.purchase, .colour-studio) > svg {
-    width: 74%;
-    justify-self: end;
-  }
-  .adventure-stage[data-live='true'] .purchase > svg {
-    height: clamp(78px, 13dvh, 8em);
-  }
-  .adventure-stage[data-live='true'] .word-pair {
-    padding-inline: 0.25em !important;
-  }
-  .adventure-stage[data-live='true'] .toy-rack {
-    width: 100%;
-  }
-}
-.adventure-stage[data-live='true'] .mm-paper :is(.forest-scene, .coral-reef) small {
-  background: #fff9ec;
-  border-radius: 0.7em;
-  padding: 0.35em 0.72em;
-}
-.adventure-stage[data-live='true'] .mm-paper .paint-line {
-  padding: 0.26em;
-  gap: 0.25em;
-}
-.adventure-stage[data-live='true'] .paint-line .paint-result {
-  display: grid;
-  gap: 0.13em;
-}
-.adventure-stage[data-live='true'] .mm-paper .mm-line {
-  gap: clamp(7px, 1vw, 24px);
-}
-.adventure-stage[data-live='true']
-  .mm-paper
-  .mm-tile:has(
-    [data-choice='winter'],
-    [data-choice='autumn'],
-    [data-choice='summer'],
-    [data-choice='spring']
-  )
-  > div
-  > svg {
-  max-height: 8dvh;
-}
-.adventure-stage[data-live='true'] .lesson-world:after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(ellipse at 50% 47%, transparent 58%, #21132719 108%);
-}
-.mm-lesson.adventure .lesson-world button:not(.farm-hit):hover:not(:focus-visible) {
-  outline: 0;
 }

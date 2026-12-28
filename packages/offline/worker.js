@@ -5,13 +5,9 @@ const current = prefix + version
 const resources = urls.map((path) => (school && path === '/' ? '/school' : path))
 const allow = new Set(resources)
 // Preload the entire speech board, including every topic, before the first offline session.
-// Keep farm and alphabet available at first install. Further 3D meshes load by world.
-// All stories have lightweight illustrations even before the optional full download.
+// All drawings ship at installation. Long lesson recordings are optional.
 const boot = resources.filter(
-  (path) =>
-    (!path.endsWith('.glb') && !path.endsWith('.bin')) ||
-    /\/voice-(urgent|sample|cards)-/.test(path) ||
-    /\/(luchik|tosha|poppy|catfish|house|juice|smoke|bridge|cheese|em|es|de)\.web-/.test(path),
+  (path) => !path.endsWith('.bin') || /\/voice-(urgent|sample|cards|steps|course-counting)-/.test(path),
 )
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(current).then((cache) => cache.addAll(boot)))

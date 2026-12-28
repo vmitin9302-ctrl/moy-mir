@@ -1,10 +1,10 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState } from 'react'
 import type { WorldId, HeroId } from '../../content/lessons/library'
 import { type Preferences, qualityLevel } from '../lesson-engine/preferences'
 import type { SpeechWord } from './expression'
-import { guidePics, type GuideGesture } from './guideData'
+import { type GuideGesture } from './guideData'
 import { toys, type Toy } from '../contracts/scenery'
-import { toyPic, worldPics, portraitPic } from './worlds'
+import { toyPic, worldPics } from './worlds'
 export type StageProps = {
   world: WorldId
   hero: HeroId | 'none'
@@ -14,189 +14,137 @@ export type StageProps = {
   speaking: boolean
   speechWord?: SpeechWord | null
   action: 'hello' | 'idle' | 'hint' | 'success' | 'finish' | 'think'
-  inspect?: number
   jump?: boolean
   gesture?: GuideGesture
   object?: string
   placement?: { x: number; y: number; size: number }
   className?: string
 }
+import Players, { portrait } from './Players'
+import { ZoomIn, ZoomOut } from 'lucide-react'
+const movements = {
+  hello: 'wave',
+  idle: 'idle',
+  hint: 'give_hint',
+  success: 'happy',
+  finish: 'goodbye',
+  think: 'think',
+}
 export default function PilotWorld(props: StageProps) {
-  const { hero, world, object, prefs, reduced, placement } = props
-  const panel = useRef<HTMLDivElement>(null)
-  const ref = useRef(props)
-  const [turn, look] = useState(0)
-  ref.current = { ...props, inspect: turn }
+  const { hero, world, object, prefs, reduced, placement, speaking, paused, speechWord } = props
   const quality = qualityLevel(prefs)
-  const asset = [world, hero, object, quality].join('/')
-  const [ready, show] = useState('')
   const still = quality === 'minimal' || reduced || prefs.quiet
-  const rendered = !still && asset === ready
-  useEffect(() => {
-    const host = panel.current
-    if (!host || still || !window.WebGL2RenderingContext) return
-    let active = true,
-      clear: (() => void) | undefined
-    const fail = () => {
-      if (active) {
-        show('')
-        clear?.()
-        clear = undefined
-      }
-    }
-    import('./pilotStage')
-      .then(({ mount }) => {
-        if (active)
-          clear = mount(
-            host,
-            quality,
-            () => ref.current,
-            () => {
-              if (active) show(asset)
-            },
-            fail,
-          )
-      })
-      .catch(fail)
-    return () => {
-      active = false
-      clear?.()
-      show('')
-    }
-  }, [quality, still, asset])
-  // Measure the scene itself. A narrow editor column can live inside a wide window.
-  const [portrait, orient] = useState(false)
-  useEffect(() => {
-    const target = panel.current
-    if (rendered || !target || !window.ResizeObserver) return
-    const observer = new ResizeObserver(([{ contentRect: r }]) => orient(r.width < r.height * 1.3))
-    observer.observe(target)
-    return () => observer.disconnect()
-  }, [rendered])
-  const size = placement?.size ?? 100
+  const [loaded, ready] = useState(false)
+  const [zoom, look] = useState('')
+  const bigger = !!object && zoom === object && !placement
+  const size = placement?.size ?? (bigger ? 145 : prefs.magnify ? 116 : 100)
+  const gesture =
+    props.jump && props.action === 'idle' ? 'jump' : (props.gesture ?? movements[props.action])
+  const animated = !still && loaded && hero !== 'none'
   return (
     <>
       <div
         data-world={world}
         data-guide={hero}
-        data-live={rendered}
+        data-live={animated}
         className={'pilot-world ' + (props.className ?? '')}
         aria-hidden="true"
         style={{
           position: 'absolute',
           inset: 0,
           overflow: 'hidden',
-          containerType: 'size',
           pointerEvents: 'none',
-          background: 'linear-gradient(#a2e2f9,#fff4c7)',
+          background: '#c3efe6',
         }}
       >
-        {!rendered && (
+        <img
+          alt=""
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'fill' }}
+          src={worldPics[world]}
+        />
+        {hero !== 'none' && (
           <>
-            {worldPics[world] && (
-              <img
-                alt=""
-                style={{
-                  position: 'absolute',
-                  inset: 0,
-                  width: '100%',
-                  height: '100%',
-                  objectFit: 'cover',
-                }}
-                src={portrait ? portraitPic(world) : worldPics[world]}
-              />
-            )}
-            {hero !== 'none' && (
-              <img
-                alt=""
-                src={guidePics[hero]}
-                style={{
-                  position: 'absolute',
-                  width: object ? '41%' : '46%',
-                  height: '81%',
-                  left: object ? (placement && placement.x < 50 ? '52%' : '7%') : '27%',
-                  bottom: portrait && !placement ? '15%' : '10%',
-                  objectFit: 'contain',
-                  objectPosition: 'center bottom',
-                  filter: 'drop-shadow(0 6px 5px #25173940)',
-                }}
-              />
-            )}
-            {object && !placement && (
-              <span
-                style={{
-                  position: 'absolute',
-                  left: '71%',
-                  top: '82%',
-                  transform: 'translate(-50%,-50%)',
-                  width: 'min(32%,67cqh)',
-                  height: '10%',
-                  borderRadius: '50%',
-                  background: 'radial-gradient(ellipse closest-side,#a98768,#ffedc8 80%,#fff2d6)',
-                  boxShadow: '0 4px 0 #f3bc67, 0 8px 0 #b87c46,0 11px 12px #68371c42',
-                }}
-              />
-            )}
-            {object && toyPic(object) && (
-              <img
-                alt=""
-                src={toyPic(object)}
-                style={{
-                  position: 'absolute',
-                  width: size * (portrait && !placement ? 0.325 : 0.28) + '%',
-                  height: size * 0.5 + '%',
-                  left: (placement?.x ?? 71) + '%',
-                  top: (placement?.y ?? (portrait ? 58 : 52)) + '%',
-                  objectFit: 'contain',
-                  transform: 'translate(-50%,-50%)',
-                  filter: 'drop-shadow(0 6px 6px #2517393b)',
-                }}
-              />
-            )}
+            <div
+              data-player={hero}
+              style={{
+                position: 'absolute',
+                width: object ? '43%' : '68%',
+                height: '85%',
+                left: object ? (placement && placement.x < 50 ? '53%' : '4%') : '16%',
+                bottom: '6%',
+              }}
+            >
+              {!animated && portrait(hero)}
+            </div>
+            <Players
+              parts={[{ id: hero, gesture, speaking }]}
+              ready={ready}
+              paused={paused}
+              reduced={still}
+              gentle={prefs.gentle}
+              quality={quality}
+              speechWord={speechWord}
+            />
           </>
         )}
-        <div
-          ref={panel}
-          style={{ position: 'absolute', inset: 0, visibility: rendered ? 'visible' : 'hidden' }}
-        />
+        {object && !placement && (
+          <span
+            style={{
+              position: 'absolute',
+              left: '53%',
+              top: '78%',
+              width: '36%',
+              height: '9%',
+              borderRadius: '50%',
+              background: '#533a5830',
+            }}
+          />
+        )}
+        {object && toyPic(object) && (
+          <img
+            alt=""
+            src={toyPic(object)}
+            data-item={object}
+            style={{
+              position: 'absolute',
+              width: size * 0.29 + '%',
+              height: size * 0.51 + '%',
+              left: (placement?.x ?? 71) + '%',
+              top: (placement?.y ?? (bigger ? 47 : 55)) + '%',
+              objectFit: 'contain',
+              transform: 'translate(-50%,-50%)',
+              filter: 'drop-shadow(0 4px 0 #fff9)',
+              transition: still || paused || prefs.gentle ? 'none' : 'width .25s,height .25s,top .25s',
+            }}
+          />
+        )}
       </div>
-      {rendered && object && !placement && !props.paused && (
+      {object && !placement && !paused && (
         <button
           type="button"
+          aria-pressed={bigger}
+          aria-label={'Рассмотреть предмет · ' + toys[object as Toy]}
           style={{
             position: 'absolute',
             zIndex: 1,
-            bottom: '6%',
+            bottom: '5%',
             right: '2%',
-            borderRadius: 40,
-            background: '#fffdf1',
-            color: '#144a55',
-            border: '2px solid #fff',
-            boxShadow: '0 3px 7px #1e2f4129',
-            width: '46px',
-            minWidth: 46,
-            height: 46,
-            minHeight: 46,
+            borderRadius: '50%',
+            background: '#fffdf3',
+            color: '#154e65',
+            border: '2px solid white',
+            boxShadow: '0 3px 5px #24496636',
             padding: 0,
+            width: 48,
+            height: 48,
+            minWidth: 48,
+            minHeight: 48,
             display: 'grid',
             placeItems: 'center',
           }}
-          aria-label={'Рассмотреть предмет · ' + toys[object as Toy]}
-          onClick={() => look((t) => t + 1)}
+          onClick={() => look(bigger ? '' : object)}
         >
-          <svg
-            width="30"
-            height="30"
-            viewBox="0 0 32 32"
-            aria-hidden="true"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.3"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M9 17V9l7-4 7 4v8l-7 4zM9 9l7 4 7-4M16 13v8M5 18c-7 7 7 10 16 8 8-1 10-5 6-8M9 22l-4-4-2 5" />
-          </svg>
+          {bigger ? <ZoomOut /> : <ZoomIn />}
         </button>
       )}
     </>
