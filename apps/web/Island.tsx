@@ -50,7 +50,12 @@ export default function Island({
   const area = useRef<HTMLDivElement>(null)
   const q = qualityLevel(prefs)
   const mapAvailable =
-    !failed && q !== 'minimal' && prefs.theme === 'normal' && !system && !prefs.quiet && !prefs.magnify
+    !failed &&
+    q !== 'minimal' &&
+    prefs.theme === 'normal' &&
+    !system &&
+    !prefs.quiet &&
+    !prefs.magnify
   const flat = cards || !mapAvailable
   const motion = !flat && q !== 'low' && prefs.effects && !prefs.gentle && !prefs.still
   function change(p: Partial<Preferences>) {
@@ -222,7 +227,10 @@ export default function Island({
             <div className="arch-play">
               <button
                 className="arch-start sg-shortcut"
-                aria-label={'Игры по шагам · ' + (length === 8 ? '8 заданий' : '3 задания')}
+                aria-label={
+                  'Игры по шагам · ' +
+                  (length === 8 ? '8 заданий' : length === 4 ? 'История' : '3 задания')
+                }
                 onClick={() => {
                   pick(null)
                   play(selected)
@@ -235,7 +243,12 @@ export default function Island({
             </div>
           )}
           {list.map((l) => (
-            <button key={l.id} className="arch-start" aria-label={l.title} onClick={() => open(l.id)}>
+            <button
+              key={l.id}
+              className="arch-start"
+              aria-label={l.title}
+              onClick={() => open(l.id)}
+            >
               <LessonMini id={l.id} />
               <span>
                 <strong>{l.title}</strong>

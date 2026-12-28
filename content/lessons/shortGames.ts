@@ -11,7 +11,7 @@ export const decorations: Record<string, string> = {
 }
 export const label = (key: string) =>
   Object.hasOwn(toys, key) ? toys[key as Toy] : (decorations[key] ?? key)
-type Kind = 'pick' | 'group' | 'chain' | 'memory' | 'choice' | 'make' | 'path'
+type Kind = 'pick' | 'group' | 'chain' | 'memory' | 'choice' | 'make' | 'path' | 'find' | 'pairs'
 export type Game = {
   kind: Kind
   prompt: string
@@ -44,8 +44,10 @@ function task(
   }
 }
 const pick = (q: string, c: string, a: string, b: string, h: string) => task('pick', q, c, a, b, h)
-const group = (q: string, c: string, a: string, b: string, h: string) => task('group', q, c, a, b, h)
-const chain = (q: string, c: string, a: string, b: string, h: string) => task('chain', q, c, a, b, h)
+const group = (q: string, c: string, a: string, b: string, h: string) =>
+  task('group', q, c, a, b, h)
+const chain = (q: string, c: string, a: string, b: string, h: string) =>
+  task('chain', q, c, a, b, h)
 const memory = (c: string, b: string) =>
   task(
     'memory',
@@ -88,11 +90,16 @@ export function nextChoices(g: Game, picks: string[]): string[] {
     return arrows.filter((d) => move(from, d) !== from && move(from, d) !== Number(g.cue[2]))
   }
   if (g.kind === 'choice' || g.kind === 'make') return g.options
-  if (g.kind === 'group') return g.target.filter((k) => !picks.includes(k))
+  if (g.kind === 'pairs') {
+    const first = picks.length % 2 ? g.cue[Number(picks.at(-1))] : null
+    return g.options.filter((i) => !picks.includes(i) && (!first || g.cue[Number(i)] === first))
+  }
+  if (g.kind === 'group' || g.kind === 'find') return g.target.filter((k) => !picks.includes(k))
   return [g.target[picks.length]]
 }
 export function guideSteps(g: Game, picks: string[]) {
   const next = nextChoices(g, picks)
+  if (g.kind === 'pairs') return next.filter((i) => g.cue[Number(i)] === g.cue[Number(next[0])])
   if (g.kind !== 'path') return next
   const goal = Number(g.cue[1])
   // Walk back from the star to find a short hint even after a detour.
@@ -108,15 +115,273 @@ export function guideSteps(g: Game, picks: string[]) {
 }
 export function menu(g: Game, index: number, easy: boolean, picks: string[]) {
   if (g.kind === 'path') return arrows
+  if (g.kind === 'pairs') return g.options
   const rotate = (items: string[]) => {
     const n = (index * 7 + 1) % items.length
     return [...items.slice(n), ...items.slice(0, n)]
   }
   const all = rotate(g.options)
+  if (g.kind === 'find') return easy ? all.filter((k) => g.target.includes(k)) : all
   if (!easy || g.kind === 'choice' || g.kind === 'make' || completeGame(g, picks)) return all
   const steps = nextChoices(g, picks)
   const other = all.find((k) => !steps.includes(k) && !picks.includes(k))
   return all.filter((k) => k === steps[0] || k === (other ?? steps[1]))
+}
+
+const find = (prompt: string, targets: string, others: string, hint: string) =>
+  task('find', prompt, targets, targets, others, hint)
+
+// The position is the identity of a card. Matching names alone would let one card pair with itself.
+function pairs(prompt: string, layout: string): Game {
+  const cue = words(layout)
+  return {
+    kind: 'pairs',
+    prompt,
+    hint: 'Открой две одинаковые картинки. Можно подсмотреть.',
+    cue,
+    options: cue.map((_, i) => String(i)),
+    target: [],
+    length: cue.length,
+  }
+}
+const postcard = (prompt: string, stickers: string) => make(prompt, stickers, 3)
+type Story = { name: string; intro: string; games: [Game, Game, Game, Game] }
+export const storyRoutes: Record<WorldId, Story> = {
+  farm: {
+    name: 'Утёнок на пикнике',
+    intro: 'Помоги Лучику угостить друзей',
+    games: [
+      find('Найди утёнка и его мяч.', 'duck|ball', 'pear|boots|carrot', 'Ищи клюв и круглый мяч.'),
+      pairs('Найди пары фруктов.', 'apple|pear|pear|apple'),
+      chain(
+        'Собери бутерброд для Лучика.',
+        'bun|cheese|bun',
+        'bun|cheese|bun',
+        'apple',
+        'Положи сыр между булочками.',
+      ),
+      postcard('Пригласи троих на пикник.', 'duck|bird|rabbit0|squirrel'),
+    ],
+  },
+  forest: {
+    name: 'Лесная почта',
+    intro: 'Доставь весточки лесным жителям',
+    games: [
+      find(
+        'Найди два лесных домика.',
+        'nest|hollow',
+        'ball|honey|car',
+        'Гнездо для птицы, дупло для белки.',
+      ),
+      chain(
+        'Кто ждёт письма? Сначала в гнезде, потом в дупле.',
+        'nest|hollow',
+        'bird|squirrel',
+        'fish',
+        'Сначала птица, потом белка.',
+      ),
+      pairs('Собери пары лесных друзей.', 'bird|squirrel|rabbit0|squirrel|rabbit0|bird'),
+      postcard('Укрась лесную открытку.', 'poppy|bird|squirrel|daisy'),
+    ],
+  },
+  letters: {
+    name: 'Письмо с секретом',
+    intro: 'Разгадай слово вместе с Соней',
+    games: [
+      find(
+        'Найди буквы М и С.',
+        'em|es',
+        'one|de|three',
+        'Посмотри на образец. Найди такие же буквы.',
+      ),
+      pairs('Найди одинаковые буквы.', 'es|em|es|em'),
+      chain(
+        'Кто плывёт в реке? Собери слово СОМ.',
+        'catfish',
+        'С|О|М',
+        'А',
+        'Сначала С, потом О, в конце М.',
+      ),
+      postcard('Придумай, что увидел сом.', 'fish|ship|duck|star'),
+    ],
+  },
+  numbers: {
+    name: 'Именины Плюши',
+    intro: 'Приготовь угощение для гостей',
+    games: [
+      find(
+        'Отыщи мёд и булочку.',
+        'honey|bun',
+        'house|boots|car',
+        'Мёд в баночке. А булочка круглая.',
+      ),
+      pick(
+        'Сколько гостей пришло?',
+        'bird|squirrel|duck',
+        'three',
+        'two|four',
+        'Укажи на каждого гостя по одному разу.',
+      ),
+      chain(
+        'Дай каждому гостю по груше.',
+        'bird|squirrel|duck',
+        'pear|pear|pear',
+        'apple',
+        'Нажми на грушу три раза.',
+      ),
+      postcard('Подарим Плюше три игрушки.', 'ball|bear|car|dino'),
+    ],
+  },
+  space: {
+    name: 'Экспедиция Бипа',
+    intro: 'Собери ракету и зажги звёзды',
+    games: [
+      find(
+        'Найди круг и треугольник.',
+        'circle|triangle',
+        'square|one|de',
+        'Ищи фигуру без углов и фигуру с тремя углами.',
+      ),
+      chain(
+        'Собери ракету по шагам.',
+        'rocket1|rocket2|rocket3',
+        'rocket1|rocket2|rocket3',
+        '',
+        'Начни с маленькой детали слева.',
+      ),
+      memory('star|circle|star|square', ''),
+      postcard('Придумай своё созвездие.', 'star|heart|circle|triangle'),
+    ],
+  },
+  sea: {
+    name: 'Секрет рифа',
+    intro: 'Проведи рыбку к морской звезде',
+    games: [
+      find(
+        'Найди рыбку и морскую звезду.',
+        'fish|star',
+        'ball|duck|ship',
+        'Ищи полосатую рыбку и жёлтую звезду.',
+      ),
+      pairs('Найди пары морских сокровищ.', 'fish|star|catfish|star|fish|catfish'),
+      route(6, 2, 4),
+      postcard('Собери свой подводный мир.', 'catfish|fish|star|heart'),
+    ],
+  },
+  jobs: {
+    name: 'Кафе для друзей',
+    intro: 'Помоги Поне накрыть на стол',
+    games: [
+      find('Собери фрукты для кафе.', 'apple|pear', 'cheese|carrot|bun', 'Ищи яблоко и грушу.'),
+      pairs('Найди пары напитков.', 'drink|juice|drink|juice'),
+      chain(
+        'Выполни заказ утёнка.',
+        'bun|apple|juice',
+        'bun|apple|juice',
+        'carrot',
+        'Сначала булочка, потом яблоко и сок.',
+      ),
+      postcard('Придумай своё меню.', 'bun|honey|pear|juice'),
+    ],
+  },
+  home: {
+    name: 'Прогулка после дождя',
+    intro: 'Помоги Прыгу собраться',
+    games: [
+      find(
+        'Найди сапоги и куртку.',
+        'boots|coat',
+        'cap|sandals|ball',
+        'В сапогах можно шагать по лужам. Куртка согреет.',
+      ),
+      pairs('Найди одинаковую обувь.', 'boots|shoes|sandals|sandals|boots|shoes'),
+      chain(
+        'Что надеваем на ноги сначала? А потом?',
+        'rabbit0',
+        'socks|boots',
+        'cap',
+        'Сначала носки, потом сапоги.',
+      ),
+      postcard('Что возьмём на прогулку?', 'ball|car|bear|apple'),
+    ],
+  },
+  feelings: {
+    name: 'Поня зовёт играть',
+    intro: 'Выбери, как ответить подруге',
+    games: [
+      choose('Поня зовёт тебя играть. Как ответишь?', 'friend', 'Давай вместе|Не сейчас|Я не хочу'),
+      choose(
+        'Если захочется помощи, как попросишь?',
+        'help',
+        'Покажи первый шаг|Помоги мне|Повтори, пожалуйста',
+      ),
+      choose(
+        'Что тебе хочется сказать Поне?',
+        'heart',
+        'Мне спокойно|Я радуюсь|Мне нужен перерыв|Я не хочу отвечать',
+      ),
+      postcard('Укрась открытку для друга.', 'heart|daisy|bear|star'),
+    ],
+  },
+  transport: {
+    name: 'Большая поездка Тоши',
+    intro: 'Доберись до острова по воде и по воздуху',
+    games: [
+      find(
+        'Найди кораблик и самолёт.',
+        'ship|plane',
+        'train|car|bus',
+        'У кораблика есть парус, а у самолёта крылья.',
+      ),
+      pairs('Собери пары машин.', 'bus|car|car|bus'),
+      chain(
+        'Сначала по дороге, потом по воде, затем по небу.',
+        'house|pond|bird',
+        'bus|ship|plane',
+        '',
+        'Автобус, кораблик, самолёт.',
+      ),
+      postcard('На чём поедем обратно?', 'ship|plane|train|car'),
+    ],
+  },
+  studio: {
+    name: 'Сад Искорки',
+    intro: 'Вырасти сад из форм и цветов',
+    games: [
+      find('Найди мак и ромашку.', 'poppy|daisy', 'heart|star|ball', 'Ищи два цветка по образцу.'),
+      chain(
+        'Закончи цветочную дорожку.',
+        'poppy|daisy|poppy|…|…',
+        'daisy|poppy',
+        'heart',
+        'Чередуй ромашку и мак.',
+      ),
+      pairs('Найди одинаковые цветы.', 'poppy|tulip|daisy|tulip|daisy|poppy'),
+      postcard('Посади три любимых цветка.', 'daisy|poppy|tulip'),
+    ],
+  },
+  calm: {
+    name: 'Тихая бухта Сони',
+    intro: 'Устрой отдых по-своему',
+    games: [
+      choose(
+        'В бухте можно отдохнуть. Как тебе удобнее?',
+        'rest',
+        'Я хочу сесть|Я хочу полежать|Я хочу посмотреть',
+      ),
+      choose(
+        'Хочешь, чтобы кто-то был рядом?',
+        'nearby',
+        'Мне нужен учитель|Я хочу к близким|Хочу побыть наедине с собой',
+      ),
+      choose(
+        'Что выберешь для тихого отдыха?',
+        'quiet',
+        'Я хочу рисовать|Я хочу посмотреть книгу|Я хочу отдохнуть',
+      ),
+      postcard('Выбери картинки для своей бухты.', 'ship|star|duck|daisy'),
+    ],
+  },
 }
 
 // Three linked activities per topic. Finish with a personal choice where available.
@@ -158,8 +423,20 @@ export const packs: Record<WorldId, SetInfo> = {
         'boots',
         'Сначала булочку, потом сыр.',
       ),
-      group('Найди всё, что можно выпить.', 'drink', 'juice|drink', 'cheese|ball', 'Ищи два стакана.'),
-      chain('Собери заказ слева направо.', 'pear|bun|juice', 'pear|bun|juice', 'fish', 'Начни с груши.'),
+      group(
+        'Найди всё, что можно выпить.',
+        'drink',
+        'juice|drink',
+        'cheese|ball',
+        'Ищи два стакана.',
+      ),
+      chain(
+        'Собери заказ слева направо.',
+        'pear|bun|juice',
+        'pear|bun|juice',
+        'fish',
+        'Начни с груши.',
+      ),
       make('Выбери три угощения для пикника.', 'apple|pear|bun|cheese', 3),
     ],
   },
@@ -170,7 +447,13 @@ export const packs: Record<WorldId, SetInfo> = {
     art: 'squirrel',
     games: [
       pick('Кто живёт в дупле?', 'hollow', 'squirrel', 'fish', 'Ищи пушистый хвост.'),
-      pick('Где птенец ждёт маму?', 'bird', 'nest', 'pond|bus', 'Птенец сидит в домике из веточек.'),
+      pick(
+        'Где птенец ждёт маму?',
+        'bird',
+        'nest',
+        'pond|bus',
+        'Птенец сидит в домике из веточек.',
+      ),
       memory('poppy|apple', 'honey'),
       memory('bird|nest', 'fish'),
       memory('squirrel|hollow', 'pond'),
@@ -217,7 +500,13 @@ export const packs: Record<WorldId, SetInfo> = {
       pick('Сколько груш?', 'pear|pear', '2', '1|3', 'Дотронься до каждой груши по очереди.'),
       pick('Сколько птиц?', 'bird|bird|bird', '3', '2|4', 'Считай слева направо.'),
       pick('Чего больше?', 'apple|pear|pear', 'pear', 'apple', 'Сравни одно яблоко и две груши.'),
-      pick('Сколько всего яблок?', 'apple|+|apple|apple', '3', '1|2', 'К одному яблоку добавь ещё два.'),
+      pick(
+        'Сколько всего яблок?',
+        'apple|+|apple|apple',
+        '3',
+        '1|2',
+        'К одному яблоку добавь ещё два.',
+      ),
       pick(
         'Было пять. Одно отдали. Сколько осталось?',
         '5|−|1',
@@ -225,7 +514,13 @@ export const packs: Record<WorldId, SetInfo> = {
         '3|5',
         'Назови число перед пятью.',
       ),
-      chain('Расставь числа от меньшего к большему.', '1|…|…|…', '2|3|4', '', 'После одного идёт два.'),
+      chain(
+        'Расставь числа от меньшего к большему.',
+        '1|…|…|…',
+        '2|3|4',
+        '',
+        'После одного идёт два.',
+      ),
       pick(
         'Сколько монет нужно за обе покупки?',
         'price2|+|price3',
@@ -269,7 +564,13 @@ export const packs: Record<WorldId, SetInfo> = {
         'square|triangle',
         'Группа состоит из трёх фигур.',
       ),
-      chain('Продолжи ряд ещё на два знака.', '1|2|1|2', '1|2', '3', 'После двойки вернись к единице.'),
+      chain(
+        'Продолжи ряд ещё на два знака.',
+        '1|2|1|2',
+        '1|2',
+        '3',
+        'После двойки вернись к единице.',
+      ),
       chain(
         'Повтори ряд с конца.',
         'circle|triangle|square',
@@ -310,7 +611,13 @@ export const packs: Record<WorldId, SetInfo> = {
         'cheese',
         'На карточке круглый фрукт с листиком.',
       ),
-      pick('Как попросить грушу?', 'pear', 'Я хочу грушу', 'Я хочу яблоко', 'Ищи картинку с грушей.'),
+      pick(
+        'Как попросить грушу?',
+        'pear',
+        'Я хочу грушу',
+        'Я хочу яблоко',
+        'Ищи картинку с грушей.',
+      ),
       pick('Найди сок.', 'Я хочу сок', 'juice', 'drink|bun', 'На стакане с соком есть долька.'),
       group(
         'Подай фрукты, которые попросили гости.',

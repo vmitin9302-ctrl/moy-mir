@@ -38,6 +38,9 @@ export function pose(id: GuideId, act: string, t: number, time: number, still = 
   const settle = pulse(t, 1.63, 2)
   const twitch = still ? 0 : pulse((b + 1.81) % 5.9, 3.4, 3.86)
   const breath = sin(b * 2.47)
+  const nod = pulse(t, 0.23, 0.86) - 0.48 * pulse(t, 0.86, 1.48)
+  const reply = happy || wave ? nod : hint || show ? nod * 0.53 : 0
+  const delay = sin(b * 2.47 - 0.74) * (still ? 0 : 1)
   const peek = think || act.endsWith('_left') ? -1 : act === 'look_right' || (show && !down) ? 1 : 0
   const glance = still ? 0 : 0.22 * (pulse(b % 9, 3.4, 5.2) - pulse(b % 9, 7.1, 8.5))
   const gaze = peek * hold(0, 0.23, 1.51, 1.88) + glance * (1 - p)
@@ -51,7 +54,11 @@ export function pose(id: GuideId, act: string, t: number, time: number, still = 
   const phase = t * tau * (rapid ? 1.5 : 1)
   const stride = walk ? sin(phase) * p : 0
   const sit =
-    act === 'sit' ? smooth((t - 0.09) / 1.16) : act === 'stand_up' ? 1 - smooth((t - 0.14) / 1.18) : 0
+    act === 'sit'
+      ? smooth((t - 0.09) / 1.16)
+      : act === 'stand_up'
+        ? 1 - smooth((t - 0.14) / 1.18)
+        : 0
   const compress = jump ? pulse(t, 0.04, 0.51) + 0.82 * pulse(t, 1.18, 1.63) : 0
   // A ballistic flight between the two planted poses.
   const flight = jump ? Math.max(0, 1 - ((t - 0.85) / 0.38) ** 2) : 0
@@ -61,8 +68,12 @@ export function pose(id: GuideId, act: string, t: number, time: number, still = 
   const spring = pulse(t, 0.22, 0.62) - 0.6 * pulse(t, 1.58, 1.94)
   const wiggle = salute * sin((t - 0.37) * tau * (act === 'goodbye' ? 1.55 : 1.07))
   const sway = 2.3 * sin(b * 1.71) + 4.5 * stride - 5 * salute + 6 * gaze + joy * 3 * beat
-  const wink = act === 'blink' ? pulse(t, 0.8, 1.2) : still ? 0 : pulse((b + 1.28) % 4.79, 3.94, 4.24)
+  const wink =
+    act === 'blink' ? pulse(t, 0.8, 1.2) : still ? 0 : pulse((b + 1.28) % 4.79, 3.94, 4.24)
   const rig = {
+    flick: reply + 0.22 * delay,
+    breath,
+    sparkle: still ? 0 : pulse((b + 1.1) % 7.4, 4.34, 5.16),
     lift,
     sway,
     wiggle,
@@ -111,7 +122,8 @@ export function pose(id: GuideId, act: string, t: number, time: number, still = 
     brow: think ? p : 0,
     mouth: talk
       ? p * (0.55 + 0.36 * sin(17 * t))
-      : surprised * 0.93 + p * (wave ? 0.38 : act === 'smile' ? 0.53 : happy ? 0.76 : clap ? 0.34 : 0),
+      : surprised * 0.93 +
+        p * (wave ? 0.38 : act === 'smile' ? 0.53 : happy ? 0.76 : clap ? 0.34 : 0),
     width: 1 - 0.49 * surprised,
     wag:
       0.12 * sin(b * 2.13) +
@@ -146,6 +158,63 @@ export function pose(id: GuideId, act: string, t: number, time: number, still = 
     const fold = 0.4 * clap + 0.7 * reach
     rig.left -= fold
     rig.right -= fold
+  }
+  // Anticipation, contact and recovery are sampled from the same clock as the limbs.
+  // Each silhouette has a different centre of motion. Feet stay planted for ordinary praise.
+  switch (id) {
+    case 'luchik':
+      rig.wag += 0.21 * reply + 0.05 * delay
+      rig.sway -= 4 * reply
+      rig.ear += 0.08 * reply
+      break
+    case 'tosha':
+      rig.tilt += 0.077 * reply
+      rig.bob += 9 * reply
+      rig.right += 0.28 * reply
+      break
+    case 'sonya':
+      rig.chin += 6 * reply
+      rig.tilt -= 0.11 * reply
+      rig.left += joy * 0.34 * sin(8 * t)
+      rig.right += joy * 0.34 * sin(8 * t)
+      break
+    case 'plyusha':
+      rig.sway += 8 * reply
+      rig.left -= 0.61 * joy
+      rig.chin += 4.5 * reply
+      break
+    case 'pryg':
+      rig.ear += 0.15 * reply + 0.09 * delay
+      rig.bob -= 6 * reply
+      rig.follow += 0.18 * reply
+      break
+    case 'bip':
+      rig.tilt += 0.12 * reply
+      rig.sway += 5 * reply
+      rig.left += 0.37 * reply
+      break
+    case 'murchik':
+      rig.wag -= 0.24 * reply + 0.08 * delay
+      rig.tilt -= 0.13 * reply
+      rig.left += 0.45 * joy
+      break
+    case 'shurshik':
+      rig.chin += 7 * reply
+      rig.bob += 4 * reply
+      rig.left -= 0.86 * joy
+      break
+    case 'iskorka':
+      rig.follow += 0.23 * reply
+      rig.wag += 0.14 * reply
+      rig.sway += 6 * joy * sin(6 * t)
+      rig.tilt += 0.09 * reply
+      break
+    case 'ponya':
+      rig.tilt -= 0.085 * reply
+      rig.clap += 0.86 * joy
+      rig.reach += joy * (0.74 + 0.23 * nod)
+      rig.chin += 4 * reply
+      break
   }
   return rig
 }
@@ -230,7 +299,7 @@ function paintCharacter(c: Paper, id: GuideId, rig: Pose) {
       if (panda) e(0, 2, 30, 35, wash(-30, 62, '#32233c', '#594464'), '', 0, -s * 0.46)
       if (owl) {
         e(0, 1, 35, 35, '#ffffeb', '#195360', 5)
-        e(0, 1, 34, 34, '', '#39bba9', 2.7)
+        e(0, 1, 34, 34, '', '#ffc64d', 3.4)
         l('M-26 -15Q-18 -31 -1 -30', '#ffffd7', 2.4)
       }
       const blink = a.wink,
@@ -254,14 +323,17 @@ function paintCharacter(c: Paper, id: GuideId, rig: Pose) {
           owl || cat || bot || id === 'tosha' ? '#8effde' : rabbit || panda ? '#e3bbff' : '#ffd57c'
         e(dx, dy + 0.4, 15.8, 19.7, wash(-19, 38, eyeInk, iris, iris, tint), eyeInk, 2.3)
         e(dx, dy - 2, 12.6, 15.2, glow(dx, dy - 5, 20, '#22192c', '#30203c', '#543154'))
-        e(dx, dy - 7, 11.6, 6.5, '#bed7ff25')
+        e(dx, dy - 7, 11.6, 6.5, '#bed7ff29')
+        l('M-10 11Q0 19 10 11', '#ffefb636', 2.5)
+        e(dx + 8, dy + 9, 4.7, 2, '#ffe6c458', '', 0, -0.65)
         e(dx - 5.3, dy - 8.5, 5.4, 5.4, '#fff')
-        e(dx + 5.1, dy - 3.1, 2.4, 2.4, '#fff9f1')
+        star(dx + 5.1, dy - 3.1, 3.4 + 2.6 * a.sparkle + 1.7 * joy, '#fff9f1', 4, 0.38)
         e(dx + 4.5, dy + 13, 4.8, 1.7, '#fff6ceaa', '', 0, -0.34)
         c.restore()
       }
       l(lid, eyeInk, blink > 0.91 ? 4.3 : 3.6)
       if (owl || squirrel || panda || cat) mirror(s, () => l('M18 -1q6 -1 8 -6', eyeInk, 3.5))
+      if (owl && a.sparkle > 0) star(-22, -21, a.sparkle * 8, '#fff', 4, 0.28)
       if (!owl)
         at(
           0,
@@ -280,7 +352,8 @@ function paintCharacter(c: Paper, id: GuideId, rig: Pose) {
       const h = 6 + amount * 18 - a.joy * 2
       const lip = 'M' + -half + ' 0Q0 ' + (10 - 8 * amount - 12 * a.surprised) + ' ' + half + ' 0'
       if (amount > 0.03) {
-        const d = lip + ' C' + (half - 1) + ' ' + h + ' ' + (1 - half) + ' ' + h + ' ' + -half + ' 0Z'
+        const d =
+          lip + ' C' + (half - 1) + ' ' + h + ' ' + (1 - half) + ' ' + h + ' ' + -half + ' 0Z'
         p(d, wash(0, h, '#491e37', '#9e374a'))
         c.save()
         c.clip(new Path2D(d))
@@ -323,9 +396,17 @@ function paintCharacter(c: Paper, id: GuideId, rig: Pose) {
       })
       r(-96, -86, 193, 49, 16, dark, edge, 5)
       at(-13 + a.sway, -85 + a.bob * 0.56 + 2 * bounce, a.tilt * 0.7 + 0.018 * bounce, 1, 1, () => {
-        at(79, -59, (a.right - 0.3) * 0.35 + a.wiggle * 0.16, 1, 1, () => {
-          r(-9, -78, 18, 85, 7, '#668699', '#284663', 4)
-          r(-15, -82, 30, 21, 7, '#bad9d9', '#284663', 4)
+        at(82, -59, 0.29 + (a.right - 0.3) * 0.26 + a.wiggle * 0.14, 1, 1, () => {
+          r(-9, -91, 18, 99, 7, '#668699', '#284663', 4)
+          r(-15, -92, 30, 21, 7, '#bad9d9', '#284663', 4)
+          l('M3 -49V-15', '#c8e4e6', 3)
+          at(0, -84, 0.28 * a.breath + 0.7 * a.flick + a.drive * tau * 2, 1.1, 1.1, () => {
+            for (let i = 0; i < 4; i++)
+              at(0, 0, (i * Math.PI) / 2, 1, 1, () =>
+                p('M0 0L-6 -19Q5 -25 14 -16L7 -1Z', i % 2 ? coral : '#ffde77', edge, 2),
+              )
+            e(0, 0, 6, 6, cream, edge, 2)
+          })
         })
         r(-78, -156, 149, 151, 22, wash(-154, 139, light, fur, dark), edge, 5)
         r(-65, -146, 122, 105, 22, wash(-146, 105, '#6eb9c8', '#b6edec', '#e5fff1'), edge, 4)
@@ -338,12 +419,17 @@ function paintCharacter(c: Paper, id: GuideId, rig: Pose) {
         })
         r(-88, -174, 166, 32, 15, wash(-174, 32, '#fff1a6', sun, '#f49036'), ink, 5)
         l('M-72 -164L60 -164', '#fff2b1', 5)
+        for (const s of sides) {
+          e(-6 + s * 67, -157, 4, 4, cream, '#c96b28', 1.5)
+          l('M' + (-6 + s * 44) + ' -158h15', '#ef9232', 3)
+        }
         e(-7, -156, 17, 17, teal, edge)
         star(-7, -156, 12, cream)
         r(-96, -50, 175, 58, 17, wash(-50, 58, '#acffe4', fur, dark), edge, 4)
         r(-46, -42, 79, 31, 10, dark, edge, 3)
         for (let x = -33; x <= 21; x += 11) l(`M${x} -34v15`, '#a4e6cb', 3)
         for (const s of sides) {
+          if (a.joy) e(-6 + 60 * s, -26, 27, 27, glow(-6 + 60 * s, -26, 27, '#fff4ad', '#ffe95000'))
           e(-6 + 60 * s, -26, 15, 15, sun, edge)
           e(-7 + 60 * s, -28, 10, 10, cream)
           e(-10 + 60 * s, -31, 5, 4, '#fff')
@@ -360,12 +446,16 @@ function paintCharacter(c: Paper, id: GuideId, rig: Pose) {
     return
   }
   const body = panda ? dark : bot ? '#1c9d9b' : bear ? accent : fur
-  if (fox || cat || squirrel)
-    at(-38 + a.sway * 0.44, -45 + a.bob, -0.7 * a.wag - a.follow * 0.4, 1, 1, () => {
+  if (fox || cat || squirrel) {
+    const swish = -0.7 * a.wag - a.follow * 0.4
+    const turn = cat ? swish : 0.07 + 0.21 * Math.tanh(swish * 1.9)
+    at(-36 + a.sway * 0.44, -45 + a.bob, turn, cat ? 1 : 0.9, 1, () => {
       if (cat) {
         l('M5 2 C-98 26 -102 -43 -77 -57 Q-53 -73 -53 -44', edge, 27)
         l('M5 2 C-98 26 -102 -43 -77 -57 Q-53 -73 -53 -44', fur, 20)
         l('M-81 -18l15 -6M-64 2l11 -10M-90 -39l20 2', dark, 8)
+        l('M-88 -50Q-71 -70 -59 -48', '#faebcf', 13)
+        l('M-42 0Q-62 -1 -74 -18', '#fff8fa75', 3)
       } else if (fox) {
         p(
           'M5 0Q-70 29 -104 -47Q-116 -74 -112 -112 Q-94 -91 -75 -91C-21 -86 -50 -38 5 -42Z',
@@ -375,6 +465,8 @@ function paintCharacter(c: Paper, id: GuideId, rig: Pose) {
         )
         p('M-110 -106 Q-94 -88 -76 -89 L-90 -70 -73 -67 -85 -48 -103 -48Q-114 -76 -110 -106', cream)
         l('M-88 -26Q-65 -4 -42 -5', dark, 5)
+        p('M-98 -81Q-60 -86 -45 -52L-63 -63L-57 -50Q-75 -72 -98 -81', '#ffdb8d')
+        l('M-108 -92Q-112 -73 -104 -59', '#fffef9', 4)
       } else {
         p(
           'M0 2C-103 38 -149 -62 -115 -136 C-82 -199 -16 -157 -40 -113C-60 -85 -64 -140 -74 -108Q-82 -73 -32 -54Q-12 -46 0 2',
@@ -384,8 +476,10 @@ function paintCharacter(c: Paper, id: GuideId, rig: Pose) {
         )
         l('M-15 -11C-106 1 -138 -131 -72 -149', '#ffb456', 12)
         l('M-38 -26Q-80 -43 -84 -92', dark, 7)
+        l('M-110 -130Q-87 -166 -56 -145M-102 -64Q-96 -40 -77 -30', '#fff1ae97', 6)
       }
     })
+  }
   for (const s of sides) {
     mirror(s, () => {
       const step = Math.max(0, s * a.stride)
@@ -432,55 +526,125 @@ function paintCharacter(c: Paper, id: GuideId, rig: Pose) {
       })
     })
   }
-  at(a.sway * 0.57, -86 + a.bob, a.tilt * 0.39, 1 + 0.033 * a.rise, 1 + 0.045 * a.rise, () => {
-    p('M-31 -49C-60 -21 -64 37 -32 50 Q0 60 32 50 C65 36 59 -22 31 -49Z', velvet, edge, outline)
-    if (bot) {
-      r(-32, -10, 64, 42, 12, edge, cream)
-      for (let i = -2; i <= 2; i++) {
-        const bar = 7 + 11 * cos(i * 0.9) + 6 * a.mouth * cos(i)
-        r(i * 10 - 3, 22 - bar, 6, bar, 3, i % 2 ? sun : fur)
+  at(
+    a.sway * 0.57,
+    -86 + a.bob,
+    a.tilt * 0.39,
+    1 + 0.033 * a.rise + 0.012 * a.breath,
+    1 + 0.045 * a.rise,
+    () => {
+      p('M-31 -49C-60 -21 -64 37 -32 50 Q0 60 32 50 C65 36 59 -22 31 -49Z', velvet, edge, outline)
+      l('M-39 21 Q-36 39 -16 42', '#ffefc150', 5)
+      if (bot) {
+        r(-32, -10, 64, 42, 12, edge, cream)
+        for (let i = -2; i <= 2; i++) {
+          const bar = 8 + 8 * cos(i * 0.9) + 5 * a.mouth * cos(i) + 2 * a.breath * sin(i)
+          r(i * 10 - 3, 22 - bar, 6, bar, 3, i % 2 ? sun : i ? '#69f4de' : '#ff9986')
+        }
+      } else if (bear || rabbit) {
+        r(-35, -23, 70, 59, 17, rabbit ? '#fff9ed' : '#4685ce', edge)
+        for (const s of sides) {
+          r(26 * s - 6, -40, 12, 44, 6, rabbit ? accent : '#355eae', edge, 2)
+          e(26 * s, -5, 5, 5, sun)
+        }
+        l('M-26 6V19Q-26 30 -15 30H15Q27 30 27 19V6', '#ffffff8a', 2)
+        if (rabbit) {
+          at(0, 12, 0.4 + a.follow * 0.42, 1, 1, () => {
+            l('M-1 -6L-8 -15M0 -6L3 -18M1 -6L9 -13', '#55a257', 5)
+            p('M-10 -4Q0 -9 10 -4Q8 8 0 17Q-7 11 -10 -4', '#ff9533', '#ae513a', 2)
+            l('M-7 0H0M1 6H5', '#fff6b3', 2)
+          })
+        } else {
+          p('M-17 4H17Q17 31 0 31Q-17 31 -17 4', '#285699')
+          e(0, 15, 10, 10, '#ffc858', '#fa9c37', 2)
+          for (const s of sides) e(s * 9, 11, 5, 7, cream, '', 0, 0.63 * s)
+          l('M-5 11H5M-6 17H6', edge, 3)
+        }
+      } else {
+        e(0, 5, 32, 40, cream)
+        if (owl) for (const s of [-0.5, 0.5]) l('M' + (s * 16 - 5) + ' 18q5 10 10 0', '#e9b976', 3)
+        if (owl) for (const s of [-1, 0, 1]) l(`M${s * 16 - 5} 5q5 10 10 0`, '#d6a261', 3)
+        if (hedge) {
+          l('M31 -31L-32 36', '#955039', 9)
+          at(-17, 16, -0.12 + a.flick * 0.16, 1, 1, () => {
+            r(-24, -6, 49, 36, 9, '#af653d', edge)
+            r(-26, -8, 53, 21, 6, wash(-7, 20, '#ffdd83', '#ec8b3c'), edge)
+            l('M-18 20H18', '#ffb45d', 2)
+            e(0, 11, 10, 10, cream, edge, 2)
+            p('M-5 15L4 4L1 13Z', '#d84d4d')
+            p('M-5 15L1 13L-4 18Z', teal)
+          })
+        }
       }
-    } else if (bear || rabbit) {
-      r(-35, -23, 70, 59, 17, rabbit ? '#fff9ed' : '#4685ce', edge)
-      for (const s of sides) {
-        r(26 * s - 6, -40, 12, 44, 6, rabbit ? accent : '#355eae', edge, 2)
-        e(26 * s, -5, 5, 5, sun)
+      if (fox) {
+        p(
+          'M-44 -28Q-34 5 -5 22Q14 11 37 -30Z',
+          wash(-26, 48, '#195978', '#138886', '#62d9c2'),
+          edge,
+        )
+        l('M-33 -10Q-20 6 -6 14L14 -2', '#fff3ae', 3)
+        at(24, -30, -0.28 + a.wag * 0.55 + a.follow * 0.65, 1, 1, () => {
+          p('M-10 0H10Q3 26 17 49L4 46L-6 55Q-18 28 -10 0', accent, edge)
+          l('M-10 34L9 30M-9 40L11 36', cream, 3)
+        })
+        p(
+          'M-52 -49Q0 -23 52 -48L49 -24Q0 1 -49 -26Z',
+          wash(-39, 26, '#215267', accent, '#50cfb2'),
+          edge,
+          4,
+        )
+        l('M-42 -28 Q-14 -17 8 -21', '#fff6ce8c', 2.5)
+        e(19, -23, 15, 15, wash(-38, 30, '#ffeb8d', '#dc7338'), edge, 3)
+        e(19, -23, 11, 11, accent, edge, 1.8)
+        star(19, -23, 10, sun, 8, 0.62)
+        e(18, -24, 4, 4, cream)
       }
-      p('M-16 6H16Q16 29 0 28Q-16 29 -16 6', rabbit ? accent : '#295699')
-      l('M-10 11H10', cream, 2)
-    } else {
-      e(0, 5, 32, 40, cream)
-      if (owl) for (const s of [-0.5, 0.5]) l('M' + (s * 16 - 5) + ' 18q5 10 10 0', '#e9b976', 3)
-      if (owl) for (const s of [-1, 0, 1]) l(`M${s * 16 - 5} 5q5 10 10 0`, '#d6a261', 3)
-      if (hedge) {
-        l('M31 -31L-32 36', '#955039', 9)
-        r(-43, 8, 46, 34, 10, '#ce7442', edge)
-        r(-45, 8, 50, 18, 6, '#ffae52', edge)
-        e(-21, 24, 5, 5, sun)
+      if (cat) {
+        for (const s of sides)
+          mirror(s, () => {
+            p('M0 -18L38 -46L50 -16L0 11Z', '#2a70a7', edge)
+            l('M4 -1L43 -21M10 2L43 -15', '#fff4ca', 2)
+          })
+        at(0, -6, 0.18 * a.flick, 1, 1, () => {
+          p('M0 0Q-16 15 -14 36L0 27L13 36Q10 11 0 0', coral, '#96383b')
+          e(0, 0, 9, 8, sun, edge)
+        })
       }
-    }
-    const scarf = fox || cat || panda || squirrel
-    if (scarf) {
-      at(24, -30, -0.28 + a.wag * 0.55 + a.follow * 0.65, 1, 1, () => {
-        r(-11, -6, 23, 60, 6, accent, edge)
-        l('M-8 39H8M-8 46H8', cream, 3)
-      })
-      p(
-        'M-52 -49Q0 -23 52 -48L49 -24Q0 1 -49 -26Z',
-        wash(-39, 26, '#215267', accent, '#50cfb2'),
-        edge,
-        4,
-      )
-      l('M-42 -28 Q-14 -17 8 -21', '#fff6ce8c', 2.5)
-      e(19, -23, 15, 15, wash(-38, 30, '#ffeb8d', '#dc7338'), edge, 3)
-      e(19, -23, 11, 11, accent, edge, 1.8)
-      star(19, -23, 9, sun)
-    }
-    if (owl || bear) {
-      p('M0 -22 Q-40 -44 -30 -10Q-24 3 0 -17Q34 6 32 -25Q31 -43 0 -22', owl ? accent : coral, edge)
-      e(0, -20, 10, 9, sun, edge)
-    }
-  })
+      if (squirrel || panda) {
+        const apron = panda ? '#44b8a4' : '#5672ba'
+        p(
+          'M-22 -37H22L29 1L48 36Q0 61 -48 36L-29 1Z',
+          wash(-32, 77, apron, panda ? '#80ddbb' : '#85b7e9', apron),
+          edge,
+        )
+        l('M-40 33Q0 51 40 33', cream, 3)
+        if (panda) {
+          p('M0 23Q-25 5 -13 0Q-5 -4 0 4Q8 -5 15 1Q24 8 0 23', '#ff7b92', '#b43f68', 2)
+          for (const s of sides)
+            mirror(s, () => p('M0 -21Q41 -44 36 -14Q29 1 0 -21', '#ff94a8', '#8f485d', 3))
+          e(0, -19, 9, 8, sun, edge, 2)
+        } else {
+          l('M-25 -31L-15 -6M25 -31L15 -6', '#304983', 7)
+          e(-15, -5, 4, 4, sun)
+          e(15, -5, 4, 4, sun)
+          e(1, 16, 21, 13, cream, '#714248', 2.5, -0.22)
+          for (const [i, tint] of [coral, '#faac2f', teal].entries())
+            e(-11 + 10 * i, 16 - 3 * i, 4, 4, tint)
+          e(9, 20, 3, 3, '#4887b8')
+        }
+      }
+      if (owl || bear) {
+        p(
+          'M0 -22 Q-40 -44 -30 -10Q-24 3 0 -17Q34 6 32 -25Q31 -43 0 -22',
+          owl ? accent : coral,
+          edge,
+        )
+        e(0, -20, 10, 9, sun, edge)
+        l('M-26 -20L-15 -19M26 -20L15 -19', '#fffbcca1', 2.5)
+        e(-3, -23, 4, 2.5, cream)
+      }
+    },
+  )
 
   function hand(s: number) {
     const angle = s > 0 ? a.right : a.left
@@ -516,7 +680,7 @@ function paintCharacter(c: Paper, id: GuideId, rig: Pose) {
           r(-6, -16, 14, 32, 5, accent, edge, 2)
           l('M0 -12V10', sun, 2.5)
         })
-      const turn = blend(-angle * 0.72, -2.65 + 0.52 * a.wiggle, salute)
+      const turn = blend(-angle * 0.72, -2.65 + 0.52 * a.wiggle, salute) + 0.16 * a.flick
       at(x, y, blend(turn, -1.86, hold), 1, 1, () => {
         if (owl) {
           p(
@@ -526,6 +690,7 @@ function paintCharacter(c: Paper, id: GuideId, rig: Pose) {
             3,
           )
           l('M-10 -2Q-6 9 1 2Q6 8 12 -1M-6 10Q0 17 6 10', '#f6d6f6', 2.6)
+          l('M-10 -11Q0 -16 12 -10', '#fcdfac', 4)
           return
         }
         const palm = Math.max(hold, salute, a.reach, smooth((angle - 0.65) / 0.64))
@@ -535,7 +700,14 @@ function paintCharacter(c: Paper, id: GuideId, rig: Pose) {
         const toe = 4 * palm
         p(
           'M-18 -1C-18 -25 15 -26 18 -4Q22 12 12 16Q5 ' + (23 + toe) + ' -6 18 Q-20 17 -18 -1',
-          glow(-6, -9, 30, bot ? '#fffdf1' : panda ? '#705975' : light, mitt, bot ? '#ffbf6a' : under),
+          glow(
+            -6,
+            -9,
+            30,
+            bot ? '#fffdf1' : panda ? '#705975' : light,
+            mitt,
+            bot ? '#ffbf6a' : under,
+          ),
           edge,
           3.5,
         )
@@ -545,7 +717,8 @@ function paintCharacter(c: Paper, id: GuideId, rig: Pose) {
         if (palm > 0) {
           c.globalAlpha = palm
           e(0, -3, 9, 7.5, pad, '#75364862', 1.6)
-          for (const dx of [-9, 0, 9]) e(dx, 11 - Math.abs(dx) * 0.37, 3.35, 3.5, pad, '#75364862', 1.1)
+          for (const dx of [-9, 0, 9])
+            e(dx, 11 - Math.abs(dx) * 0.37, 3.35, 3.5, pad, '#75364862', 1.1)
           e(-3, -6, 3, 1.4, '#fff9eda0')
         }
       })
@@ -554,49 +727,67 @@ function paintCharacter(c: Paper, id: GuideId, rig: Pose) {
   for (const s of sides) if (s > 0 || a.left >= -1.4) hand(s)
   at(a.sway + a.gaze * 3, -192 + a.bob + a.chin, a.tilt, 1, 1, () => {
     if (hedge) {
-      star(0, -6, 111, dark, 18, 0.865, edge)
-      e(0, -4, 90, 87, dark)
+      at(0, -6, 0.048 * a.flick, 1, 1, () => {
+        star(0, 0, 112, wash(-105, 200, '#cb7645', '#8e4634', '#602e37'), 18, 0.86, edge)
+        at(0, 0, 0.18, 1, 1, () => star(0, 0, 98, '#af5938', 18, 0.84))
+        for (let i = 0; i < 18; i++) {
+          at(0, 0, (i * tau) / 18, 1, 1, () => {
+            p('M-7 -91L0 -106L1 -99L8 -88Z', '#ffc66c99')
+            l('M-4 -83L-1 -91', '#ffcc9280', 3)
+          })
+        }
+      })
     }
     for (const s of sides)
       mirror(s, () =>
-        at(59, -41, 0.12 + a.ear + 0.4 * a.follow * s + a.twitch * (s > 0 ? 0.13 : -0.08), 1, 1, () => {
-          if (bot) {
-            r(22, 15, 25, 66, 11, sun, edge, 4)
-            r(37, 26, 16, 44, 7, accent, edge)
-          } else if (bear || panda || hedge) {
-            e(11, -14, 30, 30, panda ? dark : fur, edge, 4)
-            e(11, -13, 18, 18, panda ? '#655777' : '#ef9782')
-          } else if (rabbit) {
-            at(-19, 1, 0.14, 1, 1, () => {
-              e(0, -33, 22, 68, glow(-7, -72, 92, light, fur, shade), edge, 4)
-              e(0, -38, 12, 49, wash(-83, 79, '#f68fa3', '#ffbcab', '#ffe9c7'))
-            })
-          } else if (owl) {
-            p('M-51 9 Q-1 -7 18 -47 Q36 -3 19 37Z', dark, edge, 4)
-            l('M-11 3Q7 -2 13 -20', '#d8aedf', 5)
-          } else {
-            p(
-              'M-47 -4 Q-12 -53 19 -65 Q28 -68 30 -53Q40 10 12 44Z',
-              wash(-65, 95, light, fur, dark),
-              edge,
-              4,
-            )
-            p('M-25 -3Q-4 -36 17 -46Q25 -22 12 22Z', cat ? '#ffaba7' : cream, edge, 2.5)
-            p('M-9 -12L9 -34 14 -10Z', cat ? '#f58ba1' : '#ffb183')
-            p('M-7 -6L0 -27 4 -18 14 -29 13 -13 25 -17 17 -3Z', cream)
-            if (squirrel) p('M10 -62l-6 -19 16 13 7 -5 1 23', dark, edge)
-          }
-        }),
+        at(
+          59,
+          -41,
+          0.12 + a.ear + 0.4 * a.follow * s + a.twitch * (s > 0 ? 0.13 : -0.08),
+          1,
+          1,
+          () => {
+            if (bot) {
+              r(22, 15, 25, 66, 11, sun, edge, 4)
+              r(37, 26, 16, 44, 7, wash(26, 44, '#80eff6', '#5aa3cd', '#655098'), edge)
+              l('M44 35V50', '#fff5d8', 3)
+            } else if (bear || panda || hedge) {
+              e(11, -14, 30, 30, panda ? dark : fur, edge, 4)
+              e(11, -13, 18, 18, panda ? '#655777' : '#ef9782')
+            } else if (rabbit) {
+              at(-19, 1, 0.14 + a.flick * (s > 0 ? 0.22 : -0.17), 1, 1, () => {
+                e(0, -33, 22, 68, glow(-7, -72, 92, light, fur, shade), edge, 4)
+                e(0, -38, 12, 49, wash(-83, 79, '#f68fa3', '#ffbcab', '#ffe9c7'))
+                l('M-5 -62Q-6 -74 -2 -79', '#ffe9da', 3.4)
+              })
+            } else if (owl) {
+              p('M-51 9 Q-1 -7 18 -47 Q36 -3 19 37Z', dark, edge, 4)
+              l('M-11 3Q7 -2 13 -20', '#d8aedf', 5)
+            } else {
+              p(
+                'M-47 -4 Q-12 -53 19 -65 Q28 -68 30 -53Q40 10 12 44Z',
+                wash(-65, 95, light, fur, dark),
+                edge,
+                4,
+              )
+              p('M-25 -3Q-4 -36 17 -46Q25 -22 12 22Z', cat ? '#ffaba7' : cream, edge, 2.5)
+              p('M-9 -12L9 -34 14 -10Z', cat ? '#f58ba1' : '#ffb183')
+              p('M-7 -6L0 -27 4 -18 14 -29 13 -13 25 -17 17 -3Z', cream)
+              if (squirrel) p('M10 -62l-6 -19 16 13 7 -5 1 23', dark, edge)
+            }
+          },
+        ),
       )
     if (bot) {
-      at(0, -70, a.follow + a.tilt * -1.1, 1, 1, () => {
+      at(0, -70, a.follow + a.tilt * -1.1 + 0.32 * a.flick, 1, 1, () => {
         l('M0 0V-35', edge, 7)
-        e(0, -35, 12, 12, wash(-46, 24, '#fffaa1', sun, '#f37539'), edge, 4)
-        e(-3, -39, 4, 4, cream)
+        star(0, -35, 16 + 2 * a.joy, wash(-49, 28, '#fffca4', sun, '#f37539'), 5, 0.64, edge)
+        e(-3, -38, 4, 4, cream)
       })
       r(-94, -77, 188, 149, 41, wash(-77, 149, '#fffff7', fur, '#ffbf62'), edge, 5)
       r(-80, -55, 160, 106, 32, wash(-55, 106, '#5cbec6', '#b7f0e5', '#e2ffed'), edge, 4)
       l('M-64 -28Q-61 -44 -41 -44H12', '#ffffffa0', 5)
+      l('M47 41Q70 41 70 24', '#4aafc86e', 4)
       for (let i = -1; i <= 1; i++) r(i * 13 - 3, -68, 7, 8, 3, accent)
     } else {
       const colour = hedge ? '#ffd793' : fur
@@ -607,6 +798,12 @@ function paintCharacter(c: Paper, id: GuideId, rig: Pose) {
       p(head, glow(-25, -36, 129, light, colour, colour, shade), edge, 4.6)
       l('M-77 -30 Q-66 -59 -33 -65', '#fff7cd8c', 4)
       l('M-67 -34L-64 -40', '#fffaf18c', 3)
+      if (!owl)
+        for (const s of sides)
+          mirror(s, () => {
+            l('M69 -14L75 -20M74 -5L80 -9', '#fff3ca7a', 3.5)
+            l('M21 58Q31 60 44 53', '#fffcdf60', 3)
+          })
       if (owl)
         for (const i of [-1, 0, 1])
           at(i * 18, -60 + 5 * Math.abs(i), 0.19 * i, 1, 1, () =>
@@ -641,30 +838,81 @@ function paintCharacter(c: Paper, id: GuideId, rig: Pose) {
       } else if (bear || hedge || rabbit || panda)
         e(0, 32, 39, 32, wash(3, 65, '#fffef8', '#fff2df', bear || hedge ? '#ffc685' : '#ffeddd'))
       if (rabbit) {
-        p('M-68 -41Q-87 -58 -37 -63L43 -61Q80 -57 72 -42Q0 -52 -68 -41', accent, edge)
+        p(
+          'M-68 -41Q-87 -58 -37 -63L43 -61Q80 -57 72 -42Q0 -52 -68 -41',
+          wash(-62, 23, '#ffaf74', accent),
+          edge,
+        )
         p('M-62 -43Q-88 -33 -83 -31 Q-46 -27 54 -41Q3 -56 -62 -43', coral, edge)
+        l('M-53 -53Q-22 -58 14 -54M-66 -35L-24 -38', '#fff0b2', 3)
         star(47, -53, 11, sun)
+      }
+      if (cat) {
+        at(-6, -63, -0.16 + a.flick * 0.055, 1, 1, () => {
+          p(
+            'M-48 -3Q-81 -41 -26 -37Q16 -56 50 -31Q67 -20 44 -2Z',
+            wash(-40, 42, '#fffffa', '#fff6db', '#e7bca4'),
+            edge,
+            3.5,
+          )
+          p('M-48 -8Q-4 -18 48 -8L45 6Q-1 -3 -46 6Z', '#346da5', edge, 3)
+          l('M-38 -17Q-50 -24 -39 -28M-18 -31Q-8 -40 9 -38', '#fff', 4)
+          e(0, -12, 15, 15, '#28497b', sun, 2.8)
+          e(0, -19, 3, 3, '', cream, 2.6)
+          l('M0 -17V-4M-8 -11Q0 2 8 -11M-5 -14H5', cream, 2.6)
+        })
+      }
+      if (owl) {
+        at(-9, -65, -0.065 + 0.075 * a.flick, 1, 1, () => {
+          p('M-43 -17Q-9 -5 41 -14L38 7Q0 -6 -40 9Z', '#494084', edge)
+          p('M-81 -22L-6 -43L79 -24L0 -4Z', wash(-42, 38, '#7b71b7', '#3a3170'), '#392a65', 4)
+          l('M-1 -23L-58 -14L-63 5', sun, 3.6)
+          e(0, -23, 6, 4, sun)
+          at(-63, 4, 0.32 * a.flick - a.tilt, 1, 1, () => {
+            p('M-2 0L-11 23Q1 29 10 23L2 0Z', wash(0, 24, '#f59934', '#ffdf71'), '#87452a', 2)
+            e(0, 1, 5, 5, sun, edge, 2)
+            l('M-1 8L-3 20', cream, 2)
+          })
+        })
       }
       if (bear) {
         at(0, -60, -0.12, 1, 1, () => {
-          p('M-72 1 Q-74 -41 3 -39 Q69 -41 72 4Z', accent, edge, 4)
+          p(
+            'M-72 1 Q-74 -41 3 -39 Q69 -41 72 4Z',
+            wash(-39, 44, '#82d7ff', accent, '#255392'),
+            edge,
+            4,
+          )
           l('M3 -36Q-17 -21 -18 0M3 -36Q39 -21 36 0', '#84c8eb', 3)
           e(3, -40, 8, 6, sun, edge)
           p('M-70 3Q-43 -9 58 0Q32 17 -70 9Z', '#345897', edge, 3)
           star(1, -16, 13, sun, 5, 0.55, edge)
+          l('M-56 3Q-31 3 -6 7', '#93e2fb', 2.3)
         })
       }
       if (panda || squirrel || hedge) {
         const y = hedge ? -75 : -58
-        at(49, y, 0.37 + 0.55 * a.follow, 1, 1, () => {
+        at(49, y, 0.37 + 0.55 * a.follow + 0.19 * a.flick, 1, 1, () => {
           e(-18, -7, 20, 8, '#58a370', edge, 2, 0.28)
           e(7, -15, 9, 18, '#76b45c', edge, 2, 0.64)
           if (hedge) {
             e(-9, 1, 10, 11, coral, edge)
             e(8, 1, 10, 11, '#f24552', edge)
+            e(-12, -2, 3, 2, cream)
+            e(5, -2, 3, 2, cream)
           } else {
+            if (squirrel) {
+              l('M-16 10L-37 -17', '#713c29', 7)
+              l('M-35 -16L-45 -24', sun, 9)
+              p('M-48 -18Q-62 -19 -64 -40Q-58 -35 -49 -34Q-40 -30 -42 -24Z', '#5ccbc9', edge, 2.3)
+            }
+            if (panda) {
+              p('M-11 2L-21 29L-8 24L-3 31L4 7', '#f782a0', edge, 2.2)
+              flower(-1, 0, 23, '#d95787')
+            }
             flower(0, 0, 19, panda ? '#fa97b7' : '#fff5e0')
             flower(22, 9, 11, panda ? '#ffcd68' : '#ffb4ae')
+            e(-2, -2, 3, 2, cream)
           }
         })
       }
@@ -679,9 +927,16 @@ function paintCharacter(c: Paper, id: GuideId, rig: Pose) {
         if (owl) mirror(s, () => l('M69 -9L85 -17', teal, 5))
       }
       if (!bot) {
-        if (owl) p('M-10 21Q0 12 10 21Q6 34 0 34Q-6 34 -10 21', sun, ink, 2.6)
-        else {
-          p('M-11 21C-13 11 13 11 11 21Q0 38 -11 21', cat || rabbit ? '#da777a' : eyeInk, eyeInk, 2.5)
+        if (owl) {
+          l('M-4 2Q0 -3 4 2', '#ab6934', 3.5)
+          p('M-10 21Q0 12 10 21Q6 34 0 34Q-6 34 -10 21', sun, ink, 2.6)
+        } else {
+          p(
+            'M-11 21C-13 11 13 11 11 21Q0 38 -11 21',
+            cat || rabbit ? '#da777a' : eyeInk,
+            eyeInk,
+            2.5,
+          )
           e(-3, 18, 4, 2, '#ffffffad')
         }
       }

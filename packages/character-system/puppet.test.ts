@@ -3,6 +3,20 @@ import { guideIds } from './guideData'
 import { palmX, pose } from './puppet'
 import { sceneName, scenePose } from './vignette'
 
+it('У каждого героя свой отклик с мягким возвращением в покой', () => {
+  for (const action of ['wave', 'give_hint', 'happy']) {
+    const responses = guideIds.map((id) => {
+      const rest = pose(id, 'idle', 2, 0)
+      const end = pose(id, action, 2, 0)
+      for (const key of Object.keys(rest) as (keyof typeof rest)[])
+        expect(end[key], id + ' ' + action + ' ' + key).toBeCloseTo(rest[key], 6)
+      const { tilt, chin, ear, sway, wag, left, bob } = pose(id, action, 0.56, 0)
+      return [tilt, chin, ear, sway, wag, left, bob].map((v) => v.toFixed(3)).join(',')
+    })
+    expect(new Set(responses).size).toBe(guideIds.length)
+  }
+})
+
 it('В каждой сценке свой гость, а последовательность кадров не влияет на позу', () => {
   expect(new Set(guideIds.map(sceneName)).size).toBe(guideIds.length)
   for (const id of guideIds) {

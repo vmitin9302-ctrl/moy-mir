@@ -25,7 +25,7 @@ try {
         const c = canvas.getContext('2d')
         if (mode === 'cast') {
           c.translate(w / 2, h * 0.972)
-          const k = Math.min(w / 335, h / 360)
+          const k = Math.min(w / 343, h / (id === 'pryg' ? 377 : 355))
           c.scale(k, k)
           drawActor(c, id, pose(id, action, t, t, true))
         } else if (mode === 'islets') {

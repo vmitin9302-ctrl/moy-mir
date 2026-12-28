@@ -18,7 +18,7 @@ import { spokenLine, sentences } from '../../packages/lesson-engine/spoken.ts'
 import { composedPhrases, vocabulary } from '../../packages/contracts/communication.ts'
 
 import { airCue, copybooks, gardenCue, paperCue, watchCue } from '../../content/lessons/airWriting.ts'
-import { packs as shortGames } from '../../content/lessons/shortGames.ts'
+import { packs as shortGames, storyRoutes } from '../../content/lessons/shortGames.ts'
 
 const lines = new Map()
 function take(group, line, voice = 'dmitri') {
@@ -120,6 +120,12 @@ for (const line of ['Рыбка у звезды!', 'Готово!', 'Получ�
 for (const { models, prefix } of copybooks)
   for (const model of models) take('writing', watchCue(prefix, model))
 for (const line of [airCue, paperCue, gardenCue]) take('writing', line)
+for (const { games } of Object.values(storyRoutes)) {
+  for (const game of games) {
+    take('tales', game.prompt)
+    take('tales', game.hint)
+  }
+}
 const result = [...lines.values()]
 writeFileSync(process.argv[2], JSON.stringify(result, null, 2))
 console.log(

@@ -110,7 +110,7 @@ export default function Players(props: Props) {
         a.x = (box.left - bounds.left + box.width / 2) * ratio
         a.y = (box.bottom - bounds.top - box.height * 0.045) * ratio
         a.k =
-          Math.min(box.width / 329, box.height / (a.box.dataset.player === 'pryg' ? 387 : 351)) * ratio
+          Math.min(box.width / 343, box.height / (a.box.dataset.player === 'pryg' ? 407 : 380)) * ratio
       }
       draw(0)
     }

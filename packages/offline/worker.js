@@ -9,7 +9,7 @@ const allow = new Set(resources)
 const boot = resources.filter(
   (path) =>
     !path.endsWith('.bin') ||
-    /\/voice-(urgent|sample|cards|steps|writing|course-counting)-/.test(path),
+    /\/voice-(urgent|sample|cards|steps|writing|tales|course-counting)-/.test(path),
 )
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(current).then((cache) => cache.addAll(boot)))
