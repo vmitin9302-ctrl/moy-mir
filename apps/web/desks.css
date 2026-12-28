@@ -1,0 +1,751 @@
+/* Adult desks. Keep lesson, board and account layouts independent. */
+.mm.hub .roles .psychologist {
+  border-top: 4px solid #8dbcd6;
+}
+.mm .psychologist .icon {
+  background: #ddefed;
+  color: #21667e;
+}
+@media (min-width: 981px) {
+  .mm.hub .roles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1em;
+  }
+}
+@media (min-width: 661px) and (max-width: 980px) {
+  .mm.hub .roles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+main.mm.hub[data-desk] {
+  max-width: 1350px;
+}
+main.mm.hub[data-desk] > header {
+  padding-block: 0.6em;
+  margin-bottom: 0.85em;
+}
+main.mm.hub[data-desk] > .top {
+  gap: 0.8em;
+  padding: 0.8em 1.2em;
+  min-height: 0;
+  margin: 0;
+  justify-content: flex-start;
+  border-radius: 1.1em;
+}
+main.mm.hub[data-desk] > .top .desk-art {
+  width: 3em;
+  height: 3em;
+  flex: 0 0 3em;
+}
+main.mm.hub[data-desk] > .top h1 {
+  font-size: clamp(22px, 1.95vw, 30px);
+  margin-right: auto;
+  flex: 1;
+  min-width: 9em;
+}
+.mm .one-pupil,
+.mm .desk-menu summary,
+.mm .desk-nav button,
+.mm .desk-bar,
+.mm .desk-nav,
+.mm .desk-bar .island-entry,
+.mm .note-audience,
+.mm .lp-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  min-width: 0;
+}
+.mm .one-pupil,
+.mm .desk-menu summary {
+  font-weight: 800;
+  overflow-wrap: anywhere;
+  min-height: 46px;
+  padding: 0.45em 0.85em;
+  border-radius: 0.8em;
+}
+.mm .one-pupil,
+.mm .top .desk-menu summary {
+  background: #ffffff1f;
+}
+.mm .desk-menu {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+}
+.mm .desk-menu summary {
+  list-style: none;
+  cursor: pointer;
+}
+.mm .desk-menu summary::-webkit-details-marker {
+  display: none;
+}
+.mm .desk-menu summary:focus-visible,
+.mm .compact-files:has(:focus-visible) label {
+  outline: 3px solid #3478ca;
+  outline-offset: 2px;
+}
+.mm .desk-menu[open] summary svg:last-child,
+.mm .lp-toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.mm .desk-popup {
+  position: absolute;
+  top: calc(100% + 0.4em);
+  right: 0;
+  z-index: 12;
+  padding: 0.65em;
+  background: #fff;
+  color: var(--ink);
+  border: 1px solid var(--hair);
+  box-shadow: 0 12px 38px #102e4226;
+  border-radius: 1em;
+  max-height: min(64dvh, 35em);
+  overflow: auto;
+  width: min(19em, 90vw);
+  scrollbar-width: thin;
+}
+.mm .desk-popup label {
+  position: relative;
+}
+.mm .desk-popup label svg {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.mm .desk-popup label input {
+  padding-left: 40px;
+}
+main.mm.hub .top .pupil-results button:not([aria-pressed='true']) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  overflow-wrap: anywhere;
+  background: #fff;
+  color: var(--ink);
+  width: 100%;
+  padding: 0.5em 0.75em;
+}
+main.mm.hub .top .pupil-results button:hover:not([aria-pressed='true']) {
+  background: var(--wash);
+}
+main.mm.hub .top .pupil-tabs button {
+  padding: 0.35em 1em;
+  min-height: 44px;
+  border-radius: 0.7em;
+}
+main.mm.hub > .top .pupil-tabs .pupil-search {
+  flex: 1 0 6em;
+  width: auto;
+  color: var(--ink);
+  margin: 0;
+}
+.mm .desk-bar {
+  gap: 1em;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin: 0.5em 0 1em;
+  border-bottom: 1px solid var(--hair);
+  padding: 0.2em 0 0.7em;
+}
+.mm .desk-bar:empty {
+  border: none;
+  padding: 0;
+}
+.mm .desk-nav {
+  gap: 0.3em;
+  flex-wrap: wrap;
+}
+.mm .desk-nav button,
+.mm .desk-nav summary {
+  min-height: 45px;
+  font-size: 0.96em;
+  padding: 0.55em 0.86em;
+  background: transparent;
+  color: var(--slate);
+  border-radius: 0.8em;
+}
+.mm .desk-nav :is(button, summary):hover {
+  background: #e6eeec;
+  color: var(--ink);
+}
+.mm .desk-nav button[aria-pressed='true'],
+.mm .desk-nav .desk-menu[data-active='true'] summary {
+  background: #d7efe6;
+  color: #055b53;
+}
+.mm .desk-nav svg,
+.mm .top svg:not(.studio-mini) {
+  flex-shrink: 0;
+}
+.mm .desk-nav .desk-popup {
+  width: min(20em, 90vw);
+}
+.mm .desk-links + .desk-links {
+  border-top: 1px solid var(--hair);
+  margin-top: 0.4em;
+}
+.mm .desk-links strong {
+  display: block;
+  font-size: 0.82em;
+  color: #546b79;
+  padding: 0.65em 1em 0.25em;
+}
+.mm .desk-links button {
+  width: 100%;
+  text-align: left;
+  gap: 0.85em;
+}
+.mm .desk-bar .island-entry {
+  padding: 0 0.4em;
+  color: var(--jade);
+  background: transparent;
+  box-shadow: none;
+  font-size: 0.93em;
+}
+.mm .desk-bar .island-entry img {
+  width: 2.3em;
+  height: 2.3em;
+  object-fit: contain;
+}
+.mm .desk-bar .island-entry svg {
+  width: 1.15em;
+}
+.mm .desk-bar .island-entry:hover {
+  text-decoration: underline;
+}
+.mm .desk-bar .demo-preferences {
+  margin: 0;
+}
+.mm .desk-bar .demo-preferences[open] {
+  flex: 1 0 100%;
+  max-width: 100%;
+}
+
+main.mm.hub .desk {
+  gap: 1.2em;
+  grid-template-columns: minmax(0, 0.93fr) minmax(0, 1.07fr);
+  align-items: start;
+}
+.mm .desk-work {
+  display: grid;
+  gap: 1em;
+  grid-template-columns: minmax(0, 1fr);
+}
+.mm.hub .desk .panel {
+  padding: 1.2em;
+  border-radius: 1.2em;
+  margin: 0;
+}
+.mm.hub .desk .panel h2:first-child {
+  font-size: 1.26em;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+  margin: 0 0 0.7em;
+  min-height: 1.7em;
+}
+.mm .desk .desk-diary h2 button {
+  margin-left: auto;
+  min-height: 40px;
+  font-size: 0.75em;
+}
+.mm .desk-diary h2 {
+  flex-wrap: wrap;
+}
+.mm .diary-empty {
+  text-align: center;
+  color: var(--slate);
+  padding: 1.5em 0.5em;
+}
+.mm .diary-empty strong {
+  display: block;
+  margin: 0.5em auto;
+}
+.mm .desk-diary .diary-empty p {
+  font-size: 1em;
+  margin: 0 auto;
+  max-width: 34ch;
+}
+.mm .desk-diary .diary-search {
+  margin-bottom: 0.8em;
+}
+.mm .desk-diary .diary-search > * {
+  margin: 0;
+  padding: 0.6em 0.75em;
+  min-height: 44px;
+}
+.mm .desk-diary .diary-actions button {
+  min-height: 41px;
+  font-size: 1em;
+}
+.mm .diary-actions button:not(:first-child) {
+  color: var(--slate);
+}
+.mm .desk .lesson-picker {
+  margin: 0 0 0.7em;
+}
+.mm .lesson-picker .lp-filters:first-child {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.mm .lesson-picker .lp-filters label {
+  grid-column: auto;
+  min-width: 0;
+}
+.mm .lesson-picker .lp-filters :is(input, select) {
+  margin: 0;
+  min-height: 44px;
+}
+.mm .lp-filters + .lp-filters {
+  margin-top: 0.5em;
+}
+.mm .lp-filters .lp-toggle {
+  color: var(--jade);
+  background: #e6f4ef;
+  padding: 0.45em 0.8em;
+  min-height: 44px;
+  border-radius: 0.8em;
+  justify-content: center;
+  font-size: 0.92em;
+}
+.mm .desk .tile > div + div {
+  padding: 0.9em;
+  min-width: 0;
+}
+.mm .desk .tile .cover {
+  width: 28%;
+  min-height: 0;
+}
+.mm .desk .tile .cover svg {
+  max-height: 7.5em;
+}
+.mm .desk .tile .over {
+  font-size: 0.74em;
+  letter-spacing: 0.07em;
+}
+.mm .desk .tile strong {
+  font-size: 1.23em;
+  margin: 0.25em 0;
+}
+.mm .desk .tile b {
+  margin-top: 0.45em;
+}
+.mm .desk .tile span:not(.over) {
+  font-size: 0.88em;
+}
+.mm .assign-actions {
+  display: flex;
+  gap: 0.5em 1em;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 0.9em;
+}
+.mm .assign-actions .assign {
+  margin: 0;
+  padding: 0.7em 1em;
+  font-size: 0.96em;
+}
+.mm .assign-actions .assign-class {
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  color: var(--jade);
+  font-size: 0.92em;
+}
+.mm .assign-class[open] {
+  flex: 1 0 100%;
+}
+.mm .assign-class[open] p {
+  max-width: none;
+  font-size: 1em;
+}
+.mm .lesson-plan .task-note {
+  font-size: 0.98em;
+  line-height: 1.45;
+  max-width: none;
+  overflow-wrap: anywhere;
+}
+.mm .lesson-plan .task-note svg {
+  vertical-align: middle;
+  color: var(--jade);
+}
+.mm .lesson-plan:has(> .success:only-child) {
+  background: #e0f3eb;
+  box-shadow: none;
+}
+.mm .lesson-plan .success {
+  margin: 0;
+  padding: 0;
+  background: none;
+  color: #14584d;
+  font-size: 1em;
+}
+.mm .desk .note-audience {
+  font-size: 0.92em;
+  color: #175c54;
+  font-weight: 750;
+}
+.mm .note-audience[data-staff='true'] {
+  color: #874413;
+}
+.mm .desk .note-audience select {
+  width: auto;
+  max-width: 90%;
+  padding: 0.35em 0.6em;
+  margin: 0;
+  min-height: 41px;
+  color: inherit;
+  background: #e9f6ef;
+  border: 0;
+  font-weight: 800;
+  border-radius: 0.7em;
+}
+.mm .desk .note-audience[data-staff='true'] select {
+  background: #fff0dd;
+}
+.mm .desk .diary-note > small {
+  display: block;
+  margin-top: 0.6em;
+}
+.mm .desk .diary-note textarea {
+  display: block;
+  margin: 0.85em 0;
+  min-height: 6.5em;
+}
+.mm .note-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12em), 1fr));
+  gap: 0.6em;
+}
+.mm .note-options label {
+  font-size: 0.93em;
+}
+.mm .note-options select {
+  min-height: 44px;
+  margin: 0.25em 0 0;
+  padding: 0.48em 0.5em;
+  font-weight: 600;
+  border-radius: 0.7em;
+}
+.mm .compact-files label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  position: relative;
+  cursor: pointer;
+  min-height: 44px;
+  gap: 0.3em 0.8em;
+  font-size: 0.95em;
+  color: var(--jade);
+}
+.mm .compact-files label small {
+  font-weight: 600;
+}
+.mm .compact-files[data-selected='false'] input {
+  width: 1px;
+  height: 1px;
+  position: absolute;
+  overflow: hidden;
+  clip-path: inset(50%);
+  padding: 0;
+}
+.mm .diary-note .row {
+  border-top: 1px solid var(--hair);
+  margin-top: 0.8em;
+  padding-top: 0.75em;
+  font-size: 0.95em;
+}
+.mm .diary-note .row .primary {
+  padding: 0.65em 1em;
+}
+.mm .desk .diary-answer {
+  margin-left: 0.2em;
+}
+.mm .desk .diary-actions:empty {
+  display: none;
+}
+@media (max-width: 1100px) {
+  .mm .desk-bar {
+    gap: 0.35em;
+  }
+  .mm .desk-nav button,
+  .mm .desk-nav summary {
+    padding-inline: 0.6em;
+  }
+}
+@media (max-width: 940px) {
+  main.mm.hub .desk {
+    grid-template-columns: 100%;
+    gap: 1em;
+  }
+  .mm .desk-work {
+    display: contents;
+  }
+  .mm .desk-diary {
+    grid-column: 1;
+  }
+  .mm .desk .diary-note {
+    order: 2;
+  }
+  .mm .desk-diary .diary {
+    max-height: 63dvh;
+    overflow: auto;
+    scrollbar-width: thin;
+    padding: 0.35em;
+  }
+  .mm .desk-diary .diary-empty {
+    padding: 0.3em;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    text-align: left;
+    column-gap: 1em;
+    align-items: center;
+  }
+  .mm .desk-diary .diary-empty svg {
+    width: 4em;
+    grid-row: 1/3;
+    height: 4em;
+  }
+  .mm .desk-diary .diary-empty :is(strong, p) {
+    margin: 0;
+    max-width: none;
+  }
+}
+.mm .desk .diary article:focus {
+  outline: 2px solid #167c72;
+  outline-offset: 3px;
+  border-radius: 0.5em;
+  background: #eef9f5;
+}
+.mm .desk .active-plans,
+.mm .mailbox .mail-target {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  text-align: left;
+  color: var(--jade);
+  min-width: 0;
+}
+.mm .mailbox .mail-target {
+  padding: 0;
+  background: transparent;
+  min-height: 44px;
+}
+.mm .mailbox .mail-target:hover {
+  text-decoration: underline;
+}
+.mm .desk .active-plans {
+  padding: 0.9em 1em;
+  background: #e6f2f8;
+  border: 1px solid #c7dfe9;
+  color: #234860;
+  border-radius: 1em;
+}
+.mm .desk .active-plans small {
+  display: block;
+  font-weight: 650;
+}
+.mm .desk .active-plans svg {
+  flex-shrink: 0;
+}
+.mm .desk .active-plans svg:last-child {
+  margin-left: auto;
+}
+.mm .desk .active-plans:hover {
+  background: #d9ebf5;
+}
+.mm .sp-work > .row > h2 {
+  margin: 0.4em 0;
+}
+.mm .sp-work > .desk > div {
+  display: grid;
+  align-content: start;
+  gap: 1em;
+  grid-template-columns: minmax(0, 1fr);
+}
+.mm .sp-work > .desk {
+  margin-top: 1em;
+}
+.mm .sp-work > .support-plans {
+  margin-block: 1em;
+}
+.mm .sp-work > p {
+  max-width: none;
+  font-size: 1em;
+  margin-top: 0.35em;
+}
+@media (max-width: 740px) {
+  main.mm.hub[data-desk] > header {
+    gap: 0.4em;
+    margin-bottom: 0.5em;
+    padding-block: 0.35em;
+  }
+  main.mm.hub[data-desk] > header button {
+    font-size: 0.9em;
+    min-height: 44px;
+  }
+  main.mm.hub[data-role='teacher'][data-desk] .brand {
+    font-size: 0;
+    gap: 0;
+  }
+  main.mm.hub[data-role='teacher'][data-desk] .brand img {
+    width: 34px;
+  }
+  main.mm.hub[data-desk] > .top {
+    padding: 0.65em 0.8em;
+    gap: 0.45em 0.7em;
+  }
+  main.mm.hub[data-desk] > .top .desk-art {
+    width: 2.3em;
+    height: 2.3em;
+    flex-basis: 2.3em;
+  }
+  main.mm.hub[data-desk] > .top h1 {
+    min-width: 7em;
+    font-size: 1.26em;
+  }
+  main.mm.hub[data-desk] > .top .switch {
+    padding: 0.16em;
+    gap: 0.2em;
+  }
+  .mm .desk-bar {
+    position: relative;
+    margin: 0.45em 0 0.7em;
+    padding: 0 0 0.45em;
+  }
+  .mm .desk-bar .desk-nav {
+    flex: 1 0 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.25em;
+    position: relative;
+  }
+  .mm .desk-nav .desk-menu {
+    position: static;
+    grid-column: span 2;
+  }
+  .mm .desk-nav:has(+ .island-entry) .desk-menu {
+    grid-column: span 1;
+  }
+  .mm .desk-nav .desk-popup {
+    width: 100%;
+    max-height: 55dvh;
+  }
+  .mm .desk-nav > button,
+  .mm .desk-nav summary {
+    justify-content: center;
+    min-height: 48px;
+    font-size: 0.85em;
+    padding: 0.25em 0.1em;
+    line-height: 1.25;
+    position: relative;
+  }
+  .mm .desk-nav > button {
+    flex-direction: column;
+    gap: 0.18em;
+  }
+  .mm .desk-nav > button .unread-pill {
+    position: absolute;
+    right: 0.15em;
+    top: 0;
+  }
+  .mm .desk-bar .island-entry {
+    position: absolute;
+    right: 0;
+    bottom: 0.45rem;
+    background: none;
+    width: 32%;
+    min-height: 48px;
+    flex-direction: column;
+    justify-content: center;
+    font-size: 0.85em;
+    gap: 0;
+  }
+  .mm .desk-bar .island-entry img {
+    width: 1.7em;
+    height: 1.7em;
+  }
+  .mm .desk-bar .island-entry :is(svg, span span) {
+    display: none;
+  }
+  .mm .top .desk-menu,
+  .mm .top .pupil-tabs {
+    width: 100%;
+    justify-content: center;
+  }
+  .mm .top .desk-menu .desk-popup {
+    width: 100%;
+  }
+  .mm .top .desk-menu summary {
+    justify-content: center;
+  }
+  .mm .desk .panel {
+    padding: 0.9em;
+  }
+  .mm .desk .desk-diary h2 svg {
+    display: none;
+  }
+  .mm .desk-diary .diary-search {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.45em;
+  }
+  .mm .desk .tile .cover {
+    width: 25%;
+  }
+  .mm .desk .tile > div + div {
+    padding: 0.65em;
+  }
+  .mm .desk-diary .diary-search > * {
+    font-size: 0.92em;
+  }
+  .mm .desk .lp-filters:first-child {
+    grid-template-columns: 1fr auto;
+  }
+  .mm .desk .lp-filters .lp-toggle {
+    padding-inline: 0.6em;
+  }
+  .mm .desk .lp-toggle svg {
+    display: none;
+  }
+  .mm .desk .lesson-picker input::placeholder {
+    color: transparent;
+  }
+  .mm .desk .lesson-picker input:placeholder-shown {
+    background-image: none;
+  }
+  .mm .lesson-picker .lp-filters label:has(input:placeholder-shown)::after {
+    content: 'Поиск';
+    position: absolute;
+    left: 2.4em;
+    pointer-events: none;
+    font-size: 0.95em;
+    color: #486675;
+  }
+}
+
+.mm .desk-diary .diary-tags:empty {
+  display: none;
+}
+.mm .desk-diary article > small:first-child {
+  font-size: 0.88em;
+  font-weight: 700;
+}
+.mm .desk-diary .diary-answer {
+  background: #f6faf9;
+  padding: 0.75em 1em;
+  border-radius: 0 0.8em 0.8em 0;
+  border-top: 0;
+}
+.mm .desk .diary-answer .diary-actions button {
+  min-height: 38px;
+}
+.mm .desk-diary .diary-search {
+  gap: 0.5em;
+}
+.mm .desk-diary .diary .entry-stamp {
+  width: 1.8em;
+  height: 1.8em;
+}

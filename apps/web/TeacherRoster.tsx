@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   ArrowLeft,
+  BookOpen,
+  ChevronDown,
   CheckCircle2,
   KeyRound,
   Printer,
@@ -19,7 +21,11 @@ import {
 import fox from '../../art/paper/cast/luchik.webp'
 import './teacher-roster.css'
 
-type Props = { session: SchoolSession; expire: () => void; close: (changed: boolean) => void }
+type Props = {
+  session: SchoolSession
+  expire: () => void
+  close: (changed: boolean, child?: number) => void
+}
 type Family = { id: number; children: string[]; login?: string }
 type Ticket = NonNullable<Roster['credentials']> & { recipient: string }
 type Action =
@@ -347,6 +353,15 @@ function RosterDesk({ session, expire, close }: Props) {
     void load({ op: 'add', name: name.trim(), className, family: family?.id })
   }
 
+  async function leave(child?: number) {
+    if (leaving) return
+    setLeaving(true)
+    try {
+      await close(changed.current, child)
+    } finally {
+      setLeaving(false)
+    }
+  }
   if (ticket)
     return <FamilyCard school={profile.school} ticket={ticket} close={() => setTicket(undefined)} />
   return (
@@ -361,14 +376,7 @@ function RosterDesk({ session, expire, close }: Props) {
           type="button"
           className="back"
           disabled={leaving || (loading && !!roster)}
-          onClick={async () => {
-            setLeaving(true)
-            try {
-              await close(changed.current)
-            } finally {
-              setLeaving(false)
-            }
-          }}
+          onClick={() => void leave()}
         >
           <ArrowLeft size={21} aria-hidden />В кабинет
         </button>
@@ -497,25 +505,38 @@ function RosterDesk({ session, expire, close }: Props) {
                       const family = pupil.family === undefined ? undefined : families.get(pupil.family)
                       return (
                         <li key={pupil.child}>
-                          <span className="roster-grade">{classes.get(pupil.classId)}</span>
-                          <div>
-                            <strong>{pupil.name}</strong>
-                            {pupil.login && <small>Логин семьи · {pupil.login}</small>}
-                          </div>
-                          {family && (
-                            <button
-                              type="button"
-                              disabled={pending}
-                              onClick={() => {
-                                setError('')
-                                setMessage('')
-                                setConfirmation(family)
-                              }}
-                            >
-                              <KeyRound size={18} aria-hidden />
-                              Выдать новый пароль
-                            </button>
-                          )}
+                          <details name="roster-pupil">
+                            <summary>
+                              <span className="roster-grade">{classes.get(pupil.classId)}</span>
+                              <strong>{pupil.name}</strong>
+                              <ChevronDown size={18} aria-hidden />
+                            </summary>
+                            <div className="roster-options">
+                              {pupil.login && <small>Логин семьи · {pupil.login}</small>}
+                              <button
+                                type="button"
+                                disabled={pending}
+                                onClick={() => void leave(pupil.child)}
+                              >
+                                <BookOpen size={18} aria-hidden />
+                                Открыть дневник
+                              </button>
+                              {family && (
+                                <button
+                                  type="button"
+                                  disabled={pending}
+                                  onClick={() => {
+                                    setError('')
+                                    setMessage('')
+                                    setConfirmation(family)
+                                  }}
+                                >
+                                  <KeyRound size={18} aria-hidden />
+                                  Выдать новый пароль
+                                </button>
+                              )}
+                            </div>
+                          </details>
                         </li>
                       )
                     })}

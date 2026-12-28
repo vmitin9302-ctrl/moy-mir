@@ -25,7 +25,13 @@ function validate(input: HTMLInputElement) {
   return input.reportValidity()
 }
 
-export function AttachmentPicker({ disabled }: { disabled: boolean }) {
+export function AttachmentPicker({
+  disabled,
+  compact = false,
+}: {
+  disabled: boolean
+  compact?: boolean
+}) {
   const [selected, setSelected] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   useEffect(() => {
@@ -39,15 +45,19 @@ export function AttachmentPicker({ disabled }: { disabled: boolean }) {
     return () => form?.removeEventListener('reset', reset)
   }, [])
   return (
-    <div className="mm-files">
+    <div className={compact ? 'mm-files compact-files' : 'mm-files'} data-selected={selected}>
       <label>
         <span>
           <Paperclip size={17} /> Прикрепить материалы
         </span>
-        <small>
-          До двух файлов по 512 КБ. TXT в UTF-8 или PNG и JPG до 8 Мп. Изображения уменьшаются до 1800
-          пикселей по длинной стороне.
-        </small>
+        {compact && !selected ? (
+          <small>PNG, JPG или TXT · до 2 файлов по 512 КБ</small>
+        ) : (
+          <small>
+            До двух файлов по 512 КБ. TXT в UTF-8 или PNG и JPG до 8 Мп. Изображения уменьшаются до 1800
+            пикселей по длинной стороне.
+          </small>
+        )}
         <input
           ref={inputRef}
           type="file"

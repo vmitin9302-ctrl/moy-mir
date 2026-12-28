@@ -112,6 +112,7 @@ test('Личная запись не подменяет одноимённую �
   const click = (name: string) => button(page, name).click()
   const input = page.getByLabel('Фраза карточки')
   await enterSchool(page, teacher)
+  await click('Ещё')
   await click('Личные карточки')
   await click('Записать голос')
   await expect(page.locator('body')).toHaveAttribute('data-permission', 'waiting')

@@ -122,7 +122,7 @@ for (const [id, choice, title, actions, extra] of [
     }
     await page.goto('/')
     await page.getByRole('button', { name: /^Учитель/ }).click()
-    await click(choice)
+    await click('Все уроки', choice)
     await page.getByText('Открыть урок').click()
     await click('Начать урок')
     await expect(page.getByRole('button', { name: actions[0], exact: true })).toBeVisible()

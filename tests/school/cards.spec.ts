@@ -39,7 +39,7 @@ test('Фото и запись с синтетического микрофон�
   })
   await page.goto('/school')
   await enter(teacher)
-  await click('Личные карточки')
+  await click('Ещё', 'Личные карточки')
   await label('Фраза карточки').fill('Хочу на прогулку')
   await label('Выбрать фотографию').setInputFiles({
     name: 'sun.png',
@@ -66,7 +66,7 @@ test('Фото и запись с синтетического микрофон�
   await click('Сохранить карточку')
   await expect(page.locator('.saved-card')).toContainText('Хочу на прогулку')
   await page.reload()
-  await click('Личные карточки')
+  await click('Ещё', 'Личные карточки')
   await expect(page.locator('.saved-card')).toContainText('Хочу на прогулку')
   await click('Илья')
   await expect(page.locator('.card-editor h3')).toContainText('0 из 12')

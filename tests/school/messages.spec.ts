@@ -26,7 +26,7 @@ test('личная переписка, уведомления и выполне�
   }
   await page.goto('/school')
   await enter(teacher)
-  await click('Животные', 'Назначить на дом')
+  await click('Все уроки', 'Животные', 'Назначить на дом')
   await expect(page.locator('article')).toContainText('Кто где живёт?')
   await inbox()
   await send('Обсудите с ребёнком, где живёт белка.')

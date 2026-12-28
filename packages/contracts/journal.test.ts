@@ -12,3 +12,20 @@ it('разделяет пространства, проверяет роли и 
   expect(db.read('a')[0].kind).toBe('result')
   db.close()
 })
+
+it('ответы в тренировке привязаны к записи того же ребёнка и пространства', () => {
+  const db = journal(':memory:')
+  try {
+    db.add('demo', { child: 1, role: 'psychologist', kind: 'tip', body: 'Как настроение?' })
+    const reply = { child: 1, role: 'parent', kind: 'reply', body: 'Хорошее', replyTo: 1 } as const
+    expect(() => db.add('other', reply)).toThrow()
+    expect(() => db.add('demo', { ...reply, child: 0 })).toThrow()
+    expect(() => db.add('demo', { ...reply, kind: 'tip', role: 'expert' })).toThrow()
+    expect(() => db.add('demo', { ...reply, role: 'teacher', replyTo: undefined })).toThrow()
+    db.add('demo', reply)
+    db.add('demo', { ...reply, role: 'expert', replyTo: 2 })
+    expect(db.read('demo').map((e) => e.replyTo)).toEqual([2, 1, null])
+  } finally {
+    db.close()
+  }
+})

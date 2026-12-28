@@ -36,15 +36,16 @@ import {
   Clock,
   CheckCircle,
   House,
-  Send,
-  NotebookPen,
+  HeartHandshake,
   ChevronRight,
 } from 'lucide-react'
 import '@fontsource-variable/nunito'
 import './style.css'
 import './pilot-ui.css'
 import { School, type SchoolActions } from './School'
-import { Diary, categoryOptions } from './Diary'
+import { Diary } from './Diary'
+import { DeskNavigation, PupilPicker } from './DeskNavigation'
+import { DiaryNote, type NoteDraft } from './DiaryNote'
 import {
   roles,
   children,
@@ -53,14 +54,14 @@ import {
   type Role,
   type Kind,
   type DiaryOptions,
-  type Category,
 } from '../../packages/contracts'
-import { AttachmentPicker, readAttachments } from './Attachments'
+import { readAttachments } from './Attachments'
 const Classbook = lazy(() => import('./Classbook'))
 const Analytics = lazy(() => import('./Analytics'))
 const Schedule = lazy(() => import('./Schedule'))
 const Routes = lazy(() => import('./Routes'))
 const SpecialistDesk = lazy(() => import('./SpecialistDesk'))
+const ActivePlans = lazy(() => import('./SpecialistDesk').then((m) => ({ default: m.ActivePlans })))
 const Specialist = lazy(() => import('./Specialist'))
 const TeacherRoster = lazy(() => import('./TeacherRoster'))
 const Admin = lazy(() => import('./Admin'))
@@ -68,14 +69,16 @@ const Lesson = lazy(() => import('../../packages/lesson-engine/Lesson'))
 import { library } from '../../content/lessons/library'
 import { Bell, X } from 'lucide-react'
 import './library.css'
-import { WelcomeArt, SectionGlyph, LessonMini, DeskArt } from './Studio'
+import { WelcomeArt, LessonMini, DeskArt } from './Studio'
 const MoreLessons = lazy(() => import('../../packages/lesson-engine/MoreLessons'))
 const Messages = lazy(() => import('./Messages'))
 const PilotLesson = lazy(() => import('../../packages/lesson-engine/PilotLesson'))
+import './desks.css'
 const profiles = [
   { id: 'teacher', Icon: Presentation, copy: 'Провести урок и назначить задание' },
   { id: 'parent', Icon: Heart, copy: 'Посмотреть дневник и заниматься дома' },
-  { id: 'expert', Icon: Sprout, copy: 'Изучить результаты и дать рекомендации' },
+  { id: 'expert', Icon: Sprout, copy: 'Подобрать упражнение и подсказать, как помочь' },
+  { id: 'psychologist', Icon: HeartHandshake, copy: 'Обсудить общение и самочувствие ребёнка' },
 ] as const
 const templates = {
   tutor: 'Предложите выбрать, какое дело выполнить самостоятельно, а какое вместе.',
@@ -96,13 +99,6 @@ function Brand() {
     </strong>
   )
 }
-type NoteDraft = {
-  text: string
-  help: string
-  category: Category
-  visibility: 'staff' | 'family'
-  needsFile?: boolean
-}
 type GroupLesson = { expectedClass: string; expectedChildren: number[]; body: string }
 function App({
   session,
@@ -121,8 +117,6 @@ function App({
   const changedDraft = useRef(false)
   const discardDraft = () =>
     !changedDraft.current || confirm('Перейти в другой раздел без сохранения урока?')
-  const [pupilQuery, findPupil] = useState('')
-  const [selectedClass, filterClass] = useState('')
   const [tab, setTab] = useState('Дневник')
   const pupils = profile
     ? profile.pupils
@@ -130,7 +124,6 @@ function App({
   const [role, setRole] = useState<Role | undefined>(profile?.role)
   const teacher = role === 'teacher',
     home = role === 'parent'
-  const classes = [...new Set(pupils.map((p) => p.className))]
   const [custom, setCustom] = useState<Created>()
   const [conflict, stale] = useState<false | 'note' | 'task' | 'profile' | 'group'>(false)
   const [group, setGroup] = useState<GroupLesson>()
@@ -157,7 +150,7 @@ function App({
   const [notes, setNotes] = useState<Record<number, NoteDraft>>({})
   const blank: NoteDraft = {
     text: '',
-    help: 'Самостоятельно',
+    help: '',
     category: teacher ? 'study' : home ? 'home' : 'advice',
     visibility: 'family',
     needsFile: false,
@@ -168,7 +161,16 @@ function App({
   function editNote(patch: Partial<NoteDraft>) {
     setNotes((prev) => ({ ...prev, [child]: { ...(prev[child] ?? blank), ...patch } }))
   }
-  const write = (value: string) => editNote({ text: value })
+  const [focusEntry, focusNotice] = useState<number>()
+  const [planRevision, refreshPlans] = useState(0)
+  function openSection(name: string, entry?: number) {
+    if (tab === name || busy || !discardDraft()) return
+    detachFiles()
+    fileWarning(false)
+    setTab(name)
+    focusNotice(entry)
+    if (name === 'Дневник') void sync()
+  }
   function detachFiles() {
     const input = noteForm.current?.elements.namedItem('materials')
     if (input instanceof HTMLInputElement && input.files?.length) editNote({ needsFile: true })
@@ -226,6 +228,7 @@ function App({
       setCustom(undefined)
     }
     pick(next)
+    focusNotice(undefined)
     finish(false)
   }
   useEffect(() => {
@@ -371,8 +374,7 @@ function App({
       if (outdated) {
         finish(false)
         stale(groupRejected ? 'group' : 'task')
-        filterClass('')
-        findPupil('')
+
         setAttempt(undefined)
         setGate('')
         show('desk')
@@ -535,8 +537,8 @@ function App({
   const islandProfile = session ? preferenceId : 'demo-island'
   const cardProfile = island ? preferencesStorageKey(home, islandProfile) : storage
   if (managing && teacher && session && endSession && refresh && screen === 'desk') {
-    const dismiss = async (changed: boolean) => {
-      if (changed || refreshFailed) {
+    const dismiss = async (changed: boolean, target?: number) => {
+      if (target !== undefined || changed || refreshFailed) {
         try {
           const response = await fetch('/api/session', { cache: 'no-store' })
           if ([401, 403].includes(response.status)) return endSession(session.context)
@@ -544,13 +546,14 @@ function App({
           const next: SchoolSession = await response.json()
           if (next.context !== session.context || next.profile.role !== 'teacher')
             return endSession(session.context)
-          const fresh = next.profile.pupils.find((p) => !profile?.children.includes(p.child))
-          if (fresh) {
-            filterClass('')
-            findPupil('')
-            selectPupil(fresh.child)
+          const fresh = next.profile.pupils.find((p) =>
+            target !== undefined ? p.child === target : !profile?.children.includes(p.child),
+          )
+          if (fresh || !next.profile.children.includes(child)) {
+            selectPupil(fresh?.child ?? next.profile.pupils[0]?.child ?? 0)
             setTab('Дневник')
           }
+          if (target !== undefined && !fresh) stale('profile')
           refresh(next)
           showRetry(false)
           setEntries([])
@@ -695,8 +698,7 @@ function App({
                 setCustom(undefined)
                 choose('harvest')
                 setTab('Дневник')
-                filterClass('')
-                findPupil('')
+
                 pick(resumed.pupils[0]?.child ?? 0)
                 show('desk')
                 stale('profile')
@@ -718,7 +720,7 @@ function App({
                 ))
               )
                 return
-              if (done && teacher && !group && !text.trim()) write(sample)
+              if (done && teacher && !group && !text.trim()) editNote({ text: sample })
               show('desk')
             } catch {
               if (!controller.signal.aborted) fail(true)
@@ -779,7 +781,7 @@ function App({
           onClick={async () => {
             if (done) {
               if (!(await sync('school', title))) return
-              if (!text.trim()) write(sample)
+              if (!text.trim()) editNote({ text: sample })
             }
             show('desk')
           }}
@@ -820,7 +822,12 @@ function App({
       </main>
     )
   return (
-    <main className="mm hub" data-role={role ?? 'start'} data-tab={tab}>
+    <main
+      className="mm hub"
+      data-role={role ?? 'start'}
+      data-tab={tab}
+      data-desk={(role && screen === 'desk') || undefined}
+    >
       <header>
         <Brand />
         <span className="badge">{profile ? profile.school : training ? 'Тренировка' : 'Деморежим'}</span>
@@ -840,7 +847,10 @@ function App({
             className="back teacher-class"
             disabled={busy}
             onClick={() => {
-              if (discardDraft()) manageClass(true)
+              if (discardDraft()) {
+                detachFiles()
+                manageClass(true)
+              }
             }}
           >
             Мой класс
@@ -851,7 +861,10 @@ function App({
             className="back school-account"
             disabled={busy}
             onClick={() => {
-              if (discardDraft()) account()
+              if (discardDraft()) {
+                detachFiles()
+                account()
+              }
             }}
           >
             Аккаунт
@@ -1018,161 +1031,67 @@ function App({
                         ? 'Кабинет психолога'
                         : 'Кабинет дефектолога'}
             </h1>
-            <div className="switch">
-              {profile && !home && classes.length > 1 && (
-                <select
-                  aria-label="Выбрать класс"
-                  className="pupil-search"
-                  value={selectedClass}
-                  disabled={busy}
-                  onChange={(e) => {
-                    const name = e.target.value
-                    filterClass(name)
-                    findPupil('')
-                    if (name && selected?.className !== name) {
-                      const first = pupils.find((p) => p.className === name)
-                      if (first) selectPupil(first.child)
-                    }
-                  }}
-                >
-                  <option value="">Все классы</option>
-                  {classes.map((name) => (
-                    <option key={name}>{name}</option>
-                  ))}
-                </select>
-              )}
-              {pupils.length > 4 && (
-                <input
-                  type="search"
-                  className="pupil-search"
-                  aria-label="Поиск по ученику или классу"
-                  placeholder="Ученик или класс"
-                  value={pupilQuery}
-                  onChange={(e) => findPupil(e.target.value)}
-                />
-              )}
-              {pupils
-                .filter((p) => !selectedClass || p.className === selectedClass)
-                .filter(
-                  (p) =>
-                    p.child === child ||
-                    [p.name, p.className]
-                      .join(' ')
-                      .toLowerCase()
-                      .includes(pupilQuery.trim().toLowerCase()),
-                )
-                .map(({ name, className, child: i }) => (
-                  <button
-                    key={i}
-                    aria-label={name}
-                    aria-description={className ? 'Класс ' + className : undefined}
-                    disabled={busy}
-                    aria-pressed={i === child}
-                    onClick={() => selectPupil(i)}
-                  >
-                    {name}
-                    {className && <small>{className}</small>}
-                  </button>
-                ))}
-            </div>
-          </div>
-          {session && selected && (teacher || home) && (
-            <button className="island-entry" disabled={busy} onClick={() => startLesson(true)}>
-              <img src={foxPicture} alt="" />
-              Остров приключений
-              <ArrowRight />
-            </button>
-          )}
-          {!session && selected && (teacher || home) && (
-            <details className="demo-preferences">
-              <summary>Настройки ребёнка</summary>
-              <Learning key={storage} pupil={selected} storage={storage} />
-            </details>
-          )}
-          {!session && selected && (teacher || home) && (
-            <details className="demo-preferences">
-              <summary>Личные карточки</summary>
-              <Suspense fallback="Открываем карточки…">
-                <CardEditor
-                  storage={storage}
-                  key={storage}
-                  pupil={selected}
-                  demo={demoCards[storage] ?? []}
-                  saveDemo={(items) => storeDemo((old) => ({ ...old, [storage]: items }))}
-                />
-              </Suspense>
-            </details>
-          )}
-          <div className={session && selected ? 'hub-grid' : 'demo-grid'}>
-            {selected && session && (
-              <nav className="switch sections" aria-label="Разделы ученика">
-                {[
-                  'Дневник',
-                  ...(teacher ? ['Конструктор', 'Библиотека школы'] : []),
-                  ...(teacher || home ? ['Настройки ребёнка', 'Личные карточки', 'Упражнения'] : []),
-                  'Расписание',
-                  'Журнал',
-                  'Аналитика',
-                  'Сообщения',
-                  'Индивидуальный маршрут',
-                  ...(!teacher && !home ? ['Практика'] : []),
-                ].map((name) => (
-                  <button
-                    key={name}
-                    disabled={busy}
-                    aria-pressed={tab === name}
-                    onClick={() => {
-                      if (tab !== name) {
-                        if (!discardDraft()) return
-                        if (text && !confirm('Перейти в другой раздел и удалить черновик записи?'))
-                          return
-                        editNote(blank)
-                        setTab(name)
-                      }
-                    }}
-                  >
-                    <SectionGlyph name={name} />
-                    {name}
-                    {name === 'Сообщения' && unread > 0 && (
-                      <span className="unread-pill" aria-label={'Непрочитано ' + unread}>
-                        {unread}
-                      </span>
-                    )}
-                  </button>
-                ))}
-              </nav>
+            {selected && (
+              <PupilPicker
+                family={home}
+                pupils={pupils}
+                pupil={selected}
+                busy={busy}
+                select={selectPupil}
+              />
             )}
-            <div className="hub-page" aria-busy={busy}>
-              {session && selected && (
-                <div className="hub-trail">
-                  <span>
-                    <SectionGlyph name={tab} />
-                    {tab}
-                  </span>
-                  <span>
-                    {selected.name} · {selected.className}
-                  </span>
-                  <time>
-                    {new Date().toLocaleDateString('ru-RU', {
-                      weekday: 'long',
-                      day: 'numeric',
-                      month: 'long',
-                    })}
-                  </time>
-                </div>
+          </div>
+          <div className="desk-shell">
+            <div className="desk-bar">
+              {selected && session && (
+                <DeskNavigation
+                  role={role}
+                  tab={tab}
+                  busy={busy}
+                  unread={unread}
+                  onSelect={openSection}
+                />
               )}
+              {session && selected && (teacher || home) && (
+                <button
+                  className="island-entry"
+                  aria-label="Остров приключений"
+                  disabled={busy}
+                  onClick={() => startLesson(true)}
+                >
+                  <img src={foxPicture} alt="" />
+                  <span>
+                    Остров<span> приключений</span>
+                  </span>
+                  <ArrowRight />
+                </button>
+              )}
+              {!session && selected && (teacher || home) && (
+                <details className="demo-preferences">
+                  <summary>Настройки ребёнка</summary>
+                  <Learning key={storage} pupil={selected} storage={storage} />
+                </details>
+              )}
+              {!session && selected && (teacher || home) && (
+                <details className="demo-preferences">
+                  <summary>Личные карточки</summary>
+                  <Suspense fallback="Открываем карточки…">
+                    <CardEditor
+                      storage={storage}
+                      key={storage}
+                      pupil={selected}
+                      demo={demoCards[storage] ?? []}
+                      saveDemo={(items) => storeDemo((old) => ({ ...old, [storage]: items }))}
+                    />
+                  </Suspense>
+                </details>
+              )}
+            </div>
+            <div className="hub-page" aria-busy={busy}>
               {selected && session && announce && unread > 0 && tab !== 'Сообщения' && (
                 <div className="notice-banner" role="status">
                   <Bell aria-hidden /> <span>Есть обновления · Непрочитано {unread}</span>
-                  <button
-                    disabled={busy}
-                    onClick={() => {
-                      if (!discardDraft()) return
-                      if (text && !confirm('Открыть сообщения и удалить черновик записи?')) return
-                      editNote(blank)
-                      setTab('Сообщения')
-                    }}
-                  >
+                  <button disabled={busy} onClick={() => openSection('Сообщения')}>
                     Открыть сообщения
                   </button>
                   <button aria-label="Скрыть уведомление" onClick={() => showAlert(false)}>
@@ -1224,6 +1143,7 @@ function App({
                       pupil={selected}
                       expire={expire}
                       onUnread={countUnread}
+                      openSection={openSection}
                     />
                   ) : tab === 'Журнал' ? (
                     <Classbook
@@ -1253,8 +1173,13 @@ function App({
                       pupil={selected}
                       expire={expire}
                       recommend={(value) => {
-                        write(value)
-                        setTab('Дневник')
+                        if (
+                          (text || note.needsFile) &&
+                          !confirm('Заменить черновик этого ученика рекомендацией для семьи?')
+                        )
+                          return
+                        editNote({ ...blank, text: value, category: 'advice', visibility: 'family' })
+                        openSection('Дневник')
                       }}
                     />
                   ) : (
@@ -1274,7 +1199,7 @@ function App({
                     : 'Попросите учителя проверить доступ к дневнику.'}
                 </p>
               )}
-              {selected && done && (
+              {selected && done && tab === 'Дневник' && (
                 <p className="success" role="status">
                   <CheckCircle />{' '}
                   {home
@@ -1286,118 +1211,148 @@ function App({
               )}
               {selected && tab === 'Дневник' && (
                 <section className="desk">
-                  <div>
-                    {(teacher || (home && open)) && (
-                      <>
-                        <h2>{teacher ? 'Библиотека уроков' : 'Занятие дома'}</h2>
-                        {teacher && (
-                          <LessonPicker
-                            selected={lesson.id}
-                            disabled={busy}
-                            onSelect={(id) => {
-                              stale(false)
-                              setClassNotice('')
-                              choose(id)
-                              finish(false)
-                            }}
-                          />
+                  <div className="desk-work">
+                    {(teacher || home) && (
+                      <div className="lesson-plan panel">
+                        {(teacher || (home && open)) && (
+                          <>
+                            <h2>{teacher ? 'Урок для занятия' : 'Занятие дома'}</h2>
+                            {teacher && (
+                              <LessonPicker
+                                selected={lesson.id}
+                                disabled={busy}
+                                onSelect={(id) => {
+                                  stale(false)
+                                  setClassNotice('')
+                                  choose(id)
+                                  finish(false)
+                                }}
+                              />
+                            )}
+                            <button
+                              className="tile"
+                              disabled={busy}
+                              onClick={() => {
+                                if (material) setCustom(material)
+                                choose(lesson.id)
+                                setAttempt(last?.id)
+                                if (teacher) {
+                                  detachFiles()
+                                  show('detail')
+                                } else void startLesson()
+                              }}
+                            >
+                              <div className={'cover lesson-' + lesson.id}>
+                                <LessonMini id={lesson.id} />
+                              </div>
+                              <div>
+                                <span className="over">
+                                  {lesson.world}
+                                  {lesson.draft && ' · Черновик'}
+                                </span>
+                                <strong>{title}</strong>
+                                <span>
+                                  <Clock size={17} />
+                                  {material
+                                    ? 'Заданий · ' + material.scenes.length
+                                    : teacher && lesson.id === 'harvest'
+                                      ? '10–15 минут'
+                                      : '5–7 минут'}
+                                </span>
+                                <b>
+                                  {teacher ? 'Открыть урок' : 'Начать дома'} <ChevronRight />
+                                </b>
+                              </div>
+                            </button>
+                          </>
                         )}
-                        <button
-                          className="tile"
+                        {home &&
+                          open &&
+                          last.body !== title &&
+                          last.body !== title + ' · 5–7 минут' &&
+                          last.body !== title + ' · Заданий ' + material?.scenes.length && (
+                            <p className="task-note">
+                              <strong>От учителя</strong> · {last.body}
+                            </p>
+                          )}
+                        {teacher && open && (
+                          <p className="task-note" role="status">
+                            <House size={18} /> {classNotice || 'Задание назначено'} · {last.body}
+                          </p>
+                        )}
+                        {teacher && !open && (
+                          <div className="assign-actions">
+                            <button
+                              disabled={busy || error}
+                              className="primary assign"
+                              onClick={() =>
+                                sync(
+                                  'task',
+                                  title +
+                                    (material ? ' · Заданий ' + material.scenes.length : ' · 5–7 минут'),
+                                )
+                              }
+                            >
+                              <House />
+                              Назначить на дом
+                            </button>
+                            {session && selected && (
+                              <details className="assign-class" key={child + '-' + lesson.id}>
+                                <summary>Назначить классу · {selected.className}</summary>
+                                <p>
+                                  Урок «{title}» получат все активные ученики класса. Если хотя бы у
+                                  одного уже есть задание или нет доступа, дневники останутся без
+                                  изменений.
+                                </p>
+                                <button
+                                  type="button"
+                                  className="primary"
+                                  disabled={busy || open || error}
+                                  onClick={async () => {
+                                    if (
+                                      await sync('task', title, session, {
+                                        classTask: true,
+                                        expectedClass: selected.className,
+                                        expectedChildren: roster.map((p) => p.child),
+                                      })
+                                    )
+                                      setClassNotice('Задание назначено классу ' + selected.className)
+                                  }}
+                                >
+                                  Подтвердить назначение всему классу
+                                </button>
+                                {classNotice && <p role="status">{classNotice}</p>}
+                              </details>
+                            )}
+                          </div>
+                        )}
+                        {home && !open && (
+                          <p className="success">
+                            {last?.cancelled
+                              ? 'Задание отменено учителем'
+                              : last
+                                ? 'Все задания выполнены'
+                                : 'Пока нет домашних заданий'}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                    {session && profile && expire && (
+                      <Suspense fallback={null}>
+                        <ActivePlans
+                          key={child + '-' + planRevision}
+                          session={{ ...session, profile }}
+                          pupil={selected}
+                          expire={expire}
                           disabled={busy}
-                          onClick={() => {
-                            if (material) setCustom(material)
-                            choose(lesson.id)
-                            setAttempt(last?.id)
-                            if (teacher) {
-                              detachFiles()
-                              show('detail')
-                            } else void startLesson()
-                          }}
-                        >
-                          <div className={'cover lesson-' + lesson.id}>
-                            <LessonMini id={lesson.id} />
-                          </div>
-                          <div>
-                            <span className="over">
-                              {lesson.world}
-                              {lesson.draft && ' · Черновик'}
-                            </span>
-                            <strong>{title}</strong>
-                            <span>
-                              <Clock size={17} />
-                              {material
-                                ? 'Заданий · ' + material.scenes.length
-                                : teacher && lesson.id === 'harvest'
-                                  ? '10–15 минут'
-                                  : '5–7 минут'}
-                            </span>
-                            <b>
-                              {teacher ? 'Открыть урок' : 'Начать дома'} <ChevronRight />
-                            </b>
-                          </div>
-                        </button>
-                      </>
+                          openSection={openSection}
+                        />
+                      </Suspense>
                     )}
-                    {teacher && (
-                      <button
-                        disabled={busy || open || error}
-                        className="primary assign"
-                        onClick={() =>
-                          sync(
-                            'task',
-                            title + (material ? ' · Заданий ' + material.scenes.length : ' · 5–7 минут'),
-                          )
-                        }
-                      >
-                        <House />
-                        {open ? 'Задание назначено' : 'Назначить на дом'}
-                      </button>
-                    )}
-                    {teacher && session && selected && (
-                      <details className="assign-class" key={child + '-' + lesson.id}>
-                        <summary>Назначить классу · {selected.className}</summary>
-                        <p>
-                          Урок «{title}» получат все активные ученики класса. Если хотя бы у одного уже
-                          есть задание или нет доступа, дневники останутся без изменений.
-                        </p>
-                        <button
-                          type="button"
-                          className="primary"
-                          disabled={busy || open || error}
-                          onClick={async () => {
-                            if (
-                              await sync('task', title, session, {
-                                classTask: true,
-                                expectedClass: selected.className,
-                                expectedChildren: roster.map((p) => p.child),
-                              })
-                            )
-                              setClassNotice('Задание назначено классу ' + selected.className)
-                          }}
-                        >
-                          Подтвердить назначение всему классу
-                        </button>
-                        {classNotice && <p role="status">{classNotice}</p>}
-                      </details>
-                    )}
-                    {home && !open && (
-                      <p className="success">
-                        {last?.cancelled
-                          ? 'Задание отменено учителем'
-                          : last
-                            ? 'Все задания выполнены'
-                            : 'Пока нет домашних заданий'}
-                      </p>
-                    )}
-                    <h2>
-                      <NotebookPen />{' '}
-                      {teacher ? 'Новая запись' : home ? 'Наблюдение дома' : 'Рекомендация'}
-                    </h2>
                     <form
                       ref={noteForm}
                       key={child}
-                      className="panel"
+                      className="panel diary-note"
                       onSubmit={async (e) => {
                         e.preventDefault()
                         if (busy || savingNote.current || !text.trim() || note.needsFile) return
@@ -1413,7 +1368,7 @@ function App({
                         if (
                           await sync(
                             teacher ? 'note' : home ? 'reply' : 'tip',
-                            text.trim() + (teacher ? ' · ' + help : ''),
+                            text.trim() + (teacher && help ? ' · ' + help : ''),
                             session,
                             profile
                               ? {
@@ -1434,113 +1389,45 @@ function App({
                           editNote({ needsFile: false })
                       }}
                     >
-                      {profile && (
-                        <>
-                          <label>
-                            Категория
-                            <select
-                              name="category"
-                              disabled={busy}
-                              value={note.category}
-                              onChange={(e) => editNote({ category: e.target.value as Category })}
-                            >
-                              {categoryOptions}
-                            </select>
-                          </label>
-                          {!home && (
-                            <label>
-                              Видимость
-                              <select
-                                name="visibility"
-                                disabled={busy}
-                                value={note.visibility}
-                                onChange={(e) =>
-                                  editNote({
-                                    visibility: e.target.value === 'staff' ? 'staff' : 'family',
-                                  })
-                                }
-                              >
-                                <option value="family">Семья и сотрудники</option>
-                                <option value="staff">Только сотрудники</option>
-                              </select>
-                            </label>
-                          )}
-                        </>
-                      )}
-                      {teacher && (
-                        <label>
-                          Уровень помощи
-                          <select
-                            disabled={busy}
-                            value={help}
-                            onChange={(e) => editNote({ help: e.target.value })}
-                          >
-                            {['Самостоятельно', 'С подсказкой', 'Вместе со взрослым'].map((x) => (
-                              <option key={x}>{x}</option>
-                            ))}
-                          </select>
-                        </label>
-                      )}
-                      {profile && <AttachmentPicker disabled={busy} />}
-                      {note.needsFile && (
-                        <p role="status">
-                          После перехода прикрепите файлы заново.
-                          <button
-                            type="button"
-                            className="back"
-                            onClick={() => editNote({ needsFile: false })}
-                          >
-                            Продолжить без файлов
-                          </button>
-                        </p>
-                      )}
-                      <textarea
-                        aria-label="Текст записи"
-                        disabled={busy}
-                        maxLength={900}
-                        placeholder="Что получилось? Что стоит повторить?"
-                        value={text}
-                        onChange={(e) => write(e.target.value)}
+                      <DiaryNote
+                        role={role}
+                        school={!!profile}
+                        busy={busy}
+                        note={note}
+                        change={editNote}
+                        template={
+                          teacher
+                            ? sample
+                            : home
+                              ? lesson.id === 'harvest'
+                                ? templates.parent
+                                : 'Дома повторили занятие «' + title + '». '
+                              : role === 'tutor' || role === 'speech' || role === 'psychologist'
+                                ? templates[role]
+                                : templates.expert
+                        }
                       />
-                      <div className="row">
-                        <button
-                          type="button"
-                          disabled={busy}
-                          className="back"
-                          onClick={() =>
-                            write(
-                              teacher
-                                ? sample
-                                : home
-                                  ? lesson.id === 'harvest'
-                                    ? templates.parent
-                                    : 'Дома повторили занятие «' + title + '». '
-                                  : role === 'tutor' || role === 'speech' || role === 'psychologist'
-                                    ? templates[role]
-                                    : templates.expert,
-                            )
-                          }
-                        >
-                          Вставить шаблон
-                        </button>
-                        <button disabled={!text.trim() || busy || note.needsFile} className="primary">
-                          <Send size={18} />
-                          Сохранить
-                        </button>
-                      </div>
                     </form>
                   </div>
-                  <div>
+                  <div className="desk-diary panel">
                     <h2>
                       <BookOpen /> Дневник · {selected.name}
                       {profile && (
-                        <button className="back" disabled={busy} onClick={() => sync()}>
+                        <button
+                          className="back"
+                          disabled={busy}
+                          onClick={() => {
+                            refreshPlans((x) => x + 1)
+                            void sync()
+                          }}
+                        >
                           Обновить
                         </button>
                       )}
                     </h2>
                     <Diary
                       key={child}
+                      focusEntry={focusEntry}
                       selectedTask={
                         teacher
                           ? {

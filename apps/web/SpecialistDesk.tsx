@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react'
-import { BookOpen, ClipboardCheck, FileText, RefreshCw, ShieldCheck, X } from 'lucide-react'
+import { ArrowRight, BookOpen, ClipboardCheck, FileText, RefreshCw, ShieldCheck, X } from 'lucide-react'
 import type { Pupil, SchoolSession } from '../../packages/contracts'
 import {
   browse,
@@ -797,6 +797,55 @@ export function Report({
         )}
       </dialog>
     </>
+  )
+}
+
+export function ActivePlans({
+  session,
+  pupil,
+  expire,
+  disabled,
+  openSection,
+}: Props & {
+  pupil: Pupil
+  disabled: boolean
+  openSection: (tab: string) => void
+}) {
+  const { state, reviews } = useSupport({ session, pupil, expire })
+  const role = session.profile.role
+  const staff = role !== 'parent' && role !== 'teacher'
+  const active = state?.plans.filter(
+    (plan) => (plan.state === 'assigned' || plan.state === 'reported') && (!staff || plan.mine),
+  )
+  if (!active?.length) return null
+  const isReady = (plan: Plan) => {
+    const review = reviews.get(plan.exercise)
+    return !!review?.approved && review.id === plan.review && exercises.has(plan.exercise)
+  }
+  const home = role === 'parent'
+  const next =
+    active.find((plan) => isReady(plan) && plan.state === (home ? 'assigned' : 'reported')) ?? active[0]
+  const status = !isReady(next)
+    ? 'Приостановлено'
+    : next.state === 'assigned'
+      ? 'Упражнение для дома'
+      : home
+        ? 'Ответ отправлен специалисту'
+        : 'Есть ответ семьи'
+  return (
+    <button
+      className="active-plans"
+      disabled={disabled}
+      onClick={() => openSection(staff ? 'Практика' : 'Упражнения')}
+    >
+      <ClipboardCheck size={21} aria-hidden />
+      <span>
+        <small>{status}</small>
+        {exercises.get(next.exercise)?.item.name ?? 'Назначения'}
+        {active.length > 1 && ' · ещё ' + (active.length - 1)}
+      </span>
+      <ArrowRight size={18} aria-hidden />
+    </button>
   )
 }
 

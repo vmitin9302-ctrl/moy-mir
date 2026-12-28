@@ -1,5 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Bell, CheckCheck, LockKeyhole, Mail, RefreshCw, Send, SlidersHorizontal } from 'lucide-react'
+import {
+  ArrowUpRight,
+  Bell,
+  CheckCheck,
+  LockKeyhole,
+  Mail,
+  RefreshCw,
+  Send,
+  SlidersHorizontal,
+} from 'lucide-react'
 import NotificationSettings from './NotificationSettings'
 import { roles, type SchoolSession, type Pupil } from '../../packages/contracts'
 import type { Contact, DialogPage, Inbox, MessageAction } from '../../packages/contracts/messages'
@@ -12,6 +21,7 @@ type Props = {
   pupil: Pupil
   expire: () => void
   onUnread: (n: number) => void
+  openSection: (name: string, entry?: number) => void
   savedDrafts: MessageDrafts
 }
 const label = (person: Contact) => roles[person.role] + ' №' + person.id
@@ -26,7 +36,7 @@ export default function Messages(props: Props) {
   )
 }
 
-function Mailbox({ session, pupil, expire, onUnread, savedDrafts }: Props) {
+function Mailbox({ session, pupil, expire, onUnread, savedDrafts, openSection }: Props) {
   const { child } = pupil
   const [box, show] = useState<Inbox>()
   const page = useRef<DialogPage>({ kind: 'page', child })
@@ -147,6 +157,7 @@ function Mailbox({ session, pupil, expire, onUnread, savedDrafts }: Props) {
       }
       if (action?.kind === 'read' || action?.kind === 'readAll') notify('Отмечено как прочитанное.')
       if (!action) warn('')
+      return true
     } catch {
       if (!signal.aborted) warn('Не удалось обновить сообщения. Проверьте соединение и обновите список.')
     } finally {
@@ -205,6 +216,18 @@ function Mailbox({ session, pupil, expire, onUnread, savedDrafts }: Props) {
         requestId,
       })
     }
+  }
+  async function follow(note: Inbox['notifications'][number]) {
+    if (busy || note.child !== child) return
+    if (
+      !note.read &&
+      !(await refresh(page.current, history.current, { kind: 'read', child, ids: [note.id] }))
+    )
+      return
+    const [type, id] = note.id.split(':')
+    if (type === 'd') openSection('Дневник', Number(id))
+    else if (type === 'g' || type === 'r') openSection('Индивидуальный маршрут')
+    else openSection('Расписание')
   }
   const readButton = (id: string) => (
     <button className="back" disabled={busy} onClick={() => read(id)}>
@@ -323,6 +346,7 @@ function Mailbox({ session, pupil, expire, onUnread, savedDrafts }: Props) {
             ) : (
               <>
                 <form onSubmit={send}>
+                  <small>Сообщения видите только вы и выбранный собеседник.</small>
                   <label>
                     Собеседник
                     <select
@@ -425,7 +449,10 @@ function Mailbox({ session, pupil, expire, onUnread, savedDrafts }: Props) {
               {notifications.map((n) => (
                 <article className={n.read ? '' : 'mail-new'} key={n.id}>
                   <small>{date(n.created)}</small>
-                  <strong>{n.title}</strong>
+                  <button className="mail-target" disabled={busy} onClick={() => void follow(n)}>
+                    {n.title}
+                    <ArrowUpRight aria-hidden size={16} />
+                  </button>
                   <div>{n.detail}</div>
                   {!n.read && readButton(n.id)}
                 </article>

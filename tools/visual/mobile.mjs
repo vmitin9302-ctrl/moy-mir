@@ -69,7 +69,9 @@ async function review(browser, entry, assets) {
   await tap('Выйти из урока')
   await tap('Назад')
   await tap(/^Учитель/)
+  await tap('Все уроки')
   await expect(page.locator('[data-lesson]')).toHaveCount(100)
+  await tap('Свернуть')
   if (mode !== 'webkit') {
     await tap('Назначить на дом')
     await expect(page.getByText('Домашнее задание', { exact: true }).first()).toBeVisible()

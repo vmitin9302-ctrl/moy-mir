@@ -13,7 +13,7 @@ const tap = async (page: Page, ...names: string[]) => {
   for (const name of names) await button(page, name).click()
 }
 const inbox = (page: Page) => page.getByRole('button', { name: /^Сообщения/ }).click()
-const pupil = (page: Page) => page.locator('.top .switch [aria-pressed=true]')
+const pupil = (page: Page) => page.locator('.top .switch [aria-pressed=true], .top .one-pupil')
 const file = { name: 'Шаги.txt', mimeType: 'text/plain', buffer: Buffer.from('Покажи синий круг') }
 const invitePair = async (name: string) => {
   const invite = await createSchool(name, true)
@@ -213,7 +213,7 @@ test('CTX-04 · скачивание старого вложения прекр�
 test('CTX-05 · старый ответ настроек не закрывает новый профиль', async ({ page }) => {
   const { parent } = await invitePair('Сирень и мак')
   await enterSchool(page, parent)
-  await tap(page, 'Настройки ребёнка')
+  await tap(page, 'Ещё', 'Настройки ребёнка')
   const large = page.getByLabel('Крупный текст')
   await large.check()
   const delayed = await hold(page, 'learning', 401)
@@ -410,7 +410,7 @@ test('CTX-10 · выбор класса, двойное назначение, а
   await classes.selectOption('1 Б')
   await expect(pupil(page)).toContainText('Илья')
   await expect(button(page, 'Даша')).toHaveCount(0)
-  await tap(page, 'Животные')
+  await tap(page, 'Все уроки', 'Животные')
   await page.locator('.assign-class summary').click()
   const held = await hold(page, 'journal')
   let posts = 0
@@ -422,7 +422,7 @@ test('CTX-10 · выбор класса, двойное назначение, а
   await held.ready
   await expect(classes).toBeDisabled()
   await held.resume()
-  await expect(page.locator('.assign-class [role=status]')).toContainText('классу 1 Б')
+  await expect(page.locator('.lesson-plan [role=status]')).toContainText('классу 1 Б')
   expect(posts).toBe(1)
   await classes.selectOption('1 А')
   await expect(pupil(page)).toContainText('Даша')
@@ -457,7 +457,7 @@ test('CTX-11 · результат ученика 1 Б сохраняется т
   expect(task.id).not.toBe(sibling.id)
   await tap(page, 'Обновить')
   await expect(page.locator('.diary article')).toContainText('Вопросы Даши')
-  await tap(page, 'Илья', 'Настройки ребёнка')
+  await tap(page, 'Илья', 'Ещё', 'Настройки ребёнка')
   await page.getByRole('combobox', { name: 'Оформление' }).selectOption('contrast')
   await tap(page, 'Сохранить настройки')
   await expect(page.locator('.learner')).toContainText('Настройки сохранены')
@@ -473,7 +473,7 @@ test('CTX-11 · результат ученика 1 Б сохраняется т
   await expect(page.locator('.diary article')).toHaveCount(1)
   await expect(page.locator('.diary article')).toContainText('Вопросы Даши')
   await expect(page.getByText('Начать дома')).toBeVisible()
-  await tap(page, 'Настройки ребёнка')
+  await tap(page, 'Ещё', 'Настройки ребёнка')
   await expect(page.getByRole('combobox', { name: 'Оформление' })).toHaveValue('normal')
   await tap(page, 'Илья')
   await expect(page.getByRole('combobox', { name: 'Оформление' })).toHaveValue('contrast')
@@ -514,7 +514,7 @@ test('CTX-13 · старый отказ библиотеки не закрыва
   const { teacher } = await invitePair('Сосновая поляна')
   const password = randomUUID()
   await enterSchool(page, teacher, password)
-  await tap(page, 'Библиотека школы')
+  await tap(page, 'Ещё', 'Библиотека школы')
   await expect(button(page, 'Обновить список')).toBeEnabled()
   const delayed = await hold(page, 'catalog', 401)
   await tap(page, 'Обновить список')
@@ -557,7 +557,7 @@ test('CTX-15 · перевод ученика во время назначени
   const response = page.waitForResponse('**/api/journal')
   await tap(page, 'Подтвердить назначение всему классу')
   expect((await response).status()).toBe(409)
-  await expect(page.locator('.assign-class [role=status]')).toContainText('никому не назначено')
+  await expect(page.locator('.lesson-plan [role=status]')).toContainText('никому не назначено')
   await tap(page, 'Выйти')
   await expect(button(page, 'Войти')).toBeVisible()
   await enterSchool(page, parent)
@@ -608,7 +608,7 @@ test('CTX-17 · сохранённый урок не создаёт лишней
 }) => {
   const { teacher } = await invitePair('Озёрный край')
   await enterSchool(page, teacher)
-  await tap(page, 'Конструктор', 'На старт!', 'Сохранить урок')
+  await tap(page, 'Ещё', 'Конструктор', 'На старт!', 'Сохранить урок')
   await expect(page.getByText('Урок сохранён.', { exact: true })).toBeVisible()
   await expect(button(page, 'Сохранить урок')).toBeDisabled()
   await page.getByLabel('Название урока').fill('Другой заголовок')
@@ -696,7 +696,7 @@ test('CTX-21 · у двух педагогов одного ученика ра�
   const other = await invite('ctx.' + randomUUID(), 'teacher', '0,1')
   async function start(code: string) {
     await enterSchool(page, code)
-    await tap(page, 'Животные')
+    await tap(page, 'Все уроки', 'Животные')
     await page.getByText('Открыть урок').click()
     await tap(page, 'Начать урок')
   }
@@ -754,11 +754,11 @@ test('CTX-22 · отзыв доступа во время урока исклю�
 test('CTX-23 · смена раздела отменяет ответы истории урока и обмена', async ({ page }) => {
   const { teacher } = await invitePair('Тихая пристань')
   await enterSchool(page, teacher)
-  await tap(page, 'Конструктор', 'На старт!', 'Сохранить урок')
+  await tap(page, 'Ещё', 'Конструктор', 'На старт!', 'Сохранить урок')
   const history = await hold(page, 'revisions', 401)
   await page.locator('.revision-panel summary').first().click()
   await history.ready
-  await tap(page, 'Библиотека школы')
+  await tap(page, 'Ещё', 'Библиотека школы')
   await history.resume()
   await page.locator('.exchange summary').click()
   await expect(button(page, 'Обновить обмен')).toBeEnabled()
@@ -793,7 +793,7 @@ for (const changed of [false, true]) {
     const { teacher } = await invitePair(school)
     const password = randomUUID()
     await enterSchool(page, teacher, password)
-    await tap(page, 'Животные')
+    await tap(page, 'Все уроки', 'Животные')
     await page.getByText('Открыть урок').click()
     await page.locator('.class-lesson summary').click()
     await expect(page.locator('.class-lesson')).toContainText('Даша, Илья')

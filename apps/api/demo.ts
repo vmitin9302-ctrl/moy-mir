@@ -1,17 +1,17 @@
 import { DatabaseSync } from 'node:sqlite'
 import type { Connect } from 'vite'
-import { lessonIds } from '../../packages/contracts/index.ts'
+import { lessonIds, validTrainingReply } from '../../packages/contracts/index.ts'
 import type { Action, Entry, Role, Kind } from '../../packages/contracts'
 
 const allowed: Record<Role, Kind[]> = {
   admin: [],
   director: [],
-  teacher: ['school', 'task', 'note'],
+  teacher: ['school', 'task', 'note', 'reply'],
   parent: ['result', 'reply'],
   tutor: [],
   speech: [],
-  psychologist: [],
-  expert: ['tip'],
+  psychologist: ['tip', 'reply'],
+  expert: ['tip', 'reply'],
 }
 export function journal(path: string) {
   const db = new DatabaseSync(path)
@@ -25,11 +25,13 @@ export function journal(path: string) {
   )
   if (!db.prepare("SELECT name FROM pragma_table_info('entries') WHERE name='lesson'").get())
     db.exec('ALTER TABLE entries ADD COLUMN lesson TEXT')
+  if (!db.prepare("SELECT name FROM pragma_table_info('entries') WHERE name='replyTo'").get())
+    db.exec('ALTER TABLE entries ADD COLUMN replyTo INTEGER')
   const list = db.prepare(
-    'SELECT id, assignment, lesson, child, role, kind, body, created FROM entries WHERE space=? ORDER BY id DESC',
+    'SELECT id, assignment, lesson, replyTo, child, role, kind, body, created FROM entries WHERE space=? ORDER BY id DESC',
   )
   const insert = db.prepare(
-    'INSERT INTO entries(space,child,role,kind,body,created,assignment,lesson) VALUES(?,?,?,?,?,?,?,?)',
+    'INSERT INTO entries(space,child,role,kind,body,created,assignment,lesson,replyTo) VALUES(?,?,?,?,?,?,?,?,?)',
   )
   function read(space: string) {
     return list.all(space) as unknown as Entry[]
@@ -51,6 +53,7 @@ export function journal(path: string) {
     )
       throw Error('Неизвестный урок')
     const history = read(space)
+    if (!validTrainingReply(a, history)) throw Error('Нет такой записи в дневнике')
     if (a.kind === 'result') {
       if (!Number.isSafeInteger(a.assignment)) throw Error('Нужен номер задания')
       if (
@@ -75,6 +78,7 @@ export function journal(path: string) {
       Date.now(),
       a.kind === 'result' ? a.assignment! : null,
       a.kind === 'result' ? (current?.lesson ?? 'harvest') : (a.lesson ?? null),
+      a.replyTo ?? null,
     )
   }
   return { read, add, close: () => db.close() }

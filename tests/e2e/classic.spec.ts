@@ -130,7 +130,7 @@ for (const lesson of classic) {
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await page.goto('/')
     await role('Учитель')
-    await click(lesson.label)
+    await click('Все уроки', lesson.label)
     await expect(page.locator('.tile')).toContainText(lesson.title)
     await page.getByText('Открыть урок').click()
     await click('Начать урок')

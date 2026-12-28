@@ -44,7 +44,7 @@ test('Конструктор · фото, импорт, запись голос�
   await label('Код приглашения').fill(code)
   await label('Новый пароль').fill(password)
   await label('Повторите пароль').fill(password)
-  await click('Активировать', 'Конструктор', 'На старт!')
+  await click('Активировать', 'Ещё', 'Конструктор', 'На старт!')
   const title = 'Фото и звук на старте'
   const description = 'Логотип на светлом фоне'
   const editor = page.locator('.scene-media')
@@ -95,7 +95,7 @@ test('Конструктор · фото, импорт, запись голос�
   await click('Закрыть просмотр', 'Сохранить урок')
   await expect(page.getByText('Урок сохранён.', { exact: true })).toBeVisible()
   await page.reload()
-  await click('Конструктор')
+  await click('Ещё', 'Конструктор')
   await page
     .locator('.build-item')
     .filter({ hasText: title })

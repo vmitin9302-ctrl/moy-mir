@@ -5,7 +5,10 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 async function start(page: Page, topic?: string) {
   await page.goto('/')
   await page.getByRole('button', { name: /^Учитель/ }).tap()
-  if (topic) await button(page, topic).tap()
+  if (topic) {
+    await button(page, 'Все уроки').tap()
+    await button(page, topic).tap()
+  }
   await page.getByText('Открыть урок').tap()
   await button(page, 'Начать урок').tap()
   await button(page, 'Пауза и настройки').tap()

@@ -155,7 +155,7 @@ test('от школы и двух факторов до нового учени�
   await expect(row('flower.parent')).toContainText('Родитель')
   await click('Выйти')
   await activate(user, false)
-  await expect(page.getByRole('button', { name: 'Мира', exact: true })).toBeVisible()
+  await expect(page.locator('.top')).toContainText('Мира')
   await fill('Текст записи', 'Получилось назвать предметы.')
   await click('Сохранить')
   await click('Изменить')

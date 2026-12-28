@@ -42,8 +42,11 @@ for (const [role, title, target] of roles) {
     })
     const signOut = page.getByRole('button', { name: 'Выйти', exact: true })
     await expect(heading).toBeVisible()
+    const more = nav.getByRole('button', { name: 'Ещё', exact: true })
+    if (!management) await more.click()
     await expect(nav.getByRole('button', { name: target, exact: true })).toBeEnabled()
-    const links = nav.getByRole('button')
+    const links = nav.locator('button')
+    if (!management) await more.click()
     const count = await links.count()
     expect(count).toBeGreaterThanOrEqual(2)
     if (!management) {
@@ -61,12 +64,14 @@ for (const [role, title, target] of roles) {
       await expect(signOut).toBeVisible()
       for (let i = 0; i < count; i++) {
         const button = links.nth(i)
+        if (!management && !(await button.isVisible())) await more.click()
         await expect(button).toBeVisible()
+        const label = (await button.innerText()).trim()
         await button.click()
         await expect(button).toHaveAttribute('aria-pressed', 'true')
         await expect(nav.locator('[aria-pressed=true]')).toHaveCount(1)
-        const label = (await button.innerText()).trim()
-        if (label === 'Упражнения') await expect(button.locator('svg').first()).toBeVisible()
+        if (label === 'Упражнения') await expect(button.locator('svg').first()).toHaveCount(1)
+        if (!management && !(await button.isVisible())) await expect(more).toContainText(label)
         if (label === first && role === 'teacher') {
           const search = page.getByRole('searchbox', { name: 'Поиск уроков' })
           await expect(search).toBeVisible()
@@ -79,7 +84,8 @@ for (const [role, title, target] of roles) {
         }
         if (label === 'Практика')
           await expect(page.locator('.sp-log')).toHaveAttribute('aria-busy', 'false')
-        if (label === first || label === target) await button.focus()
+        if (label === first || label === target)
+          await ((await button.isVisible()) ? button : more).focus()
         const failures = await page.evaluate(async () => {
           await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
           const errors: string[] = []

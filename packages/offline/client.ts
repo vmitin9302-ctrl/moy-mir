@@ -1,4 +1,4 @@
-import { type Action, type Entry, type SchoolProfile } from '../contracts'
+import { validTrainingReply, type Action, type Entry, type SchoolProfile } from '../contracts'
 export const packaged = location.hostname === 'appassets.androidplatform.net'
 export const publicPractice = location.pathname === '/school' && location.hash === '#practice'
 // The signed APK and the standalone web archive have no demo API.
@@ -10,6 +10,7 @@ export function localJournal(action?: Action) {
   const key = 'mm:training:v1'
   const entries: Entry[] = JSON.parse(localStorage.getItem(key) ?? '[]')
   if (action) {
+    if (!validTrainingReply(action, entries)) return Response.json({}, { status: 400 })
     const current = entries.find((e) => e.child === action.child && ['task', 'result'].includes(e.kind))
     if (action.kind === 'task' && current?.kind === 'task') return Response.json({}, { status: 409 })
     if (action.kind === 'result') {
@@ -34,6 +35,7 @@ export function localJournal(action?: Action) {
       body,
       lesson,
       assignment,
+      replyTo: action.replyTo,
       id: (entries[0]?.id ?? 0) + 1,
       created: Date.now(),
     })

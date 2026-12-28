@@ -98,18 +98,41 @@ main.mm.teacher-roster {
   padding: 0;
   margin: 0;
 }
-.roster-list li {
+.roster-list summary {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px 14px;
-  padding: 16px 0;
+  gap: 12px;
+  cursor: pointer;
+  min-height: 60px;
+  overflow-wrap: anywhere;
+  padding: 8px 4px;
+}
+.roster-list summary::-webkit-details-marker {
+  display: none;
+}
+.roster-list summary:focus-visible {
+  outline: 3px solid #3478ca;
+}
+.roster-list summary:hover,
+.roster-list details[open] summary {
+  color: var(--jade);
+}
+.roster-list details[open] summary svg {
+  transform: rotate(180deg);
+}
+.roster-options {
+  display: flex;
+  gap: 0.6em;
+  flex-wrap: wrap;
+  margin: 0.25em 0 1em;
+}
+.roster-options small {
+  flex: 1 0 100%;
+  overflow-wrap: anywhere;
 }
 .roster-list li + li {
   border-top: 1px solid var(--hair);
-}
-.roster-list li:last-child {
-  padding-bottom: 0;
 }
 .roster-list strong {
   font-weight: 850;
@@ -244,15 +267,6 @@ main.mm.teacher-roster {
 .roster-signin svg {
   margin: 0 auto;
 }
-@media (max-width: 1020px) {
-  .roster-list li {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-  .roster-list li button {
-    grid-column: 2;
-    justify-self: start;
-  }
-}
 @media (max-width: 780px) {
   .teacher-roster .roster-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -281,9 +295,8 @@ main.mm.teacher-roster {
   .roster-actions {
     flex-direction: column;
   }
-  .roster-list li button {
-    grid-column: 1 / -1;
-    justify-self: stretch;
+  .roster-options button {
+    flex: 1 0 100%;
   }
 }
 @media print {

@@ -1,5 +1,5 @@
 import { AttachmentPicker, DownloadFile, readAttachments } from './Attachments'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { library } from '../../content/lessons/library'
 import { categories, roles, type DiaryOptions, type Entry, type Kind } from '../../packages/contracts'
 import './diary.css'
@@ -40,6 +40,7 @@ export const categoryOptions = Object.entries(categories).map(([id, label]) => (
 
 type Props = {
   list: Entry[]
+  focusEntry?: number
   busy: boolean
   school: boolean
   context?: string
@@ -159,7 +160,24 @@ function AssignmentEditor({
   )
 }
 
-export function Diary({ list, busy, school, context, schoolId, submit, selectedTask }: Props) {
+export function Diary({
+  list,
+  busy,
+  school,
+  context,
+  schoolId,
+  submit,
+  selectedTask,
+  focusEntry,
+}: Props) {
+  const notice = useRef<HTMLElement>(null)
+  const focused = useRef<number | undefined>(undefined)
+  useEffect(() => {
+    if (busy || !focusEntry || focused.current === focusEntry || !notice.current) return
+    focused.current = focusEntry
+    notice.current.focus({ preventScroll: true })
+    notice.current.scrollIntoView({ block: 'center' })
+  }, [busy, focusEntry, list])
   const [query, search] = useState('')
   const [filter, select] = useState('')
   const lookup = new Map(list.map((entry) => [entry.id, entry]))
@@ -190,8 +208,8 @@ export function Diary({ list, busy, school, context, schoolId, submit, selectedT
           group.some((e) => e.body.toLowerCase().includes(query.toLowerCase().trim()))),
     )
   return (
-    <div className="panel feed diary">
-      {school && (
+    <div className="feed diary">
+      {school && list.length > 0 && (
         <div className="diary-search">
           <input
             type="search"
@@ -215,20 +233,31 @@ export function Diary({ list, busy, school, context, schoolId, submit, selectedT
       {!list.length && (
         <div className="diary-empty">
           <LessonMini id="custom" />
-          <p>Здесь появятся записи и результаты занятий.</p>
+          <strong>Пока нет записей</strong>
+          <p>Здесь будут задания, результаты и рекомендации. Ответы сохранятся под каждой записью.</p>
         </div>
       )}
       {!!list.length && !groups.length && <p role="status">Таких записей нет.</p>}
       {groups.map((group) => (
         <div className="diary-thread" key={group[0].id}>
-          {group.map((e) => (
-            <article key={e.id} className={e.replyTo ? 'diary-answer' : ''}>
+          {group.map((e, index) => (
+            <article
+              key={e.id}
+              ref={focusEntry === e.id ? notice : undefined}
+              tabIndex={-1}
+              className={e.replyTo ? 'diary-answer' : ''}
+            >
               <small>
                 {roles[e.role]} · {date(e.created)}
               </small>
               {school && (
                 <div className="diary-tags">
-                  {e.category && <span>{categories[e.category]}</span>}
+                  {!e.replyTo &&
+                    e.category &&
+                    !(e.kind === 'tip' && e.category === 'advice') &&
+                    !(e.kind === 'task' && e.category === 'home') && (
+                      <span>{categories[e.category]}</span>
+                    )}
                   {e.visibility === 'staff' && <b>Только сотрудники</b>}
                   {e.kind === 'task' &&
                     (e.cancelled ? (
@@ -244,7 +273,9 @@ export function Diary({ list, busy, school, context, schoolId, submit, selectedT
                 <EntryStamp kind={e.kind} />
                 {e.replyTo ? 'Ответ' : labels[e.kind]}
               </strong>
-              {e.replyTo && <blockquote>{lookup.get(e.replyTo)?.body.slice(0, 100)}</blockquote>}
+              {e.replyTo && group[index - 1]?.id !== e.replyTo && (
+                <blockquote>{lookup.get(e.replyTo)?.body.slice(0, 100)}</blockquote>
+              )}
               <div>{e.body}</div>
               {e.cancelledAt && (
                 <small>
@@ -266,93 +297,102 @@ export function Diary({ list, busy, school, context, schoolId, submit, selectedT
                   ))}
                 </details>
               )}
-              {school &&
-                (draft?.id === e.id && (draft.mode === 'cancel' || draft.mode === 'revise') ? (
-                  e.cancelled || completed.has(e.id) ? (
-                    <div role="status">
-                      Задание уже закрыто.
-                      <button className="back" onClick={() => compose(undefined)}>
-                        Закрыть
-                      </button>
-                    </div>
-                  ) : (
-                    <AssignmentEditor
-                      entry={e}
-                      selected={selectedTask}
-                      busy={waiting}
-                      cancel={draft.mode === 'cancel'}
-                      submit={submit}
-                      close={() => compose(undefined)}
-                    />
-                  )
-                ) : draft?.id === e.id ? (
-                  <form
-                    key={e.id}
-                    onSubmit={async (event) => {
-                      event.preventDefault()
-                      if (waiting || sending.current || changed) return
-                      const form = event.currentTarget
-                      const body = String(new FormData(form).get('body')).trim()
-                      const editing = draft.mode === 'edit'
-                      if (!body) return
-                      sending.current = true
-                      read(true)
-                      try {
-                        const attachments = editing ? [] : await readAttachments(form)
-                        if (!form.isConnected || !attachments) return
-                        if (
-                          await submit(
-                            editing ? e.kind : 'reply',
-                            body,
-                            editing
-                              ? { editId: e.id, expectedRevision: draft.revision }
-                              : { replyTo: e.id, attachments },
-                          )
-                        )
-                          compose(undefined)
-                      } finally {
-                        sending.current = false
-                        read(false)
-                      }
-                    }}
-                  >
-                    <textarea
-                      autoFocus
-                      name="body"
-                      onChange={(event) =>
-                        event.currentTarget.setCustomValidity(
-                          event.currentTarget.value.trim() ? '' : 'Введите текст записи.',
-                        )
-                      }
-                      aria-label={draft.mode === 'edit' ? 'Исправленный текст' : 'Текст ответа'}
-                      disabled={waiting}
-                      required
-                      maxLength={1000}
-                      defaultValue={draft.mode === 'edit' ? e.body : ''}
-                    />
-                    {draft.mode === 'reply' && <AttachmentPicker disabled={waiting} />}
-                    {changed && (
-                      <p role="alert">
-                        В дневнике уже другая версия. Скопируйте нужный текст из черновика и откройте
-                        запись заново.
-                      </p>
-                    )}
-                    <div className="row">
-                      <button
-                        disabled={busy}
-                        className="back"
-                        type="button"
-                        onClick={() => compose(undefined)}
-                      >
-                        Отмена
-                      </button>
-                      <button disabled={waiting || changed} className="primary">
-                        {draft.mode === 'edit' ? 'Сохранить изменения' : 'Отправить ответ'}
-                      </button>
-                    </div>
-                  </form>
+              {draft?.id === e.id && (draft.mode === 'cancel' || draft.mode === 'revise') ? (
+                e.cancelled || completed.has(e.id) ? (
+                  <div role="status">
+                    Задание уже закрыто.
+                    <button className="back" onClick={() => compose(undefined)}>
+                      Закрыть
+                    </button>
+                  </div>
                 ) : (
-                  <div className="diary-actions">
+                  <AssignmentEditor
+                    entry={e}
+                    selected={selectedTask}
+                    busy={waiting}
+                    cancel={draft.mode === 'cancel'}
+                    submit={submit}
+                    close={() => compose(undefined)}
+                  />
+                )
+              ) : draft?.id === e.id ? (
+                <form
+                  key={e.id}
+                  onSubmit={async (event) => {
+                    event.preventDefault()
+                    if (waiting || sending.current || changed) return
+                    const form = event.currentTarget
+                    const body = String(new FormData(form).get('body')).trim()
+                    const editing = draft.mode === 'edit'
+                    if (!body) return
+                    sending.current = true
+                    read(true)
+                    try {
+                      const attachments = editing ? [] : await readAttachments(form)
+                      if (!form.isConnected || !attachments) return
+                      if (
+                        await submit(
+                          editing ? e.kind : 'reply',
+                          body,
+                          editing
+                            ? { editId: e.id, expectedRevision: draft.revision }
+                            : { replyTo: e.id, attachments },
+                        )
+                      )
+                        compose(undefined)
+                    } finally {
+                      sending.current = false
+                      read(false)
+                    }
+                  }}
+                >
+                  <textarea
+                    autoFocus
+                    name="body"
+                    onChange={(event) =>
+                      event.currentTarget.setCustomValidity(
+                        event.currentTarget.value.trim() ? '' : 'Введите текст записи.',
+                      )
+                    }
+                    aria-label={draft.mode === 'edit' ? 'Исправленный текст' : 'Текст ответа'}
+                    disabled={waiting}
+                    required
+                    maxLength={1000}
+                    defaultValue={draft.mode === 'edit' ? e.body : ''}
+                  />
+                  {draft.mode === 'reply' && school && (
+                    <>
+                      <small>
+                        {e.visibility === 'staff'
+                          ? 'Ответ увидят только сотрудники'
+                          : 'Ответ увидят семья и сотрудники'}
+                      </small>
+                      <AttachmentPicker disabled={waiting} compact />
+                    </>
+                  )}
+                  {changed && (
+                    <p role="alert">
+                      В дневнике уже другая версия. Скопируйте нужный текст из черновика и откройте
+                      запись заново.
+                    </p>
+                  )}
+                  <div className="row">
+                    <button
+                      disabled={busy}
+                      className="back"
+                      type="button"
+                      onClick={() => compose(undefined)}
+                    >
+                      Отмена
+                    </button>
+                    <button disabled={waiting || changed} className="primary">
+                      {draft.mode === 'edit' ? 'Сохранить изменения' : 'Отправить ответ'}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <div className="diary-actions">
+                  {index === group.length - 1 && (
                     <button
                       disabled={waiting || !!draft}
                       className="back"
@@ -360,41 +400,42 @@ export function Diary({ list, busy, school, context, schoolId, submit, selectedT
                     >
                       Ответить
                     </button>
-                    {e.mine && ['note', 'reply', 'tip'].includes(e.kind) && (
-                      <button
-                        disabled={waiting || !!draft}
-                        className="back"
-                        onClick={() =>
-                          compose({ id: e.id, mode: 'edit', revision: e.history?.length ?? 0 })
-                        }
-                      >
-                        Изменить
-                      </button>
+                  )}
+                  {e.mine && ['note', 'reply', 'tip'].includes(e.kind) && (
+                    <button
+                      disabled={waiting || !!draft}
+                      className="back"
+                      onClick={() =>
+                        compose({ id: e.id, mode: 'edit', revision: e.history?.length ?? 0 })
+                      }
+                    >
+                      Изменить
+                    </button>
+                  )}
+                  {selectedTask &&
+                    e.mine &&
+                    e.kind === 'task' &&
+                    !e.cancelled &&
+                    !completed.has(e.id) && (
+                      <>
+                        <button
+                          className="back"
+                          disabled={waiting || !!draft}
+                          onClick={() => compose({ id: e.id, mode: 'revise' })}
+                        >
+                          Изменить задание
+                        </button>
+                        <button
+                          className="back"
+                          disabled={waiting || !!draft}
+                          onClick={() => compose({ id: e.id, mode: 'cancel' })}
+                        >
+                          Отменить задание
+                        </button>
+                      </>
                     )}
-                    {selectedTask &&
-                      e.mine &&
-                      e.kind === 'task' &&
-                      !e.cancelled &&
-                      !completed.has(e.id) && (
-                        <>
-                          <button
-                            className="back"
-                            disabled={waiting || !!draft}
-                            onClick={() => compose({ id: e.id, mode: 'revise' })}
-                          >
-                            Изменить задание
-                          </button>
-                          <button
-                            className="back"
-                            disabled={waiting || !!draft}
-                            onClick={() => compose({ id: e.id, mode: 'cancel' })}
-                          >
-                            Отменить задание
-                          </button>
-                        </>
-                      )}
-                  </div>
-                ))}
+                </div>
+              )}
             </article>
           ))}
         </div>

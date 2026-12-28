@@ -21,6 +21,7 @@ test('Общий компьютер · выход удаляет сеанс, ш�
   await page.getByLabel('Текст записи').fill(note)
   await click('Сохранить')
   await expect(page.locator('.diary article')).toContainText(note)
+  await click('Ещё')
   await click('Личные карточки')
   await page.getByLabel('Фраза карточки').fill(card)
   await click('Сохранить карточку')
@@ -71,8 +72,9 @@ test('Общий компьютер · выход удаляет сеанс, ш�
     await context.setOffline(false)
   }
   await enterSchool(page, other)
-  await expect(page.getByRole('button', { name: 'Илья', exact: true })).toBeVisible()
+  await expect(page.locator('.top')).toContainText('Илья')
   await expect(page.locator('.diary article')).toHaveCount(0)
+  await click('Ещё')
   await click('Личные карточки')
   await expect(page.locator('.card-editor h3')).toContainText('0 из 12')
   await expect(page.locator('.saved-card')).toHaveCount(0)

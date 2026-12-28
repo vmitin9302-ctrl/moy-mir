@@ -43,7 +43,8 @@ test('логопед сохраняет личное наблюдение и о�
   await click('Ещё или хватит')
   await expect(page.getByLabel('Навык', { exact: true })).toHaveValue('phrase')
   await expect(page.getByLabel('Упражнение', { exact: true })).toHaveValue('more')
-  await expect(page.getByRole('button', { name: 'Подготовить рекомендацию' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Подготовить рекомендацию' })).toHaveCount(0)
+  await expect(page.locator('.sp-family')).toContainText('До допуска школы')
   await expect(page.getByRole('button', { name: 'Назначить в маршрут' })).toHaveCount(0)
   await click('Библиотека упражнений')
   await click('Сбросить')
@@ -100,9 +101,7 @@ for (const [role, title] of [
     await page.getByLabel('Повторите пароль').fill(password)
     await click('Активировать')
     await expect(page.getByRole('heading', { name: 'Кабинет ' + title, exact: true })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Даша', exact: true })).toHaveAccessibleDescription(
-      'Класс 1 А',
-    )
+    await expect(page.locator('.one-pupil')).toContainText('Даша 1 А')
     await click('Практика')
     await expect(page.locator('.sp-log')).toHaveAttribute('aria-busy', 'false')
     await expect(page.getByLabel('Навык', { exact: true })).toBeEnabled()

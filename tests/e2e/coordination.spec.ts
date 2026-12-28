@@ -1,0 +1,35 @@
+import { test, expect } from '@playwright/test'
+
+for (const route of ['/', '/school#practice']) {
+  test('Тренировка · общий дневник четырёх взрослых ' + route, async ({ page }) => {
+    const click = async (name: string) => page.getByRole('button', { name, exact: true }).click()
+    const enter = async (role: string) =>
+      page.getByRole('button', { name: new RegExp('^' + role) }).click()
+    const diary = page.locator('.diary')
+    await page.goto(route)
+    await enter('Учитель')
+    await click('Миша')
+    await click('Назначить на дом')
+    await expect(diary).toContainText('Домашнее задание')
+    await click('Сменить роль')
+    await enter('Психолог')
+    await page.getByLabel('Текст записи').fill('Предложите выбрать картинку настроения.')
+    await click('Сохранить')
+    await expect(diary).toContainText('Психолог')
+    await click('Сменить роль')
+    await enter('Родитель')
+    const thread = diary.locator('.diary-thread').filter({ hasText: 'Предложите выбрать' })
+    await thread.getByRole('button', { name: 'Ответить' }).click()
+    await page.getByLabel('Текст ответа').fill('Миша выбрал солнце.')
+    await click('Отправить ответ')
+    await expect(thread).toContainText('Миша выбрал солнце.')
+    await click('Сменить роль')
+    await page.reload()
+    await enter('Дефектолог')
+    await expect(diary.locator('article')).toHaveCount(0)
+    await click('Миша')
+    await expect(thread.locator('article')).toHaveCount(2)
+    await expect(thread).toContainText('Родитель')
+    await expect(thread.getByRole('button', { name: 'Ответить' })).toHaveCount(1)
+  })
+}

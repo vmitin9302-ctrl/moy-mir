@@ -72,6 +72,16 @@ export type Action = DiaryOptions & {
   customVersion?: number
 } & Pick<Entry, 'child' | 'kind' | 'role' | 'body'>
 
+// Both training stores keep responses in the original child's discussion.
+export function validTrainingReply(action: Action, entries: Entry[]) {
+  if (action.replyTo === undefined) return action.kind !== 'reply' || action.role === 'parent'
+  return (
+    action.kind === 'reply' &&
+    Number.isSafeInteger(action.replyTo) &&
+    entries.some((e) => e.id === action.replyTo && e.child === action.child)
+  )
+}
+
 export type Pupil = { child: number; name: string; className: string }
 export type SchoolProfile = {
   preferenceScope?: string

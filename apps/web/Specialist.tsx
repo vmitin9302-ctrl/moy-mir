@@ -308,6 +308,7 @@ function Workspace({ session, pupil, expire, recommend }: Props) {
     }
   }
 
+  const hasCurrent = support.state?.plans.some((p) => p.state === 'assigned' || p.state === 'reported')
   return (
     <section className="sp-work" aria-label="Рабочие записи">
       <div className="row">
@@ -325,6 +326,7 @@ function Workspace({ session, pupil, expire, recommend }: Props) {
         Наблюдения за занятиями видны только вам. Для семьи можно подготовить отдельную рекомендацию.
       </p>
       {error && <p role="alert">{error}</p>}
+      {hasCurrent && <Plans support={support} pupil={pupil} />}
       <div className="desk">
         <div>
           <form className="panel" onSubmit={submit}>
@@ -440,27 +442,27 @@ function Workspace({ session, pupil, expire, recommend }: Props) {
           <div className="panel sp-family">
             <strong>Для семьи · {task.name}</strong>
             <p>{task.family}</p>
-            <button
-              disabled={busy || support.busy || !!note.trim() || !approved}
-              className="back"
-              onClick={prepare}
-            >
-              Подготовить рекомендацию
-              <ArrowRight size={19} />
-            </button>
-            {!approved && (
-              <small>
-                До экспертизы материал доступен только для ознакомления. Назначение и подготовка
-                рекомендации заблокированы.
-              </small>
+            {approved && (
+              <button
+                disabled={busy || support.busy || !!note.trim()}
+                className="back"
+                onClick={prepare}
+              >
+                Подготовить рекомендацию
+                <ArrowRight size={19} />
+              </button>
             )}
             <small>
-              {note.trim()
-                ? 'Сохраните или очистите наблюдение перед переходом.'
-                : 'Перед публикацией вы сможете изменить текст в дневнике.'}
+              {!approved
+                ? 'До допуска школы это пример для ознакомления. Передача семье и назначение недоступны.'
+                : note.trim()
+                  ? 'Сохраните или очистите личное наблюдение перед переходом.'
+                  : 'В дневник попадёт только текст рекомендации. Вы сможете его изменить.'}
             </small>
           </div>
-          <Assign key={task.id} support={support} item={task} pupil={pupil} />
+          {(approved || support.action === 'assign') && (
+            <Assign key={task.id} support={support} item={task} pupil={pupil} />
+          )}
           <div className="panel sp-log" aria-busy={busy}>
             <strong>Динамика навыка · {skill.title}</strong>
             {history.length ? (
@@ -508,7 +510,7 @@ function Workspace({ session, pupil, expire, recommend }: Props) {
           </div>
         </div>
       </div>
-      <Plans support={support} pupil={pupil} />
+      {!hasCurrent && <Plans support={support} pupil={pupil} />}
     </section>
   )
 }
