@@ -7,8 +7,9 @@ import { narrationClock, type SpeechWord } from '../character-system/expression'
 
 export function russianVoices() {
   return (
-    window.speechSynthesis?.getVoices().filter((v) => v.localService && /^ru(?:-|_|$)/i.test(v.lang)) ??
-    []
+    window.speechSynthesis
+      ?.getVoices()
+      .filter((v) => v.localService && /^ru(?:-|_|$)/i.test(v.lang)) ?? []
   )
 }
 
@@ -17,6 +18,7 @@ export function useNarration(
   paused: boolean,
   prefs: Preferences,
   hero?: 'fox' | 'tractor',
+  turn = 0,
 ) {
   const [voices, list] = useState(russianVoices)
   const [clockFor] = useState(narrationClock)
@@ -128,7 +130,7 @@ export function useNarration(
     fail(false)
     if (!paused && prefs.narrate && !document.hidden) play()
     return stop
-  }, [text, paused, prefs.narrate, prefs.rate, prefs.volume, alternate, selected, chosen])
+  }, [text, paused, prefs.narrate, prefs.rate, prefs.volume, alternate, selected, chosen, turn])
   return {
     speaking,
     word,
@@ -184,7 +186,9 @@ export function NarrationSettings({
         </select>
       </label>
 
-      {!audio.voices.length && <small>Для своих текстов установите русский голос на устройстве.</small>}
+      {!audio.voices.length && (
+        <small>Для своих текстов установите русский голос на устройстве.</small>
+      )}
       <>
         {farm && (
           <label>

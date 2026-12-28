@@ -1,0 +1,304 @@
+.sg .sg-menu .sg-steps {
+  display: flex;
+  justify-content: center;
+  gap: 0.42em;
+  padding: 4px;
+  overflow: visible;
+}
+.sg .sg-menu .sg-steps button {
+  display: flex;
+  align-items: center;
+  width: auto;
+  max-width: none;
+  height: auto;
+  min-height: 49px;
+  border-radius: 1em;
+  padding: 0.31em 0.6em;
+  gap: 0.35em;
+  font-size: 0.93em;
+}
+.sg-step-id {
+  display: grid;
+  place-items: center;
+  font-variant-numeric: tabular-nums;
+  min-width: 1em;
+}
+.sg .sg-step-id svg {
+  width: 1em;
+}
+.sg .sg-steps button > svg {
+  width: 2em;
+  height: 2em;
+}
+.sg .sg-steps button[aria-current] > svg {
+  filter: drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff);
+}
+.sg-step-caption::after {
+  content: attr(data-name);
+}
+.sg .sg-menu .sg-steps[data-count='8'] button {
+  padding: 0.22em 0.38em;
+  gap: 0.18em;
+}
+.sg .sg-steps[data-count='8'] .sg-step-caption {
+  display: none;
+}
+.sg .sg-menu .sg-steps[data-count='8'] button > svg {
+  width: 1.75em;
+  height: 1.75em;
+}
+.sg .sg-play:has(.sg-steps) {
+  padding-bottom: 0;
+}
+.sg .sg-options .sg-card > .sg-hand {
+  position: absolute;
+  pointer-events: none;
+  right: -2%;
+  bottom: 8%;
+  z-index: 2;
+  width: clamp(36px, 32%, 66px);
+  height: auto;
+  transform: rotate(-25deg);
+  transform-origin: 35% 10%;
+  filter: drop-shadow(0 1px 0 white) drop-shadow(0 -1px 0 white) drop-shadow(0 3px 2px #18354f42);
+}
+.sg :is(.sg-search, .sg-pairs, [data-path='true']) .sg-card > .sg-hand {
+  right: -5%;
+  bottom: 0;
+  width: clamp(27px, 36%, 50px);
+}
+.sg .sg-play .sg-card[data-hint='true'] {
+  z-index: 1;
+  outline: 3px solid #d77821;
+  outline-offset: 1px;
+}
+.sg-answer [data-next-slot='true'] {
+  border-color: #aa6726;
+  background: #fff4c9;
+  color: #73441c;
+}
+.sg-pair-number {
+  position: absolute;
+  top: 0.25em;
+  left: 0.25em;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: white;
+  background: #194762;
+  width: 1.52em;
+  height: 1.52em;
+  font-size: 0.88em;
+}
+@keyframes sg-indicate {
+  from {
+    transform: translate(10%, 15%) rotate(-18deg);
+  }
+  60% {
+    transform: translate(-7%, -10%) rotate(-28deg);
+  }
+  to {
+    transform: rotate(-25deg);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sg[data-quiet='false'] .sg-hand {
+    animation: sg-indicate 0.75s ease-in-out 2;
+  }
+}
+@media (max-width: 1260px) {
+  .sg .sg-menu .sg-steps button {
+    padding-inline: 0.42em;
+    gap: 0.22em;
+  }
+}
+@media (max-width: 1160px) {
+  .sg .sg-steps .sg-step-caption {
+    display: none;
+  }
+}
+@media (min-width: 761px) and (max-width: 1160px) {
+  .sg .sg-menu:has([data-count='8']) {
+    font-size: 0.9em;
+  }
+  .sg .sg-menu .sg-steps[data-count='8'] button {
+    padding-inline: 0.18em;
+    min-width: 48px;
+  }
+}
+@media (max-width: 760px) {
+  .sg .sg-menu .sg-steps {
+    width: 100%;
+    padding: 1px 0 4px;
+    gap: 0.33em;
+  }
+  .sg .sg-menu .sg-steps button {
+    flex: 1;
+    max-width: 6.7em;
+    padding: 0.2em;
+    min-height: 46px;
+  }
+  .sg .sg-menu .sg-steps button > svg {
+    width: 1.85em;
+    height: 1.85em;
+  }
+  .sg .sg-menu .sg-steps[data-count='8'] {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+  .sg .sg-menu .sg-steps[data-count='8'] button {
+    min-width: 0;
+    padding: 0.16em;
+  }
+}
+@media (max-width: 535px) {
+  .sg .sg-menu .sg-steps[data-count='8'] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .sg .sg-play .sg-options .sg-card > .sg-hand {
+    width: clamp(24px, 31%, 40px);
+    bottom: 3%;
+  }
+  .sg .sg-play .sg-controls:has(> button:nth-child(5)) {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 0.42em;
+  }
+  .sg .sg-controls:has(> button:nth-child(5)) button {
+    grid-column: span 2;
+    padding: 0.18em;
+    gap: 0.2em;
+    font-size: clamp(14px, 4.1vw, 16px);
+    line-height: 1.1;
+  }
+  .sg .sg-controls:has(> button:nth-child(5)) button:nth-last-child(-n + 2) {
+    grid-column: span 3;
+  }
+  .sg[data-large='false']
+    .sg-play:is([data-kind='chain'], [data-kind='memory'], [data-kind='group'])
+    .sg-options:has(> :nth-child(4)):not(:has(.aac-picture, > :nth-child(5))) {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.32em;
+    --pic: min(13vw, 60px);
+  }
+  .sg[data-large='false']
+    .sg-play:is([data-kind='chain'], [data-kind='memory'], [data-kind='group'])
+    .sg-options:has(> :nth-child(4)):not(:has(.aac-picture, > :nth-child(5)))
+    .sg-card {
+    max-width: 100%;
+    min-height: 74px;
+    font-size: clamp(13px, 3.6vw, 16px);
+    padding: 0.32em 0.06em;
+  }
+}
+@media (max-width: 375px) {
+  .sg .sg-play .sg-menu {
+    gap: 0.27em;
+    font-size: 0.9em;
+    padding-block: 0.37em;
+  }
+  .sg .sg-play .sg-menu .mm-lesson {
+    font-size: 0.92em;
+  }
+  .sg .sg-play .sg-menu .mm-lesson button {
+    padding-inline: 0.28em;
+  }
+  .sg .sg-play .sg-work {
+    gap: 0.52em;
+    padding-block: 0.56em;
+  }
+  .sg .sg-play .sg-controls {
+    padding-block: 0.4em;
+  }
+  .sg .sg-play .sg-guide {
+    top: 0;
+  }
+  .sg .sg-play .sg-controls button {
+    padding-inline: 0.46em;
+  }
+}
+@media (max-height: 640px) and (orientation: portrait) {
+  .sg[data-large='false']:has(.sg-play) .sg-top {
+    padding-block: 0.12em;
+  }
+  .sg[data-large='false'] .sg-play :is(.sg-menu, .sg-controls) {
+    padding-block: 0.22em;
+    gap: 0.25em;
+  }
+  .sg[data-large='false'] .sg-play .sg-work {
+    padding-block: 0.4em;
+    gap: 0.36em;
+  }
+  .sg[data-large='false'] .sg-play .sg-cue {
+    padding-block: 0.16em;
+  }
+  .sg[data-large='false'] .sg-play .sg-work .sg-search {
+    min-height: 114px;
+  }
+}
+/* Point from the open space between the staggered rows, leaving the picture visible. */
+.sg .sg-play .sg-options.sg-search .sg-card > .sg-hand {
+  top: 84%;
+  bottom: auto;
+  left: 32%;
+  width: clamp(26px, 45%, 52px);
+  rotate: 25deg;
+}
+.sg .sg-play .sg-options.sg-search .sg-card:nth-child(odd) > .sg-hand {
+  top: 1%;
+  rotate: 205deg;
+}
+@media (min-width: 761px) and (max-height: 650px) {
+  .sg .sg-play .sg-work {
+    min-height: 0;
+    padding-block: 0.64em;
+  }
+  .sg .sg-play .sg-controls,
+  .sg .sg-play .sg-menu {
+    padding-block: 0.36em;
+    min-height: 0;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .sg:has(.sg-play) .sg-top {
+    padding-block: 0.23em;
+  }
+  .sg .sg-play .sg-options:not(.sg-search) .sg-card > .sg-hand {
+    width: clamp(25px, 8dvh, 40px);
+    bottom: 0;
+  }
+  .sg .sg-play .sg-work {
+    padding-block: 0.4em;
+    gap: 0.36em;
+  }
+  .sg .sg-play .sg-menu,
+  .sg .sg-play .sg-controls {
+    padding-block: 0.22em;
+    min-height: 0;
+  }
+  .sg .sg-play .sg-menu {
+    font-size: 0.88em;
+  }
+  .sg .sg-play .sg-menu .mm-lesson button {
+    padding-inline: 0.45em;
+  }
+  .sg .sg-play .sg-controls button {
+    padding-inline: 0.52em;
+  }
+  .sg .sg-menu .sg-steps {
+    width: auto;
+    padding: 0;
+    gap: 0.28em;
+  }
+  .sg .sg-menu .sg-steps button {
+    min-height: 45px;
+    padding: 0.16em;
+  }
+  .sg .sg-menu .sg-steps[data-count='8'] {
+    display: flex;
+  }
+  .sg .sg-menu .sg-steps[data-count='8'] button {
+    min-width: 45px;
+  }
+}

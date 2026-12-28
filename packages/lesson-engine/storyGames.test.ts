@@ -4,6 +4,7 @@ import {
   completeGame,
   decorations,
   guideSteps,
+  guidedMove,
   menu,
   nextChoices,
   packs,
@@ -15,6 +16,33 @@ import { clipsFor } from './voiceLibrary'
 
 const stories = Object.values(storyRoutes)
 const games = stories.flatMap(({ games }) => games)
+
+it.each([true, false])(
+  'Подсказка ведёт по видимым карточкам и не выбирает за ребёнка, упрощение %s',
+  (easy) => {
+    let guided = 0
+    for (const set of [...stories, ...Object.values(packs)]) {
+      for (const [index, game] of set.games.entries()) {
+        const picks: string[] = []
+        const tip = () => guidedMove(game, picks, menu(game, index, easy, picks))
+        if (game.kind === 'choice' || game.kind === 'make') {
+          expect(tip()).toBeUndefined()
+          continue
+        }
+        guided++
+        for (let i = 0; i < 10 && !completeGame(game, picks); i++) {
+          const move = tip()!
+          expect(nextChoices(game, picks), game.prompt).toContain(move.value)
+          expect(clipsFor(move.line), move.line).toBeTruthy()
+          picks.push(move.value)
+        }
+        expect(completeGame(game, picks), game.prompt).toBe(true)
+        expect(tip()).toBeUndefined()
+      }
+    }
+    expect(guided).toBe(105)
+  },
+)
 
 it('У каждого мира есть история, озвученные шаги и своя открытка', () => {
   expect(Object.keys(storyRoutes).sort()).toEqual(Object.keys(worlds).sort())

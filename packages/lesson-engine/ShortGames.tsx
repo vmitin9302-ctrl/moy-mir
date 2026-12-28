@@ -24,7 +24,8 @@ import type { WorldId } from '../../content/lessons/library'
 import {
   arrows,
   completeGame,
-  guideSteps,
+  type Game,
+  guidedMove,
   label,
   menu,
   nextChoices,
@@ -38,6 +39,7 @@ import Guide from '../character-system/Guide'
 import IslandGreeting from '../character-system/IslandGreeting'
 import ReefFish from './ReefFish'
 import GameLength, { type LengthChoice } from './GameLength'
+import { GameSteps, PointingHand } from './GameSteps'
 import { guideNames, guidePics, type GuideGesture } from '../character-system/guideData'
 import { worldPics, toyPic, isletPic } from '../character-system/worlds'
 import { type Preferences, qualityLevel } from './preferences'
@@ -46,6 +48,7 @@ import AAC, { Help } from './AAC'
 import { AACPicture } from './AACPicture'
 import './short-games.css'
 import './story-games.css'
+import './game-steps.css'
 
 const topics = Object.keys(packs) as WorldId[]
 const icons = {
@@ -129,6 +132,9 @@ type Props = LengthChoice & {
   start?: WorldId
   exit: () => void
 }
+type Attempt = { picks: string[]; hint: boolean; covered: boolean }
+const empty: Attempt = { picks: [], hint: false, covered: false }
+
 export default function ShortGames({ length, setLength, prefs, system, start, exit }: Props) {
   const [topic, open] = useState(start)
   const [index, go] = useState(0)
@@ -136,15 +142,20 @@ export default function ShortGames({ length, setLength, prefs, system, start, ex
     prefs.quiet || prefs.gentle || prefs.still || qualityLevel(prefs) === 'minimal',
   )
   const [easy, simplify] = useState(prefs.simple)
+  const [narrate, readAloud] = useState(prefs.narrate)
   const pack = topic && packs[topic]
   const story = length === 4
   const count = length
-  const gameIndex = length === 3 && topic ? shortRoutes[topic][index] : index
-  const [completed, record] = useState<number[]>([])
-  const [creation, display] = useState<string[]>([])
+  const games = topic ? (story ? storyRoutes[topic] : packs[topic]).games : []
+  const route = length === 3 && topic ? shortRoutes[topic] : games.map((_, i) => i)
+  // Keep only this visit. A different game or a replay always starts with an empty board.
+  const [attempts, save] = useState<Record<number, Attempt>>({})
+  const attempt = attempts[index] ?? empty
+  const finish = games[route[count - 1]]
+  const last = attempts[count - 1]?.picks ?? []
+  const creation = finish?.kind === 'make' && completeGame(finish, last) ? last : []
   function restart() {
-    display([])
-    record([])
+    save({})
     go(0)
   }
   const heading = useRef<HTMLHeadingElement>(null)
@@ -261,16 +272,20 @@ export default function ShortGames({ length, setLength, prefs, system, start, ex
           key={topic + String(index)}
           topic={topic!}
           index={index}
-          gameIndex={gameIndex}
-          count={count}
-          completed={completed}
-          prefs={prefs}
+          gameIndex={route[index]}
+          games={route.map((i) => games[i])}
+          completed={route.map((i, j) => completeGame(games[i], attempts[j]?.picks ?? []))}
+          attempt={attempt}
+          update={(change) =>
+            save((all) => ({
+              ...all,
+              [index]: { ...(all[index] ?? empty), ...change },
+            }))
+          }
+          prefs={{ ...prefs, narrate }}
+          readAloud={readAloud}
           close={back}
-          jump={(to, done, artwork) => {
-            if (index === count - 1) display(artwork ?? [])
-            if (done && !completed.includes(index)) record([...completed, index])
-            go(to)
-          }}
+          jump={go}
           easy={easy}
           simplify={simplify}
           still={still || system}
@@ -285,21 +300,27 @@ type RoundProps = Pick<Props, 'prefs' | 'system'> & {
   topic: WorldId
   index: number
   gameIndex: number
-  count: number
-  completed: number[]
+  games: Game[]
+  completed: boolean[]
+  attempt: Attempt
+  update: (change: Partial<Attempt>) => void
+  readAloud: (v: boolean) => void
   easy: boolean
   still: boolean
   simplify: (v: boolean) => void
   freeze: (v: boolean) => void
   close: () => void
-  jump: (i: number, done: boolean, artwork?: string[]) => void
+  jump: (i: number) => void
 }
 function Round({
   topic,
   index,
   gameIndex,
-  count,
+  games,
   completed,
+  attempt,
+  update,
+  readAloud,
   prefs,
   easy,
   still,
@@ -310,27 +331,28 @@ function Round({
   jump,
 }: RoundProps) {
   const pack = packs[topic]
-  const g = (count === 4 ? storyRoutes[topic] : pack).games[gameIndex]
+  const count = games.length
+  const g = games[index]
   const hunt = g.kind === 'find'
   const pairs = g.kind === 'pairs'
   const decorating = count === 4 && g.kind === 'make'
   const quiet = still || !prefs.effects || prefs.theme !== 'normal'
-  const [picks, set] = useState<string[]>([])
+  const { picks, hint, covered } = attempt
   const [lastCell, depart] = useState<number>()
   const [paused, pause] = useState(false)
-  const [hint, help] = useState(false)
   const [miss, retry] = useState('')
   const again = !!miss
-  const [covered, hide] = useState(false)
   const modal = useRef<HTMLDialogElement>(null)
   const title = useRef<HTMLHeadingElement>(null)
   const next = useRef<HTMLButtonElement>(null)
+  const suggested = useRef<HTMLButtonElement>(null)
+  const followWithKeyboard = useRef(false)
   const path = g.kind === 'path'
   const free = g.kind === 'make' || g.kind === 'choice'
   const done = completeGame(g, picks)
   const accepted = nextChoices(g, picks)
-  const tips = hint ? guideSteps(g, picks) : []
   const options = menu(g, gameIndex, easy, picks)
+  const tip = hint ? guidedMove(g, picks, options) : undefined
   const location = path ? position(g, picks) : 0
   const objective = path
     ? 'Рыбка в клетке ' + (location + 1) + '. Звезда в клетке ' + (Number(g.cue[1]) + 1) + '.'
@@ -343,7 +365,7 @@ function Round({
       if (free) return 'Готово!'
       return path ? 'Рыбка у звезды!' : 'Получилось!'
     }
-    if (hint) return g.hint
+    if (tip) return tip.line
     if (again)
       return pairs
         ? 'Первая карточка остаётся. Найди такую же.'
@@ -357,15 +379,13 @@ function Round({
     return ''
   }
   const note = feedback()
-  const speech = done ? note : hint || again ? g.hint : g.prompt
-  const audio = useNarration(speech, paused, prefs)
+  const speech = done || tip ? note : again ? g.hint : g.prompt
+  const audio = useNarration(speech, paused, prefs, undefined, tip ? picks.length : 0)
   const voice = { rate: prefs.rate, volume: prefs.volume, voice: prefs.voice }
   function reset() {
     depart(undefined)
-    set([])
+    update(empty)
     retry('')
-    help(false)
-    hide(false)
     title.current?.focus()
   }
   function select(value: string) {
@@ -375,16 +395,17 @@ function Round({
       return
     }
     if (path) depart(location)
-    set([...picks, value])
+    const nextPicks = [...picks, value]
+    update({ picks: nextPicks, hint: hint && !completeGame(g, nextPicks) })
     retry('')
-    help(false)
   }
   useEffect(() => {
     title.current?.focus()
   }, [])
   useEffect(() => {
     if (done) next.current?.focus({ preventScroll: true })
-  }, [done])
+    else if (followWithKeyboard.current && hint) suggested.current?.focus()
+  }, [done, hint, picks])
   useEffect(() => {
     if (paused) modal.current?.showModal()
     else modal.current?.close()
@@ -427,19 +448,7 @@ function Round({
           <Help {...voice} pause={() => pause(true)} />
           <AAC {...voice} onOpen={() => flushSync(() => pause(true))} />
         </div>
-        <div className="sg-steps" role="group" data-count={count} aria-label="Выбор шага">
-          {Array.from({ length: count }, (_, i) => (
-            <button
-              key={i}
-              aria-current={i === index ? 'step' : undefined}
-              aria-label={'Шаг ' + (i + 1)}
-              aria-description={completed.includes(i) ? 'Уже выполнено' : undefined}
-              onClick={() => jump(i, done)}
-            >
-              {completed.includes(i) && i !== index ? <Check aria-hidden="true" /> : i + 1}
-            </button>
-          ))}
-        </div>
+        <GameSteps games={games} index={index} completed={completed} jump={jump} />
       </div>
       <section className="sg-game">
         <aside className="sg-guide" style={{ backgroundImage: 'url(' + worldPics[topic] + ')' }}>
@@ -504,7 +513,7 @@ function Round({
                 <button
                   className="sg-cover-toggle"
                   aria-pressed={covered}
-                  onClick={() => hide(!covered)}
+                  onClick={() => update({ covered: !covered, hint: false })}
                 >
                   {covered ? <Eye /> : <EyeOff />}
                   {covered ? 'Открыть образец' : 'Закрыть образец'}
@@ -524,7 +533,11 @@ function Round({
                   }
                 >
                   {Array.from({ length: g.length }, (_, i) => (
-                    <div data-full={!!picks[i]} key={i}>
+                    <div
+                      data-full={!!picks[i]}
+                      data-next-slot={!!tip && i === picks.length}
+                      key={i}
+                    >
                       {picks[i] ? <Picture name={picks[i]} /> : i + 1}
                     </div>
                   ))}
@@ -551,6 +564,7 @@ function Round({
                   type="button"
                   key={value}
                   className="sg-card"
+                  ref={tip?.value === value ? suggested : undefined}
                   data-option={value}
                   data-dir={forward}
                   aria-label={
@@ -559,21 +573,26 @@ function Round({
                       : label(value)
                   }
                   data-hidden={hidden}
-                  data-hint={tips.includes(value)}
+                  data-hint={tip?.value === value}
                   data-picked={matched}
                   disabled={done || selected || (path && !accepted.includes(value))}
-                  onClick={() => select(value)}
+                  onClick={(event) => {
+                    followWithKeyboard.current = event.detail === 0
+                    select(value)
+                  }}
                 >
                   <Picture
                     key={hidden ? 'back' : face}
                     name={hidden ? '?' : face}
                     caption={!path && !hunt && !pairs}
                   />
-                  {matched ? (
-                    <Check className="sg-check" />
-                  ) : tips.includes(value) ? (
-                    <Lightbulb className="sg-check" />
-                  ) : null}
+                  {matched && <Check className="sg-check" />}
+                  {pairs && tip && !selected && (
+                    <span className="sg-pair-number" aria-hidden="true">
+                      {Number(value) + 1}
+                    </span>
+                  )}
+                  {tip?.value === value && <PointingHand key={picks.length} />}
                 </button>
               )
             })}
@@ -593,10 +612,11 @@ function Round({
         </button>
         {!done && !free && (
           <button
-            onClick={() => {
-              help(!hint)
+            aria-pressed={hint}
+            onClick={(event) => {
+              followWithKeyboard.current = event.detail === 0
+              update({ hint: !hint, covered: false })
               retry('')
-              hide(false)
             }}
           >
             <Lightbulb />
@@ -607,8 +627,10 @@ function Round({
           <button
             onClick={() => {
               if (path) depart(location)
-              set(picks.slice(0, pairs && picks.length % 2 === 0 ? -2 : -1))
-              help(false)
+              update({
+                picks: picks.slice(0, pairs && picks.length % 2 === 0 ? -2 : -1),
+                hint: false,
+              })
               retry('')
             }}
           >
@@ -620,17 +642,7 @@ function Round({
           <RotateCcw />
           Заново
         </button>
-        <button
-          ref={next}
-          data-next={done}
-          onClick={() =>
-            jump(
-              index + 1,
-              done,
-              done && index === count - 1 && g.kind === 'make' ? picks : undefined,
-            )
-          }
-        >
+        <button ref={next} data-next={done} onClick={() => jump(index + 1)}>
           {done ? (index === count - 1 ? 'Завершить' : 'Дальше') : 'Пропустить'}
           <ArrowRight />
         </button>
@@ -638,6 +650,14 @@ function Round({
       <dialog ref={modal} className="sg-rest" aria-label="Пауза" onCancel={() => pause(false)}>
         <h2>Можно отдохнуть</h2>
         <p>Вернись к игре, когда захочешь.</p>
+        <label>
+          <input
+            type="checkbox"
+            checked={prefs.narrate}
+            onChange={() => readAloud(!prefs.narrate)}
+          />{' '}
+          Читать задания и подсказки вслух
+        </label>
         <label>
           <input
             type="checkbox"

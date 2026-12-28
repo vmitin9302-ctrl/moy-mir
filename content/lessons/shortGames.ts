@@ -113,6 +113,26 @@ export function guideSteps(g: Game, picks: string[]) {
   const from = position(g, picks)
   return next.filter((d) => cost.get(move(from, d))! < cost.get(from)!)
 }
+
+// Give a single example. Other valid moves remain available, even in the simpler layout.
+export function guidedMove(g: Game, picks: string[], options: string[]) {
+  if (g.kind === 'choice' || g.kind === 'make') return
+  const value = guideSteps(g, picks).find((v) => options.includes(v))
+  if (value === undefined) return
+  return { value, line: moveLine(g, value) }
+}
+
+export function moveLine(g: Game, value: string) {
+  if (g.kind === 'pick') return g.hint
+  if (g.kind === 'path') return 'Нажми стрелку ' + value.toLowerCase() + '.'
+  if (g.kind === 'pairs') return 'Открой карточку номер ' + (Number(value) + 1) + '.'
+  if (phrases.has(value)) return value
+  if (/^[А-ЯЁ]$/.test(value)) return 'Теперь буква «' + value + '».'
+  if (/^\d$/.test(value)) return 'Теперь цифра ' + value + '.'
+  if (value === 'price1') return 'Теперь монета.'
+  return 'Теперь — ' + label(value).toLowerCase().replace(' · ', ', ') + '.'
+}
+
 export function menu(g: Game, index: number, easy: boolean, picks: string[]) {
   if (g.kind === 'path') return arrows
   if (g.kind === 'pairs') return g.options

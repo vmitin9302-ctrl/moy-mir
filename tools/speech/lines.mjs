@@ -17,8 +17,14 @@ import { arrangement, fresh } from '../../packages/lesson-engine/pilot.ts'
 import { spokenLine, sentences } from '../../packages/lesson-engine/spoken.ts'
 import { composedPhrases, vocabulary } from '../../packages/contracts/communication.ts'
 
-import { airCue, copybooks, gardenCue, paperCue, watchCue } from '../../content/lessons/airWriting.ts'
-import { packs as shortGames, storyRoutes } from '../../content/lessons/shortGames.ts'
+import {
+  airCue,
+  copybooks,
+  gardenCue,
+  paperCue,
+  watchCue,
+} from '../../content/lessons/airWriting.ts'
+import { moveLine, packs as shortGames, storyRoutes } from '../../content/lessons/shortGames.ts'
 
 const lines = new Map()
 function take(group, line, voice = 'dmitri') {
@@ -70,11 +76,13 @@ for (const { id, hero } of library) {
         const options = arrangement(s, p, level, i)
         const line = promptLine(id, s, p, options, s.hint).line
         parts(line)
-        if (s.kind === 'recall') parts(promptLine(id, s, { ...p, hidden: true }, options, s.hint).line)
+        if (s.kind === 'recall')
+          parts(promptLine(id, s, { ...p, hidden: true }, options, s.hint).line)
       }
       if (s.kind === 'grid')
         for (let k = 0; k < 9; k++) parts('Сейчас ' + spot(k) + '. Цель — ' + spot(+s.cue[1]) + '.')
-      for (const option of s.tiles.concat(...(s.pages ?? []))) parts(joinSentences(sayToken(id, option)))
+      for (const option of s.tiles.concat(...(s.pages ?? [])))
+        parts(joinSentences(sayToken(id, option)))
       if (s.kind === 'match' || s.pages)
         for (const option of s.cue) parts(joinSentences('Сейчас — ' + sayToken(id, option, true)))
       parts(s.hint)
@@ -124,6 +132,13 @@ for (const { games } of Object.values(storyRoutes)) {
   for (const game of games) {
     take('tales', game.prompt)
     take('tales', game.hint)
+  }
+}
+for (const { games } of [...Object.values(shortGames), ...Object.values(storyRoutes)]) {
+  for (const game of games) {
+    if (game.kind === 'choice' || game.kind === 'make') continue
+    const moves = game.kind === 'path' || game.kind === 'pairs' ? game.options : game.target
+    for (const value of moves) take('coach', moveLine(game, value))
   }
 }
 const result = [...lines.values()]
