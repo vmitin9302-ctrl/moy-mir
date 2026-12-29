@@ -23,6 +23,7 @@ test('PWA · выборочная установка, полная загруз�
   expect(installed.some((s) => s.includes('/iskorka-') && s.endsWith('.webp'))).toBe(true)
   expect(installed.some((s) => s.includes('/voice-steps-'))).toBe(true)
   expect(installed.some((s) => s.includes('/voice-writing-'))).toBe(true)
+  expect(installed.some((s) => s.includes('/voice-cartoons-'))).toBe(true)
   expect(installed.some((s) => s.includes('/voice-course-' + quest.id + '-'))).toBe(false)
   await page.locator('details.mobile-options summary').click()
   await tap('Сохранить все уроки')

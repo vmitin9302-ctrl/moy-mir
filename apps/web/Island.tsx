@@ -27,11 +27,13 @@ export default function Island({
   exit,
 }: {
   storage: string
-  start?: 'all' | 'writing'
+  start?: 'all' | 'writing' | 'cartoons'
   open: (id: string) => void
   exit: () => void
 }) {
-  const [quick, play] = useState<WorldId | 'all' | 'writing' | null>(start ?? null)
+  const [quick, play] = useState<WorldId | 'all' | 'writing' | null>(
+    start === 'cartoons' ? 'all' : (start ?? null),
+  )
   const [theatre, show] = useState(false)
   const [prefs, update] = useState(() => loadPreferences(storage))
   const [cards, grid] = useState(() => {
@@ -45,7 +47,7 @@ export default function Island({
   const [section, pick] = useState<number | null>(null)
   const [failed, fallback] = useState(false)
   const [ready, loaded] = useState(false)
-  const [length, setLength] = useState<Steps>(8)
+  const [length, setLength] = useState<Steps>(start === 'cartoons' ? 1 : 8)
   const modal = useRef<HTMLDialogElement>(null)
   const area = useRef<HTMLDivElement>(null)
   const q = qualityLevel(prefs)
@@ -67,6 +69,7 @@ export default function Island({
     const mq = matchMedia('(prefers-reduced-motion: reduce)')
     const listener = () => setSystem(mq.matches)
     mq.addEventListener('change', listener)
+    listener()
     return () => mq.removeEventListener('change', listener)
   }, [])
   useEffect(() => {
@@ -229,7 +232,13 @@ export default function Island({
                 className="arch-start sg-shortcut"
                 aria-label={
                   'Игры по шагам · ' +
-                  (length === 8 ? '8 заданий' : length === 4 ? 'История' : '3 задания')
+                  (length === 1
+                    ? 'Мультик'
+                    : length === 8
+                      ? '8 заданий'
+                      : length === 4
+                        ? 'История'
+                        : '3 задания')
                 }
                 onClick={() => {
                   pick(null)

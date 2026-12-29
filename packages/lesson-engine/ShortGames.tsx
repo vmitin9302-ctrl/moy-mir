@@ -10,6 +10,7 @@ import {
   CirclePause,
   Eye,
   EyeOff,
+  Film,
   Flower2,
   Flower,
   Heart,
@@ -21,6 +22,8 @@ import {
   Pause,
 } from 'lucide-react'
 import type { WorldId } from '../../content/lessons/library'
+import { cartoons } from '../../content/lessons/cartoons'
+import Cartoon from './Cartoon'
 import {
   arrows,
   completeGame,
@@ -144,9 +147,14 @@ export default function ShortGames({ length, setLength, prefs, system, start, ex
   const [easy, simplify] = useState(prefs.simple)
   const [narrate, readAloud] = useState(prefs.narrate)
   const pack = topic && packs[topic]
+  const film = length === 1
   const story = length === 4
   const count = length
-  const games = topic ? (story ? storyRoutes[topic] : packs[topic]).games : []
+  const games = !topic
+    ? []
+    : film
+      ? [cartoons[topic].game]
+      : (story ? storyRoutes[topic] : packs[topic]).games
   const route = length === 3 && topic ? shortRoutes[topic] : games.map((_, i) => i)
   // Keep only this visit. A different game or a replay always starts with an empty board.
   const [attempts, save] = useState<Record<number, Attempt>>({})
@@ -180,6 +188,7 @@ export default function ShortGames({ length, setLength, prefs, system, start, ex
   return (
     <main
       className="sg"
+      data-film={film}
       data-theme={prefs.theme}
       data-large={prefs.large || prefs.magnify}
       data-quiet={system || still || !prefs.effects || prefs.theme !== 'normal'}
@@ -187,10 +196,16 @@ export default function ShortGames({ length, setLength, prefs, system, start, ex
       <header className="sg-top">
         <button onClick={back}>
           <ArrowLeft />
-          {pack ? 'Все игры' : 'Назад'}
+          {pack ? (film ? 'Мультики' : 'Все игры') : 'Назад'}
         </button>
         <strong>
-          {topic && story ? storyRoutes[topic].name : (pack?.name ?? 'Игры по шагам')}
+          {film
+            ? topic
+              ? cartoons[topic].title
+              : 'Мультики'
+            : topic && story
+              ? storyRoutes[topic].name
+              : (pack?.name ?? 'Игры по шагам')}
         </strong>
         {!pack && (
           <div className="mm-lesson theatre-aac">
@@ -198,7 +213,7 @@ export default function ShortGames({ length, setLength, prefs, system, start, ex
             <AAC {...voice} />
           </div>
         )}
-        {pack && (
+        {pack && !film && (
           <span className="sg-number">
             {Math.min(index + 1, count)} из {count}
           </span>
@@ -207,19 +222,25 @@ export default function ShortGames({ length, setLength, prefs, system, start, ex
       {!pack ? (
         <section className="sg-lobby">
           <h1 ref={heading} tabIndex={-1}>
-            Во что поиграем?
+            {film ? 'Смотри и повторяй' : 'Во что поиграем?'}
           </h1>
           <label className="sg-plan">
             Длина игры <GameLength length={length} setLength={setLength} />
           </label>
           <p className="sg-invite">
-            {story
-              ? 'Четыре шага. В конце сделаем открытку!'
-              : 'Выбери «История», чтобы сделать открытку вместе с героем.'}
+            {film
+              ? 'Выбери мультик. Герой покажет, а потом твой ход!'
+              : story
+                ? 'Четыре шага. В конце сделаем открытку!'
+                : 'Выбери «История», чтобы сделать открытку вместе с героем.'}
           </p>
           <div className="sg-shelf">
             {topics.map((key) => {
-              const set = story ? storyRoutes[key] : packs[key]
+              const set = film
+                ? { name: cartoons[key].title, intro: guideNames[packs[key].hero] }
+                : story
+                  ? storyRoutes[key]
+                  : packs[key]
               return (
                 <button key={key} onClick={() => open(key)} aria-label={set.name}>
                   <span className="sg-cover">
@@ -229,12 +250,12 @@ export default function ShortGames({ length, setLength, prefs, system, start, ex
                     <strong>{set.name}</strong>
                     <small>{'intro' in set ? set.intro : set.topic}</small>
                   </span>
-                  <ChevronRight />
+                  {film ? <Film /> : <ChevronRight />}
                 </button>
               )
             })}
           </div>
-          <p className="sg-note">144 задания для тренировки. Ответы не записываются в дневник.</p>
+          <p className="sg-note">{film ? '12 мультиков с заданиями.' : '144 задания для тренировки.'} Ответы не записываются в дневник.</p>
         </section>
       ) : index >= count ? (
         <section className="sg-finish">
@@ -244,7 +265,13 @@ export default function ShortGames({ length, setLength, prefs, system, start, ex
             <IslandGreeting world={topic!} goodbye animate={animatedEnding} />
           )}
           <h1 ref={heading} tabIndex={-1}>
-            {story && creation.length ? 'Моя открытка' : 'Конец игры'}
+            {film
+              ? completeGame(finish, last)
+                ? 'Получилось!'
+                : 'До встречи!'
+              : story && creation.length
+                ? 'Моя открытка'
+                : 'Конец игры'}
           </h1>
           {!story && creation.length > 0 && (
             <div
@@ -263,7 +290,7 @@ export default function ShortGames({ length, setLength, prefs, system, start, ex
             Сыграть ещё
           </button>
           <button onClick={back}>
-            Выбрать игру
+            {film ? 'Другой мультик' : 'Выбрать игру'}
             <ArrowRight />
           </button>
         </section>
@@ -333,6 +360,8 @@ function Round({
   const pack = packs[topic]
   const count = games.length
   const g = games[index]
+  const [watching, watch] = useState(count === 1)
+  const film = cartoons[topic]
   const hunt = g.kind === 'find'
   const pairs = g.kind === 'pairs'
   const decorating = count === 4 && g.kind === 'make'
@@ -380,7 +409,7 @@ function Round({
   }
   const note = feedback()
   const speech = done || tip ? note : again ? g.hint : g.prompt
-  const audio = useNarration(speech, paused, prefs, undefined, tip ? picks.length : 0)
+  const audio = useNarration(speech, paused || watching, prefs, undefined, tip ? picks.length : 0)
   const voice = { rate: prefs.rate, volume: prefs.volume, voice: prefs.voice }
   function reset() {
     depart(undefined)
@@ -401,18 +430,21 @@ function Round({
   }
   useEffect(() => {
     title.current?.focus()
-  }, [])
+  }, [watching])
   useEffect(() => {
     if (done) next.current?.focus({ preventScroll: true })
     else if (followWithKeyboard.current && hint) suggested.current?.focus()
-  }, [done, hint, picks])
+  }, [done, hint, picks, watching])
   useEffect(() => {
     if (paused) modal.current?.showModal()
     else modal.current?.close()
   }, [paused])
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) pause(true)
+      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {
+        e.preventDefault()
+        pause(true)
+      }
     }
     document.addEventListener('keydown', key)
     return () => document.removeEventListener('keydown', key)
@@ -448,205 +480,234 @@ function Round({
           <Help {...voice} pause={() => pause(true)} />
           <AAC {...voice} onOpen={() => flushSync(() => pause(true))} />
         </div>
-        <GameSteps games={games} index={index} completed={completed} jump={jump} />
+        {!watching && g === film.game && (
+          <button className="sg-replay" onClick={() => watch(true)}>
+            <Film />
+            {count === 1 ? 'Показать ещё' : 'Мультик'}
+          </button>
+        )}
+        {!watching && count > 1 && (
+          <GameSteps games={games} index={index} completed={completed} jump={jump} />
+        )}
       </div>
-      <section className="sg-game">
-        <aside className="sg-guide" style={{ backgroundImage: 'url(' + worldPics[topic] + ')' }}>
-          <Guide
-            id={pack.hero}
-            gesture={reaction()}
-            speaking={audio.speaking}
-            speechWord={audio.word}
-            paused={paused}
-            still={quiet}
-          />
-          <span>{guideNames[pack.hero]}</span>
-          {souvenir && !phrases.has(souvenir) && !again && (
-            <div className="sg-souvenir" key={picks.length} aria-hidden="true">
-              <Picture name={souvenir} />
-            </div>
-          )}
-        </aside>
-        <div className="sg-work">
-          <h1 ref={title} tabIndex={-1}>
-            {g.prompt}
-          </h1>
-          {decorating ? (
-            <Postcard world={topic} stamps={picks} />
-          ) : pairs ? null : path ? (
-            <div
-              className="sg-sea"
-              role="img"
-              aria-label={
-                objective +
-                (Number(g.cue[2]) >= 0 ? ' Камень в клетке ' + (Number(g.cue[2]) + 1) : '')
-              }
+      {watching ? (
+        <Cartoon
+          world={topic}
+          prefs={prefs}
+          still={quiet}
+          paused={paused}
+          pause={pause}
+          readAloud={readAloud}
+          handOver={() => watch(false)}
+        />
+      ) : (
+        <>
+          <section className="sg-game">
+            <aside
+              className="sg-guide"
+              style={{ backgroundImage: 'url(' + worldPics[topic] + ')' }}
             >
-              {Array.from({ length: 9 }, (_, i) => (
-                <div key={i} data-goal={i === Number(g.cue[1])}>
-                  {i === location ? (
-                    <ReefFish delta={location - (lastCell ?? location)} />
-                  ) : i === Number(g.cue[1]) ? (
-                    <Picture name="star" />
-                  ) : i === Number(g.cue[2]) ? (
-                    <span className="sg-rock" />
-                  ) : (
-                    <i />
-                  )}
-                </div>
-              ))}
-            </div>
-          ) : (
-            <>
-              {g.cue.length > 0 && (
-                <div
-                  className="sg-cue"
-                  aria-label={covered ? 'Образец закрыт' : objective}
-                  role="img"
-                >
-                  {g.cue.map((key, i) => (
-                    <Picture name={covered ? '?' : key} key={i} />
-                  ))}
+              <Guide
+                id={pack.hero}
+                gesture={reaction()}
+                speaking={audio.speaking}
+                speechWord={audio.word}
+                paused={paused}
+                still={quiet}
+              />
+              <span>{guideNames[pack.hero]}</span>
+              {souvenir && !phrases.has(souvenir) && !again && (
+                <div className="sg-souvenir" key={picks.length} aria-hidden="true">
+                  <Picture name={souvenir} />
                 </div>
               )}
-              {g.kind === 'memory' && (
-                <button
-                  className="sg-cover-toggle"
-                  aria-pressed={covered}
-                  onClick={() => update({ covered: !covered, hint: false })}
-                >
-                  {covered ? <Eye /> : <EyeOff />}
-                  {covered ? 'Открыть образец' : 'Закрыть образец'}
-                </button>
-              )}
-              {imageRow && (
+            </aside>
+            <div className="sg-work">
+              <h1 ref={title} tabIndex={-1}>
+                {g.prompt}
+              </h1>
+              {decorating ? (
+                <Postcard world={topic} stamps={picks} />
+              ) : pairs ? null : path ? (
                 <div
-                  className="sg-answer"
+                  className="sg-sea"
                   role="img"
                   aria-label={
-                    'Собрано ' +
-                    picks.length +
-                    ' из ' +
-                    g.length +
-                    '. ' +
-                    picks.map(label).join(', ')
+                    objective +
+                    (Number(g.cue[2]) >= 0 ? ' Камень в клетке ' + (Number(g.cue[2]) + 1) : '')
                   }
                 >
-                  {Array.from({ length: g.length }, (_, i) => (
-                    <div
-                      data-full={!!picks[i]}
-                      data-next-slot={!!tip && i === picks.length}
-                      key={i}
-                    >
-                      {picks[i] ? <Picture name={picks[i]} /> : i + 1}
+                  {Array.from({ length: 9 }, (_, i) => (
+                    <div key={i} data-goal={i === Number(g.cue[1])}>
+                      {i === location ? (
+                        <ReefFish delta={location - (lastCell ?? location)} />
+                      ) : i === Number(g.cue[1]) ? (
+                        <Picture name="star" />
+                      ) : i === Number(g.cue[2]) ? (
+                        <span className="sg-rock" />
+                      ) : (
+                        <i />
+                      )}
                     </div>
                   ))}
                 </div>
-              )}
-            </>
-          )}
-          <div
-            className={'sg-options' + (hunt ? ' sg-search' : pairs ? ' sg-pairs' : '')}
-            data-path={path}
-            style={hunt ? { backgroundImage: 'url(' + worldPics[topic] + ')' } : undefined}
-          >
-            {options.map((value) => {
-              const selected =
-                picks.includes(value) &&
-                (hunt || pairs || g.kind === 'group' || g.kind === 'pick' || g.kind === 'choice')
-              const face = pairs ? g.cue[Number(value)] : value
-              const hidden = pairs && !selected && !hint && miss !== value
-              const matched =
-                selected && (!pairs || picks.indexOf(value) < picks.length - (picks.length % 2))
-              const forward = path ? arrows.indexOf(value) + 1 : undefined
-              return (
-                <button
-                  type="button"
-                  key={value}
-                  className="sg-card"
-                  ref={tip?.value === value ? suggested : undefined}
-                  data-option={value}
-                  data-dir={forward}
-                  aria-label={
-                    pairs
-                      ? 'Карточка ' + (Number(value) + 1) + (hidden ? '' : '. ' + label(face))
-                      : label(value)
-                  }
-                  data-hidden={hidden}
-                  data-hint={tip?.value === value}
-                  data-picked={matched}
-                  disabled={done || selected || (path && !accepted.includes(value))}
-                  onClick={(event) => {
-                    followWithKeyboard.current = event.detail === 0
-                    select(value)
-                  }}
-                >
-                  <Picture
-                    key={hidden ? 'back' : face}
-                    name={hidden ? '?' : face}
-                    caption={!path && !hunt && !pairs}
-                  />
-                  {matched && <Check className="sg-check" />}
-                  {pairs && tip && !selected && (
-                    <span className="sg-pair-number" aria-hidden="true">
-                      {Number(value) + 1}
-                    </span>
+              ) : (
+                <>
+                  {g.cue.length > 0 && (
+                    <div
+                      className="sg-cue"
+                      aria-label={covered ? 'Образец закрыт' : objective}
+                      role="img"
+                    >
+                      {g.cue.map((key, i) => (
+                        <Picture name={covered ? '?' : key} key={i} />
+                      ))}
+                    </div>
                   )}
-                  {tip?.value === value && <PointingHand key={picks.length} />}
-                </button>
-              )
-            })}
-          </div>
-          <div className="sg-feedback" role="status" data-done={done}>
-            {note}
-          </div>
-          {audio.failed && (
-            <small role="alert">Русский голос недоступен. Можно играть по картинкам.</small>
-          )}
-        </div>
-      </section>
-      <footer className="sg-controls">
-        <button onClick={() => (audio.speaking ? audio.stop() : audio.play())}>
-          {audio.speaking ? <Pause /> : <Volume2 />}
-          {audio.speaking ? 'Стоп' : 'Слушать'}
-        </button>
-        {!done && !free && (
-          <button
-            aria-pressed={hint}
-            onClick={(event) => {
-              followWithKeyboard.current = event.detail === 0
-              update({ hint: !hint, covered: false })
-              retry('')
-            }}
-          >
-            <Lightbulb />
-            {hint ? 'Скрыть' : 'Подсказка'}
-          </button>
-        )}
-        {picks.length > 0 && (imageRow || path || pairs || decorating || hunt) && (
-          <button
-            onClick={() => {
-              if (path) depart(location)
-              update({
-                picks: picks.slice(0, pairs && picks.length % 2 === 0 ? -2 : -1),
-                hint: false,
-              })
-              retry('')
-            }}
-          >
-            <Undo2 />
-            Отменить шаг
-          </button>
-        )}
-        <button onClick={reset}>
-          <RotateCcw />
-          Заново
-        </button>
-        <button ref={next} data-next={done} onClick={() => jump(index + 1)}>
-          {done ? (index === count - 1 ? 'Завершить' : 'Дальше') : 'Пропустить'}
-          <ArrowRight />
-        </button>
-      </footer>
+                  {g.kind === 'memory' && (
+                    <button
+                      className="sg-cover-toggle"
+                      aria-pressed={covered}
+                      onClick={() => update({ covered: !covered, hint: false })}
+                    >
+                      {covered ? <Eye /> : <EyeOff />}
+                      {covered ? 'Открыть образец' : 'Закрыть образец'}
+                    </button>
+                  )}
+                  {imageRow && (
+                    <div
+                      className="sg-answer"
+                      role="img"
+                      aria-label={
+                        'Собрано ' +
+                        picks.length +
+                        ' из ' +
+                        g.length +
+                        '. ' +
+                        picks.map(label).join(', ')
+                      }
+                    >
+                      {Array.from({ length: g.length }, (_, i) => (
+                        <div
+                          data-full={!!picks[i]}
+                          data-next-slot={!!tip && i === picks.length}
+                          key={i}
+                        >
+                          {picks[i] ? <Picture name={picks[i]} /> : i + 1}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+              <div
+                className={'sg-options' + (hunt ? ' sg-search' : pairs ? ' sg-pairs' : '')}
+                data-path={path}
+                style={hunt ? { backgroundImage: 'url(' + worldPics[topic] + ')' } : undefined}
+              >
+                {options.map((value) => {
+                  const selected =
+                    picks.includes(value) &&
+                    (hunt ||
+                      pairs ||
+                      g.kind === 'group' ||
+                      g.kind === 'pick' ||
+                      g.kind === 'choice')
+                  const face = pairs ? g.cue[Number(value)] : value
+                  const hidden = pairs && !selected && !hint && miss !== value
+                  const matched =
+                    selected && (!pairs || picks.indexOf(value) < picks.length - (picks.length % 2))
+                  const forward = path ? arrows.indexOf(value) + 1 : undefined
+                  return (
+                    <button
+                      type="button"
+                      key={value}
+                      className="sg-card"
+                      ref={tip?.value === value ? suggested : undefined}
+                      data-option={value}
+                      data-dir={forward}
+                      aria-label={
+                        pairs
+                          ? 'Карточка ' + (Number(value) + 1) + (hidden ? '' : '. ' + label(face))
+                          : label(value)
+                      }
+                      data-hidden={hidden}
+                      data-hint={tip?.value === value}
+                      data-picked={matched}
+                      disabled={done || selected || (path && !accepted.includes(value))}
+                      onClick={(event) => {
+                        followWithKeyboard.current = event.detail === 0
+                        select(value)
+                      }}
+                    >
+                      <Picture
+                        key={hidden ? 'back' : face}
+                        name={hidden ? '?' : face}
+                        caption={!path && !hunt && !pairs}
+                      />
+                      {matched && <Check className="sg-check" />}
+                      {pairs && tip && !selected && (
+                        <span className="sg-pair-number" aria-hidden="true">
+                          {Number(value) + 1}
+                        </span>
+                      )}
+                      {tip?.value === value && <PointingHand key={picks.length} />}
+                    </button>
+                  )
+                })}
+              </div>
+              <div className="sg-feedback" role="status" data-done={done}>
+                {note}
+              </div>
+              {audio.failed && (
+                <small role="alert">Русский голос недоступен. Можно играть по картинкам.</small>
+              )}
+            </div>
+          </section>
+          <footer className="sg-controls">
+            <button onClick={() => (audio.speaking ? audio.stop() : audio.play())}>
+              {audio.speaking ? <Pause /> : <Volume2 />}
+              {audio.speaking ? 'Стоп' : 'Слушать'}
+            </button>
+            {!done && !free && (
+              <button
+                aria-pressed={hint}
+                onClick={(event) => {
+                  followWithKeyboard.current = event.detail === 0
+                  update({ hint: !hint, covered: false })
+                  retry('')
+                }}
+              >
+                <Lightbulb />
+                {hint ? 'Скрыть' : 'Подсказка'}
+              </button>
+            )}
+            {picks.length > 0 && (imageRow || path || pairs || decorating || hunt) && (
+              <button
+                onClick={() => {
+                  if (path) depart(location)
+                  update({
+                    picks: picks.slice(0, pairs && picks.length % 2 === 0 ? -2 : -1),
+                    hint: false,
+                  })
+                  retry('')
+                }}
+              >
+                <Undo2 />
+                Отменить шаг
+              </button>
+            )}
+            <button onClick={reset}>
+              <RotateCcw />
+              Заново
+            </button>
+            <button ref={next} data-next={done} onClick={() => jump(index + 1)}>
+              {done ? (index === count - 1 ? 'Завершить' : 'Дальше') : 'Пропустить'}
+              <ArrowRight />
+            </button>
+          </footer>
+        </>
+      )}
       <dialog ref={modal} className="sg-rest" aria-label="Пауза" onCancel={() => pause(false)}>
         <h2>Можно отдохнуть</h2>
         <p>Вернись к игре, когда захочешь.</p>
@@ -675,7 +736,7 @@ function Round({
           Продолжить
           <ArrowRight />
         </button>
-        <button onClick={close}>Все игры</button>
+        <button onClick={close}>{count === 1 ? 'Мультики' : 'Все игры'}</button>
       </dialog>
     </div>
   )

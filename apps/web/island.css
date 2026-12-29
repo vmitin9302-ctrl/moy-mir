@@ -358,6 +358,14 @@
 .mm.hub .hero.entry-art .island-entry.quick-start:hover {
   background: #ffcc5e;
 }
+.mm.hub .hero.entry-art .island-entry.film-start {
+  background: #ffdbc8;
+  color: #752f29;
+  box-shadow: 0 4px #e19c7e;
+}
+.mm.hub .hero.entry-art .island-entry.film-start:hover {
+  background: #ffc6a5;
+}
 .mm.hub .hero.entry-art .island-entry.pen-start {
   background: #e0e6ff;
   color: #3b4380;

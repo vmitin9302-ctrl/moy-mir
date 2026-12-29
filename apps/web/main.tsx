@@ -178,7 +178,7 @@ function App({
   const [error, fail] = useState(false)
   const [fileError, fileWarning] = useState(false)
   const [island, explore] = useState(false)
-  const [islandStart, quickStart] = useState<'all' | 'writing'>()
+  const [islandStart, quickStart] = useState<'all' | 'writing' | 'cartoons'>()
   const [practice, train] = useState(false)
   const [busy, lock] = useState(false)
   const [done, finish] = useState(false)
@@ -930,6 +930,15 @@ function App({
                   }}
                 >
                   Игры по шагам <ArrowRight />
+                </button>
+                <button
+                  className="island-entry film-start"
+                  onClick={() => {
+                    quickStart('cartoons')
+                    explore(true)
+                  }}
+                >
+                  Мультики <ArrowRight />
                 </button>
                 <button
                   className="island-entry pen-start"

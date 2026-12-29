@@ -236,15 +236,15 @@ export function shadow(c: Paper, id: GuideId, rig: Pose) {
         rig.lift > 1 || s * rig.stride > 0.12 ? '#7431500b' : '#74315029',
       )
 }
-export function drawActor(c: Paper, id: GuideId, rig: Pose) {
+export function drawActor(c: Paper, id: GuideId, rig: Pose, barePaws = false) {
   c.save()
   c.translate(0, -rig.lift)
   const squeeze = 0.045 * rig.compress - 0.016 * rig.flight
   c.scale(1 + squeeze, 1 - squeeze)
-  paintCharacter(c, id, rig)
+  paintCharacter(c, id, rig, barePaws)
   c.restore()
 }
-function paintCharacter(c: Paper, id: GuideId, rig: Pose) {
+function paintCharacter(c: Paper, id: GuideId, rig: Pose, barePaws: boolean) {
   const { oval: e, box: r, at, path: p, line: l, star, flower, wash, glow } = pen(c)
   const [fur, dark, edge, accent, iris] = palettes[id]
   const a = rig,
@@ -501,7 +501,7 @@ function paintCharacter(c: Paper, id: GuideId, rig: Pose) {
       l(leg, edge, 33)
       l(leg, body, 25)
       at(x, y, -step * 0.28 - 0.15 * a.flight, 1 + a.sit * 0.08, 1 + 0.31 * a.sit, () => {
-        const boot = rabbit || bot
+        const boot = (rabbit && !barePaws) || bot
         const paw = boot ? accent : owl ? '#ffb745' : panda ? dark : fur
         e(
           4,

@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import { worlds } from '../../content/lessons/library'
+import { cartoons } from '../../content/lessons/cartoons'
 import {
   completeGame,
   decorations,
@@ -16,6 +17,26 @@ import { clipsFor } from './voiceLibrary'
 
 const stories = Object.values(storyRoutes)
 const games = stories.flatMap(({ games }) => games)
+
+it('Все мультики показывают доступные ходы своего задания и имеют встроенный голос', () => {
+  expect(Object.keys(cartoons).sort()).toEqual(Object.keys(storyRoutes).sort())
+  for (const key of Object.keys(cartoons) as (keyof typeof cartoons)[]) {
+    const { step, game, script, moves } = cartoons[key]
+    expect(game).toBe(storyRoutes[key].games[step - 1])
+    expect(script).toHaveLength(moves.length + 2)
+    for (const line of script) expect(clipsFor(line), line).not.toBeNull()
+    for (const easy of [false, true]) {
+      const picks: string[] = []
+      for (const move of moves) {
+        expect(completeGame(game, picks)).toBe(false)
+        expect(menu(game, 0, easy, picks)).toContain(move)
+        expect(nextChoices(game, picks)).toContain(move)
+        picks.push(move)
+      }
+      expect(completeGame(game, picks)).toBe(true)
+    }
+  }
+})
 
 it.each([true, false])(
   'Подсказка ведёт по видимым карточкам и не выбирает за ребёнка, упрощение %s',

@@ -25,6 +25,7 @@ import {
   watchCue,
 } from '../../content/lessons/airWriting.ts'
 import { moveLine, packs as shortGames, storyRoutes } from '../../content/lessons/shortGames.ts'
+import { cartoons } from '../../content/lessons/cartoons.ts'
 
 const lines = new Map()
 function take(group, line, voice = 'dmitri') {
@@ -141,6 +142,8 @@ for (const { games } of [...Object.values(shortGames), ...Object.values(storyRou
     for (const value of moves) take('coach', moveLine(game, value))
   }
 }
+for (const [world, film] of Object.entries(cartoons))
+  for (const line of film.script) take('cartoons', line, world === 'transport' ? 'denis' : 'dmitri')
 const result = [...lines.values()]
 writeFileSync(process.argv[2], JSON.stringify(result, null, 2))
 console.log(

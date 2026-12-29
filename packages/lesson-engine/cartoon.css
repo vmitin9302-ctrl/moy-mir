@@ -1,0 +1,279 @@
+.film {
+  --film-space: max(276px, 17.3em);
+  width: min(100%, 83em, max(550px, (100dvh - var(--film-space)) * 2.087));
+  margin: 0 auto;
+}
+.film-screen {
+  position: relative;
+  border-radius: 1.65em;
+  overflow: hidden;
+  aspect-ratio: 960/460;
+  background: #ecf5dc;
+  box-shadow: 0 4px 0 #24455820;
+}
+.film-screen canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.film-screen > span {
+  position: absolute;
+  inset: 45% 0 auto;
+}
+.film-paper {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5%;
+}
+.film-paper img {
+  max-height: 100%;
+  max-width: 33%;
+}
+.film-paper strong {
+  font-size: 1.32em;
+}
+.film-caption {
+  display: grid;
+  justify-items: center;
+  gap: 0.55em;
+  margin: 0.95em 0;
+}
+.film-caption h1 {
+  line-height: 1.18;
+}
+.film-dots,
+.film-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55em;
+}
+.film-dots i {
+  border-radius: 9px;
+  width: 0.72em;
+  height: 0.72em;
+  background: #c0d5ce;
+}
+.film-dots i[data-past='true'] {
+  background: var(--green);
+}
+.film-dots i[data-current='true'] {
+  width: 1.7em;
+  background: #ffd279;
+  border: 2px solid #995425;
+}
+.film-actions {
+  flex-wrap: wrap;
+}
+.sg .film-actions .film-go {
+  color: white;
+  background: var(--green);
+  border-color: transparent;
+  box-shadow: 0 3px #074c53;
+}
+.sg .film-actions .film-go:hover {
+  background: #005650;
+}
+.sg .sg-menu .sg-replay {
+  background: #ffebbb;
+  color: #573d25;
+}
+.sg[data-theme='contrast'] .film-screen {
+  border: 3px solid var(--ink);
+}
+.sg[data-theme='contrast'] .film-actions button {
+  border: 2px solid var(--ink);
+}
+@media (max-width: 770px), (max-height: 610px) {
+  .film-screen {
+    border-radius: 1em;
+  }
+  .film-actions button {
+    font-size: 0.94em;
+    padding: 0.46em 0.6em;
+    min-height: 44px;
+  }
+  .film-caption {
+    gap: 0.45em;
+    margin: 0.62em 0;
+  }
+  .film-caption h1 {
+    font-size: clamp(21px, 4.9vw, 29px);
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .sg .sg-play:has(.film) {
+    padding-bottom: 0;
+  }
+  .sg .sg-play .film {
+    width: 100%;
+    display: grid;
+    grid-template-columns: min(59%, (100dvh - 124px) * 2.087) 1fr;
+    gap: 0.42em;
+  }
+  .film-screen {
+    grid-row: span 2;
+    align-self: center;
+  }
+  .film-caption {
+    margin: 0;
+    align-content: center;
+  }
+  .film-caption h1 {
+    font-size: clamp(18px, 3vw, 24px);
+  }
+  .film-actions {
+    gap: 0.39em;
+    align-content: center;
+  }
+  .film-actions button {
+    font-size: 0.88em;
+    min-height: 42px;
+    padding: 0.26em 0.41em;
+  }
+  .film-actions button:not(:first-child) svg {
+    display: none;
+  }
+  .sg[data-film='true']:has(.sg-play) .sg-top {
+    position: absolute;
+    background: none;
+    border: none;
+    padding: 0.25em 0 0 2%;
+    font-size: 0.84em;
+  }
+  .sg[data-film='true'] .sg-top button {
+    padding-inline: 0.48em;
+  }
+  .sg[data-film='true']:has(.sg-play) .sg-top strong {
+    display: none;
+  }
+  .sg[data-film='true'] .sg-play .sg-menu {
+    padding-left: 122px;
+    gap: 0.33em;
+    justify-content: flex-end;
+    font-size: 0.84em;
+  }
+  .sg[data-film='true'] .sg-play .sg-menu > button {
+    padding-inline: 0.5em;
+  }
+  .sg[data-film='true'] .sg-play .sg-work {
+    display: grid;
+    grid-template-columns: minmax(0, 36%) minmax(0, 1fr);
+    justify-items: center;
+    align-items: center;
+    align-content: center;
+    padding: 0.25em 0.5em;
+    gap: 0.3em;
+  }
+  .sg[data-film='true'] .sg-play .sg-work :is(h1, .sg-feedback) {
+    grid-column: 1/-1;
+  }
+  .sg[data-film='true'] .sg-work h1 {
+    font-size: clamp(18px, 3vw, 24px);
+  }
+  .sg[data-film='true'] .sg-play .sg-work .sg-options:not([data-path='true']) {
+    grid-column: 2;
+    grid-row: 2 / span 2;
+    gap: 0.32em;
+    --pic: min(15vh, 58px);
+  }
+  .sg[data-film='true'] .sg-play .sg-work .sg-options[data-path='false'] .sg-card {
+    flex: 1;
+    min-width: 0;
+    padding: 0.2em;
+    min-height: 74px;
+    font-size: 0.92em;
+  }
+  .sg[data-film='true'] .sg-play .sg-work .sg-sea {
+    --pic: clamp(32px, 11dvh, 50px);
+    gap: 3px;
+    padding: 4px;
+  }
+  .sg[data-film='true'] .sg-play .sg-work .sg-cue {
+    --pic: min(6.4vw, 47px);
+    padding: 0.12em;
+    gap: 0.2em;
+  }
+  .sg[data-film='true'] .sg-play .sg-work .sg-answer {
+    --pic: clamp(32px, 11dvh, 48px);
+    gap: 0.3em;
+  }
+  .sg[data-film='true'] .sg-play .sg-controls {
+    gap: 0.33em;
+    font-size: 0.87em;
+    justify-content: center;
+  }
+  .sg[data-film='true'] .sg-play .sg-controls button {
+    min-height: 44px;
+    padding: 0.24em 0.45em;
+  }
+}
+@media (max-width: 650px) {
+  .sg[data-film='true'] .sg-play .sg-controls button svg,
+  .sg[data-film='true'] .sg-replay svg {
+    display: none;
+  }
+  .sg[data-film='true'] .sg-play .sg-controls button {
+    font-size: 0.9em;
+    min-height: 44px;
+    padding: 0.22em 0.35em;
+  }
+}
+@media (max-width: 650px) and (orientation: portrait) {
+  .sg[data-film='true']:has(.sg-replay) .sg-top strong {
+    display: none;
+  }
+  .sg[data-film='true'] .sg-top {
+    min-height: 56px;
+  }
+  .sg[data-film='true'] .sg-play {
+    position: static;
+  }
+  .sg[data-film='true'] .sg-play .sg-menu .sg-replay {
+    position: absolute;
+    top: 4px;
+    right: 3%;
+    min-height: 46px;
+  }
+}
+@media (max-width: 400px) and (max-height: 660px) {
+  .sg[data-film='true'] .sg-play .sg-sea {
+    --pic: clamp(29px, calc((100dvh - 466px) / 3 - 5px), 52px);
+    gap: 2px;
+    padding: 4px;
+  }
+  .sg[data-film='true'] .sg-play .sg-work .sg-options[data-path='true'] {
+    grid-template-rows: repeat(2, 45px);
+    gap: 0.32em;
+  }
+  .sg[data-film='true'] .sg-play .sg-work .sg-options[data-path='true'] button {
+    min-height: 44px;
+  }
+  .sg[data-film='true'] .sg-play[data-kind='choice'] .sg-options {
+    --pic: 44px;
+    gap: 0.43em;
+  }
+  .sg[data-film='true'] .sg-play[data-kind='choice'] .sg-options .sg-card {
+    flex-basis: 100%;
+    max-width: 100%;
+    min-height: 62px;
+    padding: 0.22em;
+  }
+  .sg[data-film='true'] .sg-play[data-kind='choice'] .sg-options .sg-picture {
+    flex-direction: row;
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+  }
+}
+@media (min-width: 900px) {
+  .sg[data-film='true'] .sg-shelf {
+    gap: 0.77em;
+    margin-top: 0.85em;
+  }
+  .sg[data-film='true'] .sg-lobby h1 {
+    margin: 0.4em 0 0;
+  }
+}
