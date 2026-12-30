@@ -5,6 +5,11 @@
   "type": "module",
   "packageManager": "pnpm@11.25.0",
   "scripts": {
+    "family:build": "tsc --noEmit && vite build apps/family",
+    "family:preview": "vite preview apps/family --host 127.0.0.1 --port 4186 --strictPort",
+    "family:package": "node tools/ops/family.mjs",
+    "family:android": "node tools/android/build.mjs --family",
+    "family:test": "playwright test --config tests/family/config.ts",
     "web:package": "node tools/ops/portable.mjs",
     "android:test": "node tools/android/build.mjs",
     "db:backup": "node tools/ops/backup.mjs backup",

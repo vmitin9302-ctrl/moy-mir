@@ -2,7 +2,10 @@
 import { createServer } from 'node:http'
 import { readdirSync, readFileSync } from 'node:fs'
 import { extname } from 'node:path'
+import { spawn } from 'node:child_process'
 const root = new URL('site/', import.meta.url)
+const family = readFileSync(new URL('index.html', root), 'utf8').includes('name="mm-family"')
+const port = family ? 4186 : 4180
 const types = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css',
@@ -32,7 +35,7 @@ const files = new Set([
 ])
 createServer((req, res) => {
   const end = (code) => res.writeHead(code).end()
-  if (req.headers.host !== '127.0.0.1:4180') return end(403)
+  if (req.headers.host !== '127.0.0.1:' + port) return end(403)
   if (!['GET', 'HEAD'].includes(req.method)) return end(405)
   const path = req.url.split('?')[0]
   const file = path === '/' ? 'index.html' : path.slice(1)
@@ -51,4 +54,11 @@ createServer((req, res) => {
   } catch {
     end(404)
   }
-}).listen(4180, '127.0.0.1', () => console.log('Мой мир  ·  http://127.0.0.1:4180/'))
+}).listen(port, '127.0.0.1', () => {
+  const url = 'http://127.0.0.1:' + port + '/'
+  console.log((family ? 'Мой мир дома' : 'Мой мир') + '  ·  ' + url)
+  if (family && process.platform === 'win32' && process.argv.includes('--open')) {
+    const browser = spawn('explorer.exe', [url], { stdio: 'ignore', windowsHide: true })
+    browser.on('error', () => console.log('Откройте в браузере ' + url))
+  }
+})

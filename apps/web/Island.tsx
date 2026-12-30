@@ -25,11 +25,13 @@ export default function Island({
   start,
   open,
   exit,
+  family,
 }: {
   storage: string
   start?: 'all' | 'writing' | 'cartoons'
   open: (id: string) => void
   exit: () => void
+  family?: (world: WorldId) => void
 }) {
   const [quick, play] = useState<WorldId | 'all' | 'writing' | null>(
     start === 'cartoons' ? 'all' : (start ?? null),
@@ -115,6 +117,7 @@ export default function Island({
     return (
       <Suspense fallback={<p>Открываем игры…</p>}>
         <ShortGames
+          family={family}
           length={length}
           setLength={setLength}
           start={quick === 'all' ? undefined : quick}
@@ -187,7 +190,7 @@ export default function Island({
       <div className="arch-footer">
         <img src={fox} alt="Лучик" />
         <strong>Выбери место для игры</strong>
-        <span>Тренировка без записи в дневник</span>
+        <span>{family ? 'Можно играть в своём темпе' : 'Тренировка без записи в дневник'}</span>
       </div>
       <dialog
         ref={modal}

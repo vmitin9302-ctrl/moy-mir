@@ -102,11 +102,20 @@ type Props = LengthChoice & {
   system: boolean
   start?: WorldId
   exit: () => void
+  family?: (world: WorldId) => void
 }
 type Attempt = { picks: string[]; hint: boolean; covered: boolean }
 const empty: Attempt = { picks: [], hint: false, covered: false }
 
-export default function ShortGames({ length, setLength, prefs, system, start, exit }: Props) {
+export default function ShortGames({
+  length,
+  setLength,
+  prefs,
+  system,
+  start,
+  exit,
+  family,
+}: Props) {
   const [topic, open] = useState(start)
   const [index, go] = useState(0)
   const [still, freeze] = useState(
@@ -120,7 +129,8 @@ export default function ShortGames({ length, setLength, prefs, system, start, ex
   const [paused, pause] = useState(false)
   const [sound, setSound] = useState(
     () =>
-      prefs.narrate || (!start && !still && !system && prefs.effects && prefs.theme === 'normal'),
+      prefs.narrate ||
+      (!family && !start && !still && !system && prefs.effects && prefs.theme === 'normal'),
   )
   const story = length === 4
   const count = length
@@ -185,9 +195,9 @@ export default function ShortGames({ length, setLength, prefs, system, start, ex
       data-quiet={system || still || !prefs.effects || prefs.theme !== 'normal'}
     >
       <header className="sg-top">
-        <button onClick={back}>
+        <button onClick={family && start && duet ? exit : back}>
           <ArrowLeft />
-          {pack ? (film ? 'Мультики' : 'Все игры') : 'Назад'}
+          {family && start && duet ? 'Домой' : pack ? (film ? 'Мультики' : 'Все игры') : 'Назад'}
         </button>
         <strong>
           {film
@@ -289,7 +299,7 @@ export default function ShortGames({ length, setLength, prefs, system, start, ex
               : film
                 ? '12 мультиков с заданиями.'
                 : '144 задания для тренировки.'}{' '}
-            Ответы не записываются в дневник.
+            {!family && 'Ответы не записываются в дневник.'}
           </p>
         </section>
       ) : duet ? (
@@ -297,6 +307,7 @@ export default function ShortGames({ length, setLength, prefs, system, start, ex
           <GameMenu {...menuProps} paused={paused} pause={pause} film />
           <Duet
             world={topic!}
+            onFinish={family}
             prefs={menuProps.prefs}
             readAloud={setSound}
             paused={paused}

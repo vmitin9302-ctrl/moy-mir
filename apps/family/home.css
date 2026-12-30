@@ -1,0 +1,608 @@
+body {
+  background: #fffbf0;
+}
+.family,
+.family * {
+  box-sizing: border-box;
+}
+.family {
+  --ink: #193c50;
+  --teal: #086a61;
+  width: min(91%, 72em);
+  margin: auto;
+  color: var(--ink);
+  font:
+    700 clamp(17px, 1.31vw, 30px) / 1.33 'Nunito Variable',
+    sans-serif;
+  padding-bottom: 2em;
+}
+.family :is(h1, h2, h3, p) {
+  margin: 0;
+}
+.family > header,
+.fam-brand,
+.family nav,
+.fam-parent header,
+.fam-start,
+.fam-meta,
+.fam-reset {
+  display: flex;
+  align-items: center;
+  gap: 0.65em;
+}
+.family > header,
+.fam-parent header {
+  justify-content: space-between;
+}
+.family > header {
+  min-height: 5.65em;
+  padding-block: 0.9em;
+}
+.fam-brand {
+  gap: 0.24em;
+  font-weight: 950;
+  font-size: 1.68em;
+  letter-spacing: -0.043em;
+  white-space: nowrap;
+}
+.fam-brand span {
+  color: var(--teal);
+}
+.fam-brand img {
+  width: 1.7em;
+  margin-right: 0.12em;
+}
+.family .fam-cards {
+  background: none;
+  min-height: 0;
+  font: inherit;
+}
+.family button,
+.family .fam-cards > button:not(.farm-hit) {
+  font: inherit;
+  font-weight: 850;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  min-height: 48px;
+  padding: 0.69em 0.97em;
+  border: 2px solid #d3e5dd;
+  border-radius: 1em;
+  background: #fff;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.family .fam-cards > button:not(.farm-hit),
+.family nav > button {
+  background: #fffef8;
+  color: #215961;
+}
+.family button:is(:focus-visible, :hover),
+.family .fam-cards > button:not(.farm-hit):hover {
+  border-color: #218177;
+}
+.family :is(button, input):focus-visible {
+  outline: 4px solid #2a5bc4;
+  outline-offset: 4px;
+}
+.family button:active {
+  transform: translateY(2px);
+}
+.family button > svg,
+.fam-meta svg {
+  height: 1.33em;
+  width: 1.33em;
+  flex-shrink: 0;
+}
+.fam-feature {
+  border-radius: 2.25em;
+  overflow: hidden;
+  background: #e0f6ed;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  min-height: clamp(18.4em, 44dvh, 24em);
+}
+.fam-stage {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 62%;
+  background-size: cover;
+  background-position: 55% 53%;
+  z-index: -1;
+  display: flex;
+  align-items: end;
+  justify-content: flex-end;
+  padding: 1.2% 2.2% 1.7% 5%;
+}
+.fam-stage:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #e0f6ed 0%, #e0f6edeb 5%, #e0f6ed70 21%, transparent 45%);
+}
+.fam-stage > div {
+  width: 47%;
+  height: 94%;
+  position: relative;
+}
+.fam-stage > div + div {
+  width: 45%;
+  height: 89%;
+  transform: scaleX(-1);
+}
+.fam-copy {
+  padding: 2.25em 0 2.25em 4.3%;
+  width: 50%;
+  position: relative;
+}
+.fam-meta {
+  color: #0c5e56;
+  gap: 0.48em;
+  font-size: 0.96em;
+  font-weight: 850;
+}
+.fam-meta span {
+  color: #5a988a;
+}
+.family .fam-copy h1 {
+  letter-spacing: -0.046em;
+  font-size: clamp(2em, 3.7vw, 2.82em);
+  line-height: 1.07;
+  font-weight: 950;
+  margin: 0.31em 0;
+}
+.family .fam-copy p {
+  font-size: 1.18em;
+  font-weight: 700;
+  max-width: 19em;
+  text-wrap: balance;
+}
+.fam-start {
+  margin-top: 1.34em;
+}
+.family .fam-start button {
+  min-height: 2.95em;
+  min-width: 2.95em;
+  padding: 0.7em;
+  font-size: 1.14em;
+  border: 0;
+  border-radius: 50%;
+  color: var(--teal);
+}
+.family .fam-start .fam-go,
+.family .fam-go {
+  color: #fff;
+  background: #057467;
+  border-radius: 1.1em;
+  box-shadow: 0 0.2em 0 #075247;
+  padding-inline: 1.35em;
+  font-weight: 900;
+  border: 0;
+}
+.family .fam-go:hover {
+  background: #005d56;
+}
+.family .fam-start .fam-go:active,
+.family .fam-go:active {
+  box-shadow: none;
+}
+.family > h2 {
+  font-size: 1.62em;
+  letter-spacing: -0.03em;
+  margin: 0.96em 0 0.52em;
+  font-weight: 900;
+}
+.fam-links {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.05em;
+}
+.family .fam-links button {
+  flex-direction: column;
+  position: relative;
+  gap: 0.72em;
+  background: white;
+  border: 0;
+  box-shadow:
+    0 4px 0 #e1dfd2,
+    0 0 0 1px #ebe8d9;
+  border-radius: 1.45em;
+  padding: 0.48em 0.48em 1em;
+  text-align: left;
+}
+.family .fam-links button:enabled:hover {
+  box-shadow:
+    0 4px 0 #8dc6ae,
+    0 0 0 2px #349c85;
+}
+.fam-art {
+  width: 100%;
+  height: clamp(6.3em, 15dvh, 9em);
+  border-radius: 1.05em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fce4cf;
+  overflow: hidden;
+}
+.fam-art img {
+  height: 92%;
+  max-width: 54%;
+  object-fit: contain;
+}
+.fam-art img + img {
+  margin-left: -6%;
+}
+[data-link='games'] .fam-art {
+  background: #d5f0f8;
+}
+[data-link='games'] .fam-art img + img {
+  height: 58%;
+  margin-left: -11%;
+  margin-top: 13%;
+}
+[data-link='writing'] .fam-art {
+  background: #e9e2fa;
+}
+[data-link='writing'] img {
+  height: 75%;
+  transform: rotate(-10deg);
+}
+[data-link='writing'] img + img {
+  transform: rotate(9deg);
+  margin-left: -2%;
+}
+[data-link='island'] .fam-art {
+  background: #dcf2d8;
+}
+[data-link='island'] img {
+  max-width: 100%;
+  height: 100%;
+}
+.fam-label {
+  width: 100%;
+  padding-left: 0.54em;
+  padding-right: 1.45em;
+}
+.fam-label strong,
+.fam-label small {
+  display: block;
+}
+.fam-label strong {
+  font-size: 1.22em;
+  letter-spacing: -0.03em;
+  font-weight: 900;
+  line-height: 1.14;
+}
+.fam-label small {
+  margin-top: 0.24em;
+  color: #506878;
+  font-size: 0.91em;
+}
+.fam-links button > svg {
+  position: absolute;
+  right: 0.84em;
+  bottom: 1.74em;
+  color: var(--teal);
+}
+.fam-parent {
+  border: none;
+  border-radius: 1.5em;
+  background: #fffdf6;
+  font: inherit;
+  color: var(--ink);
+  padding: 1.4em;
+  width: min(31em, 93vw);
+  max-height: 90dvh;
+  overscroll-behavior: contain;
+}
+.fam-parent::backdrop {
+  background: #17324380;
+}
+.fam-parent header button {
+  padding: 0.5em;
+  min-width: 48px;
+}
+.family .fam-parent p {
+  margin: 0.75em 0;
+  color: #415b6a;
+  font-weight: 650;
+}
+.fam-parent label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+  border-top: 1px solid #c6ded4;
+  min-height: 3.1em;
+  cursor: pointer;
+}
+.fam-parent input {
+  width: 1.55em;
+  height: 1.55em;
+  accent-color: var(--teal);
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.family .fam-parent h3 {
+  margin-top: 0.9em;
+}
+.fam-parent ul {
+  margin: 0.4em 0;
+  padding-left: 1.3em;
+}
+.family .fam-parent .fam-go {
+  width: 100%;
+  margin-top: 0.8em;
+}
+.fam-parent .fam-reset {
+  flex-wrap: wrap;
+}
+.family .fam-parent .fam-clear {
+  padding: 0.25em 0;
+  border: 0;
+  background: none;
+  color: var(--teal);
+  text-decoration: underline;
+}
+@media (max-width: 1000px) {
+  .family {
+    width: 94%;
+  }
+  .fam-links {
+    gap: 0.7em;
+  }
+  .fam-label strong {
+    font-size: 1.1em;
+  }
+  .fam-label small {
+    font-size: 0.8em;
+  }
+  .fam-label {
+    padding-inline: 0.32em;
+  }
+  .fam-links button > svg {
+    display: none;
+  }
+  .family .fam-copy p {
+    font-size: 1.06em;
+  }
+  .fam-copy {
+    width: 53%;
+  }
+  .fam-stage {
+    width: 57%;
+  }
+  .family .fam-start button {
+    font-size: 1em;
+  }
+}
+@media (max-width: 790px) {
+  .fam-links {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .family > header {
+    min-height: 4.65em;
+  }
+  .fam-brand {
+    font-size: 1.38em;
+  }
+  .family nav {
+    font-size: 0.86em;
+  }
+  .family .fam-start button {
+    padding-inline: 0.85em;
+  }
+  .family .fam-copy h1 {
+    font-size: 1.94em;
+  }
+  .fam-copy {
+    padding-block: 1.55em;
+  }
+  .fam-feature {
+    min-height: 15em;
+  }
+  .family .fam-links button {
+    flex-direction: row;
+    padding: 0.4em;
+    gap: 0.5em;
+  }
+  .fam-art {
+    width: 38%;
+    height: 5.5em;
+    flex-shrink: 0;
+  }
+  .fam-label {
+    width: auto;
+    flex: 1;
+  }
+}
+@media (max-width: 620px) {
+  .family {
+    width: 92%;
+  }
+  .family > header {
+    flex-wrap: wrap;
+    gap: 0.45em;
+    justify-content: center;
+    padding: 0.67em 0;
+  }
+  .family nav {
+    justify-content: space-between;
+    width: 100%;
+    gap: 0.4em;
+  }
+  .family nav > button,
+  .family .fam-cards > button:not(.farm-hit) {
+    padding: 0.46em 0.66em;
+    gap: 0.35em;
+    min-height: 44px;
+  }
+  .fam-feature {
+    display: block;
+    border-radius: 1.55em;
+  }
+  .fam-stage {
+    width: 100%;
+    height: clamp(142px, 44vw, 236px);
+    padding: 1% 6% 3%;
+    position: relative;
+    bottom: auto;
+    justify-content: center;
+  }
+  .fam-stage:before {
+    background: linear-gradient(0deg, #e0f6ed 0%, transparent 21%);
+  }
+  .fam-copy {
+    width: 100%;
+    padding: 0.35em 1em 1.26em;
+    text-align: center;
+  }
+  .fam-meta {
+    display: none;
+  }
+  .family .fam-copy h1 {
+    font-size: clamp(24px, 7vw, 34px);
+    margin: 0 0 0.2em;
+  }
+  .family .fam-copy p {
+    font-size: 1em;
+    margin: auto;
+  }
+  .fam-start {
+    justify-content: center;
+    margin-top: 0.78em;
+  }
+  .family > h2 {
+    font-size: 1.35em;
+    margin: 0.78em 0 0.48em;
+  }
+  .family .fam-links button {
+    flex-direction: column;
+    text-align: center;
+    gap: 0.47em;
+    padding-bottom: 0.74em;
+    border-radius: 1.16em;
+  }
+  .fam-art {
+    width: 100%;
+    height: clamp(70px, 22vw, 114px);
+    border-radius: 0.85em;
+  }
+  .fam-label {
+    padding: 0;
+  }
+  .fam-label strong {
+    font-size: 1em;
+  }
+  .fam-label small {
+    display: none;
+  }
+  .fam-links {
+    gap: 0.8em 0.73em;
+  }
+}
+@media (max-width: 374px) {
+  .family nav {
+    font-size: 0.78em;
+  }
+  .fam-start {
+    gap: 0.45em;
+  }
+  .family .fam-start button {
+    font-size: 0.94em;
+  }
+  .fam-label strong {
+    font-size: 0.95em;
+  }
+}
+@media (orientation: landscape) and (max-height: 490px) {
+  .family > header {
+    flex-wrap: nowrap;
+    min-height: 0;
+    justify-content: space-between;
+    padding: 0.43em 0;
+  }
+  .family .fam-brand {
+    font-size: 1.12em;
+  }
+  .family nav {
+    width: auto;
+    font-size: 0.78em;
+  }
+  .family .fam-meta,
+  .family .fam-copy p {
+    display: none;
+  }
+  .fam-feature {
+    display: flex;
+    min-height: 9em;
+  }
+  .fam-stage {
+    position: absolute;
+    width: 53%;
+    height: 100%;
+    padding: 1% 0;
+  }
+  .fam-stage:before {
+    background: linear-gradient(90deg, #e0f6ed, transparent 43%);
+  }
+  .family .fam-copy {
+    width: 55%;
+    padding: 1em;
+  }
+  .family .fam-copy h1 {
+    font-size: 1.59em;
+  }
+  .fam-start {
+    margin-top: 0.65em;
+  }
+  .family .fam-start button {
+    min-height: 44px;
+    font-size: 0.9em;
+  }
+  .family > h2 {
+    font-size: 1.17em;
+    margin: 0.55em 0;
+  }
+  .family {
+    padding-bottom: 0.65em;
+  }
+  .fam-links {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .family .fam-links button {
+    flex-direction: column;
+    padding: 0.35em;
+    gap: 0.24em;
+    border-radius: 0.9em;
+    text-align: center;
+  }
+  .fam-art {
+    width: 100%;
+    height: clamp(43px, 14.5dvh, 74px);
+    border-radius: 0.7em;
+  }
+  .fam-links small,
+  .fam-links button > svg {
+    display: none;
+  }
+  .fam-label strong {
+    font-size: clamp(14px, 2.45vw, 17px);
+  }
+  .family .fam-copy {
+    padding-block: 0.55em;
+  }
+  .family .fam-feature {
+    min-height: 7.35em;
+  }
+  .family > h2 {
+    margin: 0.35em 0;
+  }
+}

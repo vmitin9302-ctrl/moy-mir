@@ -9,8 +9,14 @@ import Picture from './GamePicture'
 import { PointingHand } from './GameSteps'
 import './duet.css'
 
-export default function Duet(props: FilmControls & { easy: boolean; close: () => void }) {
-  const { world, prefs, readAloud, easy, close } = props
+export default function Duet(
+  props: FilmControls & {
+    easy: boolean
+    close: () => void
+    onFinish?: (world: FilmControls['world']) => void
+  },
+) {
+  const { world, prefs, readAloud, easy, close, onFinish } = props
   const [shot, setShot] = useState(0)
   const [answers, save] = useState<string[]>([])
   const [hint, showHint] = useState(false)
@@ -18,6 +24,9 @@ export default function Duet(props: FilmControls & { easy: boolean; close: () =>
   const lines = dialogue(world, answers)
   const { who, text, request } = lines[shot]
   const last = shot === lines.length - 1
+  useEffect(() => {
+    if (last) onFinish?.(world)
+  }, [last, world, onFinish])
   const line = hint && request?.hint ? request.hint : text
   const { audio, manual, failed, ready, canvas, caption } = useFilm(props, {
     shot,

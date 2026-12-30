@@ -19,9 +19,12 @@ const platform = resolve(
 )
 const exe = process.platform === 'win32' ? '.exe' : ''
 const debug = resolve('.local/android')
-const out = resolve(process.argv[2] || '.local/moy-mir-test.apk')
+const family = process.argv[2] === '--family'
+const out = family
+  ? resolve(process.argv[3] || '.local/moy-mir-family.apk')
+  : resolve(process.argv[2] || '.local/moy-mir-test.apk')
 const src = resolve('apps/android')
-const dist = resolve(process.env.MM_DIST || 'apps/web/dist')
+const dist = resolve(family ? 'apps/family/dist' : process.env.MM_DIST || 'apps/web/dist')
 if (
   !existsSync(platform) ||
   !existsSync(join(tools, 'aapt2' + exe)) ||
@@ -29,9 +32,14 @@ if (
 )
   throw Error('Нужны Android SDK 35, Build Tools 35.0.1, JDK 17 и pnpm build.')
 mkdirSync(debug, { recursive: true, mode: 0o700 })
+if (family) {
+  assert(readFileSync(join(dist, 'index.html'), 'utf8').includes('name="mm-family"'))
+  assert(!existsSync(join(dist, 'push.js')))
+}
 const pwd = join(debug, 'key.pass'),
   store = join(debug, 'debug.jks')
-if (!existsSync(pwd)) writeFileSync(pwd, randomBytes(32).toString('hex'), { mode: 0o600, flag: 'wx' })
+if (!existsSync(pwd))
+  writeFileSync(pwd, randomBytes(32).toString('hex'), { mode: 0o600, flag: 'wx' })
 const env = { ...process.env, MM_KEY: readFileSync(pwd, 'utf8').trim() }
 const tmp = mkdtempSync(join(debug, 'build-'))
 const classes = join(tmp, 'classes')
@@ -57,7 +65,8 @@ run(
   '-I',
   platform,
   '--manifest',
-  join(src, 'AndroidManifest.xml'),
+  join(src, family ? 'FamilyManifest.xml' : 'AndroidManifest.xml'),
+  ...(family ? ['--custom-package', 'org.moymir.pilot'] : []),
   '--java',
   tmp,
   'ui.zip',
@@ -155,6 +164,11 @@ run(
 )
 run(align, '-c', '4', out)
 console.log(run('java', '-jar', signer, 'verify', '--verbose', out))
+if (family) {
+  const permissions = run(aapt, 'dump', 'permissions', out)
+  assert.match(permissions, /org\.moymir\.family/)
+  assert.doesNotMatch(permissions, /uses-permission:/)
+}
 console.log(
   run(aapt, 'dump', 'badging', out)
     .split('\n')
@@ -164,9 +178,12 @@ console.log(
 const files = new Set(run('jar', 'tf', out).split(/\r?\n/))
 assert(!Array.from(files).some((path) => path.includes('\\')))
 assert(files.has('classes.dex') && files.has('assets/index.html'))
-for (const name of readdirSync(join(dist, 'assets'))) assert(files.has('assets/assets/' + name), name)
+for (const name of readdirSync(join(dist, 'assets')))
+  assert(files.has('assets/assets/' + name), name)
 assert(
-  !Array.from(files).some((path) => /\.jks|\.local|key\.pass|\.env|\.sqlite|\.dump|\.url$/.test(path)),
+  !Array.from(files).some((path) =>
+    /\.jks|\.local|key\.pass|\.env|\.sqlite|\.dump|\.url$/.test(path),
+  ),
 )
 console.log(
   statSync(out).size,

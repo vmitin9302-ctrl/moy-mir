@@ -15,7 +15,7 @@ export function cacheVersion(
   return hash.digest('hex').slice(0, 32)
 }
 
-export function offline(): Plugin {
+export function offline(family = false): Plugin {
   return {
     name: 'lesson-cache',
     apply: 'build',
@@ -35,7 +35,9 @@ export function offline(): Plugin {
       const credits =
         readFileSync('THIRD_PARTY_NOTICES.md', 'utf8') +
         '\n\n' +
-        notices.map((name) => name + '\n' + readFileSync('docs/licenses/' + name, 'utf8')).join('\n\n')
+        notices
+          .map((name) => name + '\n' + readFileSync('docs/licenses/' + name, 'utf8'))
+          .join('\n\n')
       this.emitFile({ type: 'asset', fileName: 'licenses.txt', source: credits })
       const urls = [
         '/',
@@ -52,18 +54,45 @@ export function offline(): Plugin {
       ]
       const worker = readFileSync('packages/offline/worker.js', 'utf8')
       const html = bundle['index.html']
+      const shell = family ? 'apps/family/index.html' : 'apps/web/index.html'
+      const files = urls
+        .filter((path) => path !== '/' && !path.startsWith('/assets/'))
+        .map((path) => {
+          let data = readFileSync('apps/web/public' + path)
+          if (family) {
+            if (path === '/manifest.webmanifest') {
+              const base = JSON.parse(data.toString())
+              data = Buffer.from(
+                JSON.stringify({
+                  ...base,
+                  name: 'Мой мир дома',
+                  short_name: 'Мой мир дома',
+                  description: 'Мультуроки, игры и прописи для первого класса',
+                  id: '/family',
+                }),
+              )
+            }
+            this.emitFile({ type: 'asset', fileName: path.slice(1), source: data })
+          }
+          return data
+        })
       const version = cacheVersion(
         urls,
         worker,
-        html?.type === 'asset' ? html.source : readFileSync('apps/web/index.html'),
-        urls
-          .filter((path) => path !== '/' && !path.startsWith('/assets/'))
-          .map((path) => readFileSync('apps/web/public' + path)),
+        html?.type === 'asset' ? html.source : readFileSync(shell),
+        files,
       )
       this.emitFile({
         type: 'asset',
         fileName: 'sw.js',
-        source: 'const version="moy-mir-' + version + '", urls=' + JSON.stringify(urls) + ';\n' + worker,
+        source:
+          'const version="' +
+          (family ? 'moy-family-' : 'moy-mir-') +
+          version +
+          '", urls=' +
+          JSON.stringify(urls) +
+          ';\n' +
+          worker,
       })
     },
   }

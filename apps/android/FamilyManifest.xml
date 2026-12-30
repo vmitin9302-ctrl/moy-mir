@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.moymir.family" android:versionCode="1" android:versionName="1.0.0-test">
+  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+  <queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>
+  <application android:allowBackup="false" android:usesCleartextTraffic="false" android:hardwareAccelerated="true" android:label="Мой мир дома" android:icon="@drawable/launcher" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+    <activity android:name="org.moymir.pilot.LessonActivity" android:exported="true" android:configChanges="keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout" android:windowSoftInputMode="adjustResize" android:resizeableActivity="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>

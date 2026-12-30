@@ -16,6 +16,7 @@ import java.util.Locale;
 public final class LessonActivity extends Activity {
   private static final String ORIGIN="https://appassets.androidplatform.net";
   private WebView view;
+  private boolean family;
   private LocalVoice voice;
   private PermissionRequest microphone;
   private ValueCallback<Uri[]> file;
@@ -23,6 +24,7 @@ public final class LessonActivity extends Activity {
 
   @Override protected void onCreate(Bundle state) {
     super.onCreate(state);
+    family="org.moymir.family".equals(getPackageName());
     view=new WebView(this);
     WebSettings options=view.getSettings();
     options.setJavaScriptEnabled(true);
@@ -30,6 +32,7 @@ public final class LessonActivity extends Activity {
     options.setAllowFileAccess(false);
     options.setAllowContentAccess(false);
     options.setBlockNetworkLoads(true);
+    if(family)options.setMediaPlaybackRequiresUserGesture(false);
     options.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
     options.setGeolocationEnabled(false);
     CookieManager.getInstance().setAcceptThirdPartyCookies(view,false);
@@ -52,7 +55,7 @@ public final class LessonActivity extends Activity {
       @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest request){
         Uri u=request.getUrl();
         if(local(u))return false;
-        if(!request.isForMainFrame()||!request.hasGesture())return true;
+        if(family||!request.isForMainFrame()||!request.hasGesture())return true;
         if("moymir://reminder".equals(u.toString()))configure();
         else if("https".equals(u.getScheme())&&u.getUserInfo()==null&&"/school".equals(u.getEncodedPath())
             &&u.getHost()!=null&&!u.getHost().isEmpty()&&u.getEncodedQuery()==null&&u.getEncodedFragment()==null){
@@ -91,6 +94,7 @@ public final class LessonActivity extends Activity {
         exit.onCustomViewHidden();
       }
       @Override public void onPermissionRequest(PermissionRequest req){
+        if(family){req.deny();return;}
         String[] r=req.getResources();
         if(!local(req.getOrigin())||r.length!=1||!PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r[0])||microphone!=null){
           req.deny();return;
@@ -105,6 +109,7 @@ public final class LessonActivity extends Activity {
         if(req==microphone)microphone=null;
       }
       @Override public boolean onShowFileChooser(WebView v,ValueCallback<Uri[]> callback,FileChooserParams params){
+        if(family)return false;
         if(file!=null)file.onReceiveValue(null);
         file=callback;
         try{
@@ -122,7 +127,7 @@ public final class LessonActivity extends Activity {
     }
     setContentView(view);
     int saved=getSharedPreferences(Reminder.CHANNEL,0).getInt("minutes",-1);
-    if(saved>=0)Reminder.schedule(this,saved);
+    if(!family&&saved>=0)Reminder.schedule(this,saved);
     view.loadUrl(ORIGIN+"/");
   }
   static boolean local(Uri u){
@@ -180,6 +185,15 @@ public final class LessonActivity extends Activity {
   @Override protected void onResume(){super.onResume();if(view!=null)view.onResume();}
   @Override public void onBackPressed(){
     if(view==null){moveTaskToBack(true);return;}
+    if(family){
+      String back="(function(){const dialogs=document.querySelectorAll('dialog[open]');"+
+        "const d=dialogs[dialogs.length-1];if(d){d.dispatchEvent(new Event('cancel'));d.close();return true}"+
+        "const b=document.querySelector('.sg-menu>button,[aria-label=\"Пауза и настройки\"]')"+
+        "||document.querySelector('.sg-top>button,.archipelago>header>button');"+
+        "if(b){b.click();return true}return false})()";
+      view.evaluateJavascript(back,value->{if(!"true".equals(value))moveTaskToBack(true);});
+      return;
+    }
     view.evaluateJavascript("(function(){const dlg=document.querySelector('dialog[open]');if(dlg){dlg.dispatchEvent(new Event('cancel'));return true}const b=document.querySelector('[aria-label=\"Пауза и настройки\"]');if(b){b.click();return true}return false})()",value->{if(!"true".equals(value))moveTaskToBack(true);});
   }
   private void releaseView(boolean rendererGone) {
