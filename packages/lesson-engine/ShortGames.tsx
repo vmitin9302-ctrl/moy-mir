@@ -3,20 +3,14 @@ import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
-  ArrowDown,
-  ArrowUp,
   Check,
   ChevronRight,
   CirclePause,
   Eye,
   EyeOff,
   Film,
-  Flower2,
-  Flower,
-  Heart,
   Lightbulb,
   RotateCcw,
-  Star,
   Volume2,
   Undo2,
   Pause,
@@ -44,44 +38,18 @@ import ReefFish from './ReefFish'
 import GameLength, { type LengthChoice } from './GameLength'
 import { GameSteps, PointingHand } from './GameSteps'
 import { guideNames, guidePics, type GuideGesture } from '../character-system/guideData'
-import { worldPics, toyPic, isletPic } from '../character-system/worlds'
+import { worldPics, isletPic } from '../character-system/worlds'
 import { type Preferences, qualityLevel } from './preferences'
 import { useNarration } from './Narration'
 import AAC, { Help } from './AAC'
-import { AACPicture } from './AACPicture'
+import Picture from './GamePicture'
+import { duets } from '../../content/lessons/duets'
+import Duet from './Duet'
 import './short-games.css'
 import './story-games.css'
 import './game-steps.css'
 
 const topics = Object.keys(packs) as WorldId[]
-const icons = {
-  star: Star,
-  heart: Heart,
-  daisy: Flower,
-  tulip: Flower2,
-  Вверх: ArrowUp,
-  Вправо: ArrowRight,
-  Вниз: ArrowDown,
-  Влево: ArrowLeft,
-}
-function Picture({ name, caption = false }: { name: string; caption?: boolean }) {
-  const card = phrases.get(name)
-  const Icon = icons[name as keyof typeof icons]
-  const src = toyPic(name)
-  const image = card ? (
-    <AACPicture card={card} />
-  ) : src ? (
-    <img src={src} alt="" />
-  ) : Icon ? (
-    <Icon aria-hidden="true" data-icon={name} />
-  ) : null
-  return (
-    <span className="sg-picture">
-      {image ?? <b>{name}</b>}
-      {image && (caption || card) && <span>{label(name)}</span>}
-    </span>
-  )
-}
 function Postcard({
   world,
   stamps,
@@ -147,14 +115,21 @@ export default function ShortGames({ length, setLength, prefs, system, start, ex
   const [easy, simplify] = useState(prefs.simple)
   const [narrate, readAloud] = useState(prefs.narrate)
   const pack = topic && packs[topic]
-  const film = length === 1
+  const duet = length === 2
+  const film = length === 1 || duet
+  const [paused, pause] = useState(false)
+  const [sound, setSound] = useState(
+    () =>
+      prefs.narrate || (!start && !still && !system && prefs.effects && prefs.theme === 'normal'),
+  )
   const story = length === 4
   const count = length
-  const games = !topic
-    ? []
-    : film
-      ? [cartoons[topic].game]
-      : (story ? storyRoutes[topic] : packs[topic]).games
+  const games =
+    !topic || duet
+      ? []
+      : film
+        ? [cartoons[topic].game]
+        : (story ? storyRoutes[topic] : packs[topic]).games
   const route = length === 3 && topic ? shortRoutes[topic] : games.map((_, i) => i)
   // Keep only this visit. A different game or a replay always starts with an empty board.
   const [attempts, save] = useState<Record<number, Attempt>>({})
@@ -163,6 +138,7 @@ export default function ShortGames({ length, setLength, prefs, system, start, ex
   const last = attempts[count - 1]?.picks ?? []
   const creation = finish?.kind === 'make' && completeGame(finish, last) ? last : []
   function restart() {
+    pause(false)
     save({})
     go(0)
   }
@@ -177,6 +153,17 @@ export default function ShortGames({ length, setLength, prefs, system, start, ex
     } else exit()
   }
   const voice = { rate: prefs.rate, volume: prefs.volume, voice: prefs.voice }
+  const fixedFrames = system || (duet && (!prefs.effects || prefs.theme !== 'normal'))
+  const menuProps = {
+    prefs: { ...prefs, narrate: duet ? sound : narrate },
+    readAloud: duet ? setSound : readAloud,
+    close: back,
+    easy,
+    simplify,
+    still: still || fixedFrames,
+    system: fixedFrames,
+    freeze,
+  }
   const animatedEnding =
     !still &&
     !system &&
@@ -189,6 +176,10 @@ export default function ShortGames({ length, setLength, prefs, system, start, ex
     <main
       className="sg"
       data-film={film}
+      data-duet={duet}
+      onKeyDown={(e) => {
+        if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault()
+      }}
       data-theme={prefs.theme}
       data-large={prefs.large || prefs.magnify}
       data-quiet={system || still || !prefs.effects || prefs.theme !== 'normal'}
@@ -201,7 +192,9 @@ export default function ShortGames({ length, setLength, prefs, system, start, ex
         <strong>
           {film
             ? topic
-              ? cartoons[topic].title
+              ? duet
+                ? duets[topic].title
+                : cartoons[topic].title
               : 'Мультики'
             : topic && story
               ? storyRoutes[topic].name
@@ -221,30 +214,65 @@ export default function ShortGames({ length, setLength, prefs, system, start, ex
       </header>
       {!pack ? (
         <section className="sg-lobby">
-          <h1 ref={heading} tabIndex={-1}>
-            {film ? 'Смотри и повторяй' : 'Во что поиграем?'}
-          </h1>
-          <label className="sg-plan">
-            Длина игры <GameLength length={length} setLength={setLength} />
-          </label>
-          <p className="sg-invite">
-            {film
-              ? 'Выбери мультик. Герой покажет, а потом твой ход!'
-              : story
-                ? 'Четыре шага. В конце сделаем открытку!'
-                : 'Выбери «История», чтобы сделать открытку вместе с героем.'}
-          </p>
+          {film ? (
+            <>
+              <h1 className="duet-tabs" ref={heading} tabIndex={-1}>
+                <button aria-pressed={!duet} onClick={() => setLength(1)}>
+                  Смотри и повторяй
+                </button>
+                <button aria-pressed={duet} onClick={() => setLength(2)}>
+                  Помоги героям
+                </button>
+              </h1>
+              {duet ? (
+                <div className="duet-invite">
+                  <p>Выбери историю. Друзья ждут твоей помощи!</p>
+                  <label>
+                    <input type="checkbox" checked={sound} onChange={() => setSound(!sound)} /> С
+                    голосом
+                  </label>
+                </div>
+              ) : (
+                <p className="sg-invite">Герой покажет, а потом твой ход!</p>
+              )}
+            </>
+          ) : (
+            <>
+              <h1 ref={heading} tabIndex={-1}>
+                Во что поиграем?
+              </h1>
+              <label className="sg-plan">
+                Длина игры <GameLength length={length} setLength={setLength} />
+              </label>
+              <p className="sg-invite">
+                {story
+                  ? 'Четыре шага. В конце сделаем открытку!'
+                  : 'Выбери «История», чтобы сделать открытку вместе с героем.'}
+              </p>
+            </>
+          )}
           <div className="sg-shelf">
             {topics.map((key) => {
-              const set = film
-                ? { name: cartoons[key].title, intro: guideNames[packs[key].hero] }
-                : story
-                  ? storyRoutes[key]
-                  : packs[key]
+              const set = duet
+                ? {
+                    name: duets[key].title,
+                    intro: guideNames[packs[key].hero] + ' и ' + guideNames[duets[key].guest],
+                  }
+                : film
+                  ? { name: cartoons[key].title, intro: guideNames[packs[key].hero] }
+                  : story
+                    ? storyRoutes[key]
+                    : packs[key]
               return (
                 <button key={key} onClick={() => open(key)} aria-label={set.name}>
                   <span className="sg-cover">
-                    <img src={isletPic(key)} alt="" />
+                    {duet ? (
+                      [packs[key].hero, duets[key].guest].map((id) => (
+                        <img key={id} src={guidePics[id]} alt="" />
+                      ))
+                    ) : (
+                      <img src={isletPic(key)} alt="" />
+                    )}
                   </span>
                   <span>
                     <strong>{set.name}</strong>
@@ -255,8 +283,29 @@ export default function ShortGames({ length, setLength, prefs, system, start, ex
               )
             })}
           </div>
-          <p className="sg-note">{film ? '12 мультиков с заданиями.' : '144 задания для тренировки.'} Ответы не записываются в дневник.</p>
+          <p className="sg-note">
+            {duet
+              ? '12 мультуроков. В каждом две просьбы.'
+              : film
+                ? '12 мультиков с заданиями.'
+                : '144 задания для тренировки.'}{' '}
+            Ответы не записываются в дневник.
+          </p>
         </section>
+      ) : duet ? (
+        <div className="sg-play duet-play" data-paused={paused}>
+          <GameMenu {...menuProps} paused={paused} pause={pause} film />
+          <Duet
+            world={topic!}
+            prefs={menuProps.prefs}
+            readAloud={setSound}
+            paused={paused}
+            pause={pause}
+            still={menuProps.still}
+            easy={easy}
+            close={back}
+          />
+        </div>
       ) : index >= count ? (
         <section className="sg-finish">
           {story && creation.length ? (
@@ -298,6 +347,7 @@ export default function ShortGames({ length, setLength, prefs, system, start, ex
         <Round
           key={topic + String(index)}
           topic={topic!}
+          {...menuProps}
           index={index}
           gameIndex={route[index]}
           games={route.map((i) => games[i])}
@@ -309,15 +359,7 @@ export default function ShortGames({ length, setLength, prefs, system, start, ex
               [index]: { ...(all[index] ?? empty), ...change },
             }))
           }
-          prefs={{ ...prefs, narrate }}
-          readAloud={readAloud}
-          close={back}
           jump={go}
-          easy={easy}
-          simplify={simplify}
-          still={still || system}
-          system={system}
-          freeze={freeze}
         />
       )}
     </main>
@@ -371,7 +413,6 @@ function Round({
   const [paused, pause] = useState(false)
   const [miss, retry] = useState('')
   const again = !!miss
-  const modal = useRef<HTMLDialogElement>(null)
   const title = useRef<HTMLHeadingElement>(null)
   const next = useRef<HTMLButtonElement>(null)
   const suggested = useRef<HTMLButtonElement>(null)
@@ -410,7 +451,6 @@ function Round({
   const note = feedback()
   const speech = done || tip ? note : again ? g.hint : g.prompt
   const audio = useNarration(speech, paused || watching, prefs, undefined, tip ? picks.length : 0)
-  const voice = { rate: prefs.rate, volume: prefs.volume, voice: prefs.voice }
   function reset() {
     depart(undefined)
     update(empty)
@@ -435,20 +475,6 @@ function Round({
     if (done) next.current?.focus({ preventScroll: true })
     else if (followWithKeyboard.current && hint) suggested.current?.focus()
   }, [done, hint, picks, watching])
-  useEffect(() => {
-    if (paused) modal.current?.showModal()
-    else modal.current?.close()
-  }, [paused])
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {
-        e.preventDefault()
-        pause(true)
-      }
-    }
-    document.addEventListener('keydown', key)
-    return () => document.removeEventListener('keydown', key)
-  }, [])
   const imageRow =
     g.kind !== 'choice' && g.kind !== 'pick' && !path && !hunt && !pairs && !decorating
   const last = picks.at(-1)
@@ -462,24 +488,11 @@ function Round({
     return index === 0 ? 'wave' : 'idle'
   }
   return (
-    <div
-      className="sg-play"
-      data-kind={g.kind}
-      data-paused={paused}
-      data-world={topic}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' && event.repeat && !modal.current?.open) event.preventDefault()
-      }}
-    >
-      <div className="sg-menu">
-        <button onClick={() => pause(true)}>
-          <CirclePause />
-          Пауза
-        </button>
-        <div className="mm-lesson theatre-aac">
-          <Help {...voice} pause={() => pause(true)} />
-          <AAC {...voice} onOpen={() => flushSync(() => pause(true))} />
-        </div>
+    <div className="sg-play" data-kind={g.kind} data-paused={paused} data-world={topic}>
+      <GameMenu
+        {...{ prefs, system, readAloud, easy, still, simplify, freeze, close, paused, pause }}
+        film={count === 1}
+      >
         {!watching && g === film.game && (
           <button className="sg-replay" onClick={() => watch(true)}>
             <Film />
@@ -489,7 +502,7 @@ function Round({
         {!watching && count > 1 && (
           <GameSteps games={games} index={index} completed={completed} jump={jump} />
         )}
-      </div>
+      </GameMenu>
       {watching ? (
         <Cartoon
           world={topic}
@@ -708,6 +721,61 @@ function Round({
           </footer>
         </>
       )}
+    </div>
+  )
+}
+type MenuProps = Pick<
+  RoundProps,
+  'prefs' | 'system' | 'readAloud' | 'easy' | 'still' | 'simplify' | 'freeze' | 'close'
+> & {
+  paused: boolean
+  pause: (v: boolean) => void
+  film: boolean
+  children?: React.ReactNode
+}
+function GameMenu({
+  prefs,
+  system,
+  readAloud,
+  easy,
+  still,
+  simplify,
+  freeze,
+  close,
+  paused,
+  pause,
+  film,
+  children,
+}: MenuProps) {
+  const modal = useRef<HTMLDialogElement>(null)
+  const voice = { rate: prefs.rate, volume: prefs.volume, voice: prefs.voice }
+  useEffect(() => {
+    if (paused) modal.current?.showModal()
+    else modal.current?.close()
+  }, [paused])
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {
+        e.preventDefault()
+        pause(true)
+      }
+    }
+    document.addEventListener('keydown', key)
+    return () => document.removeEventListener('keydown', key)
+  }, [pause])
+  return (
+    <>
+      <div className="sg-menu">
+        <button onClick={() => pause(true)}>
+          <CirclePause />
+          Пауза
+        </button>
+        <div className="mm-lesson theatre-aac">
+          <Help {...voice} pause={() => pause(true)} />
+          <AAC {...voice} onOpen={() => flushSync(() => pause(true))} />
+        </div>
+        {children}
+      </div>
       <dialog ref={modal} className="sg-rest" aria-label="Пауза" onCancel={() => pause(false)}>
         <h2>Можно отдохнуть</h2>
         <p>Вернись к игре, когда захочешь.</p>
@@ -736,8 +804,8 @@ function Round({
           Продолжить
           <ArrowRight />
         </button>
-        <button onClick={close}>{count === 1 ? 'Мультики' : 'Все игры'}</button>
+        <button onClick={close}>{film ? 'Мультики' : 'Все игры'}</button>
       </dialog>
-    </div>
+    </>
   )
 }

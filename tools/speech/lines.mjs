@@ -26,6 +26,7 @@ import {
 } from '../../content/lessons/airWriting.ts'
 import { moveLine, packs as shortGames, storyRoutes } from '../../content/lessons/shortGames.ts'
 import { cartoons } from '../../content/lessons/cartoons.ts'
+import { duets, dialogue, secondVoice } from '../../content/lessons/duets.ts'
 
 const lines = new Map()
 function take(group, line, voice = 'dmitri') {
@@ -144,6 +145,15 @@ for (const { games } of [...Object.values(shortGames), ...Object.values(storyRou
 }
 for (const [world, film] of Object.entries(cartoons))
   for (const line of film.script) take('cartoons', line, world === 'transport' ? 'denis' : 'dmitri')
+for (const [world, { first, second }] of Object.entries(duets)) {
+  for (const a of Object.keys(first.replies))
+    for (const b of Object.keys(second.replies))
+      for (const { who, text, request } of dialogue(world, [a, b])) {
+        const voice = secondVoice(who) ? 'denis' : 'dmitri'
+        take('duets', text, voice)
+        if (request?.hint) take('duets', request.hint, voice)
+      }
+}
 const result = [...lines.values()]
 writeFileSync(process.argv[2], JSON.stringify(result, null, 2))
 console.log(

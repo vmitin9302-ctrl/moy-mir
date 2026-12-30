@@ -1,0 +1,250 @@
+.sg .sg-lobby .duet-tabs {
+  display: inline-flex;
+  font-size: 1.18em;
+  padding: 0.23em;
+  background: #e2ece4;
+  border-radius: 1.2em;
+  margin: 0.58em auto 0.28em;
+}
+.sg .duet-tabs button {
+  border-color: transparent;
+  line-height: 1.15;
+  background: none;
+}
+.sg .duet-tabs button[aria-pressed='true'] {
+  background: var(--green);
+  color: white;
+  box-shadow: 0 3px 0 #06414a;
+}
+.duet-invite,
+.duet-invite label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55em;
+  flex-wrap: wrap;
+}
+.duet-invite label {
+  min-height: 44px;
+  cursor: pointer;
+  color: var(--green);
+}
+.duet-invite input {
+  width: 1.38em;
+  height: 1.38em;
+  accent-color: var(--green);
+}
+.sg[data-duet='true'] .sg-cover {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.8% 0;
+  overflow: hidden;
+}
+.sg[data-duet='true'] .sg-cover img {
+  width: 54%;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+.sg[data-duet='true'] .sg-cover img + img {
+  margin-left: -9%;
+}
+.sg .duet-play {
+  padding-bottom: 0.3em;
+}
+.duet {
+  display: grid;
+  gap: 0.7em;
+  align-items: center;
+}
+.duet .film-screen {
+  aspect-ratio: 1080/460;
+  width: min(100%, 82em, max(490px, (100dvh - 23em) * 2.348));
+  margin: auto;
+}
+.duet-dialogue {
+  display: grid;
+  gap: 0.68em;
+  justify-items: center;
+}
+.sg .duet h1 {
+  font-size: clamp(22px, 2.1vw, 52px);
+  line-height: 1.21;
+}
+.duet h1 span {
+  display: inline-block;
+  background: #d8eeea;
+  color: #085c61;
+  padding: 0.2em 0.55em;
+  border-radius: 0.8em;
+  font-size: 0.74em;
+  vertical-align: 0.09em;
+  margin-right: 0.45em;
+}
+.duet:is([data-shot='1'], [data-shot='3'], [data-shot='5'], [data-shot='7']) h1 span {
+  background: #f2e2ff;
+  color: #67407a;
+}
+.duet-choices {
+  --pic: clamp(58px, 9.8dvh, 6.5em);
+  display: flex;
+  gap: 0.9em;
+  justify-content: center;
+  width: 100%;
+}
+.sg .duet-choices button {
+  position: relative;
+  flex: 0 1 11em;
+  box-shadow: 0 0.2em #c8dcd2;
+  padding: 0.35em 0.42em;
+  min-width: 0;
+}
+.sg .duet-choices button[data-hint='true'] {
+  border-color: #976116;
+  box-shadow: 0 0 0 3px #ffd679;
+  background: #fff4cc;
+}
+.sg .duet-choices button > .sg-hand {
+  position: absolute;
+  right: 0;
+  bottom: 18%;
+  width: clamp(26px, 28%, 54px);
+  height: auto;
+  pointer-events: none;
+}
+.sg .duet .film-actions button:first-child {
+  padding: 0.44em;
+}
+.sg[data-large='true'] .duet h1 {
+  font-size: clamp(25px, 2.5vw, 62px);
+}
+.sg[data-large='true'] .duet-choices {
+  font-size: 1.15em;
+}
+.sg[data-duet='true'] .sg-top:has(+ .duet-play) {
+  padding-block: 0.36em;
+}
+.sg[data-duet='true'] .sg-play .sg-menu {
+  padding-block: 0.38em;
+  min-height: 0;
+}
+@media (min-width: 901px) and (min-height: 541px) {
+  .sg[data-duet='true']:has(.duet-play) .sg-top {
+    padding-right: 42%;
+    padding-left: 3%;
+    gap: 0.4em;
+    flex-wrap: nowrap;
+  }
+  .sg[data-duet='true']:has(.duet-play) .sg-top strong {
+    margin: auto;
+  }
+  .sg[data-duet='true'] .sg-play .sg-menu {
+    position: absolute;
+    right: 3%;
+    top: 0;
+    font-size: 0.93em;
+  }
+  .duet {
+    padding-top: 0.52em;
+  }
+  .duet .film-screen {
+    width: min(100%, 82em, max(475px, (100dvh - 20.25em) * 2.348));
+  }
+}
+@media (max-width: 760px) {
+  .sg .sg-lobby .duet-tabs {
+    font-size: 1em;
+  }
+  .sg .duet-tabs button {
+    flex: 1;
+    padding: 0.35em 0.65em;
+  }
+  .duet-invite {
+    gap: 0.05em;
+  }
+  .sg[data-duet='true'] .sg-shelf {
+    margin-top: 0.55em;
+  }
+  .sg[data-duet='true'] .sg-top strong {
+    max-width: 52%;
+  }
+  .duet-choices {
+    gap: 0.43em;
+  }
+  .sg .duet-choices button {
+    padding: 0.32em 0.12em;
+    font-size: 0.94em;
+  }
+  .sg .duet .film-actions button {
+    padding: 0.3em 0.47em;
+    font-size: 0.92em;
+    gap: 0.25em;
+  }
+  .duet .film-actions {
+    gap: 0.4em;
+  }
+}
+@media (max-width: 435px), (max-height: 540px) {
+  .duet .film-actions button:not(:first-child) svg {
+    display: none;
+  }
+  .sg .duet h1 {
+    font-size: clamp(19px, 5.3vw, 23px);
+  }
+  .duet-choices {
+    --pic: clamp(46px, 8dvh, 74px);
+  }
+}
+@media (max-width: 365px) {
+  .sg .duet-choices button,
+  .sg .duet .film-actions button {
+    font-size: 0.83em;
+  }
+  .sg[data-duet='true']:has(.duet-play) .sg-top strong {
+    font-size: 1em;
+  }
+  .duet-dialogue {
+    gap: 0.55em;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .sg .sg-play .duet {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    min-height: calc(100dvh - 74px);
+    gap: 0.5em;
+  }
+  .sg .duet .film-screen {
+    grid-row: auto;
+    width: 100%;
+  }
+  .duet-dialogue {
+    gap: 0.52em;
+  }
+  .sg .duet h1 {
+    font-size: clamp(17px, 2.55vw, 23px);
+  }
+  .duet-choices {
+    --pic: clamp(36px, 12.5dvh, 64px);
+    gap: 0.36em;
+  }
+  .sg .duet-choices button {
+    font-size: 0.84em;
+    padding: 0.22em 0.12em;
+  }
+  .sg .duet .film-actions {
+    gap: 0.3em;
+  }
+  .sg .duet .film-actions button {
+    font-size: 0.83em;
+    min-width: 44px;
+    padding: 0.25em 0.37em;
+  }
+}
+@media (max-height: 540px) and (max-width: 640px) and (orientation: landscape) {
+  .sg .sg-play .duet {
+    grid-template-columns: minmax(0, 0.96fr) minmax(0, 1fr);
+  }
+  .sg .duet-choices button {
+    font-size: 0.77em;
+  }
+}

@@ -234,11 +234,13 @@ export default function Island({
                   'Игры по шагам · ' +
                   (length === 1
                     ? 'Мультик'
-                    : length === 8
-                      ? '8 заданий'
-                      : length === 4
-                        ? 'История'
-                        : '3 задания')
+                    : length === 2
+                      ? 'Помоги героям'
+                      : length === 8
+                        ? '8 заданий'
+                        : length === 4
+                          ? 'История'
+                          : '3 задания')
                 }
                 onClick={() => {
                   pick(null)

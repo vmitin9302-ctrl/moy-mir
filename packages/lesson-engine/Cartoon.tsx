@@ -12,28 +12,35 @@ import { useNarration } from './Narration'
 import type { Preferences } from './preferences'
 import './cartoon.css'
 
-type Props = {
+export type FilmControls = {
   world: WorldId
   prefs: Preferences
   still: boolean
   paused: boolean
   pause: (on: boolean) => void
   readAloud: (on: boolean) => void
-  handOver: () => void
 }
 
-export default function Cartoon({
-  world,
-  prefs,
-  still,
-  paused,
-  pause,
-  readAloud,
-  handOver,
-}: Props) {
-  const { script, moves } = cartoons[world]
-  const hero = packs[world].hero
-  const [shot, show] = useState(0)
+type Shot = {
+  shot: number
+  line: string
+  alternate: boolean
+  items: string[]
+  duration: number
+  turn?: number
+  paint: (
+    c: CanvasRenderingContext2D,
+    art: FilmArt,
+    seconds: number,
+    mouth?: ReturnType<typeof articulation>,
+  ) => void
+  after?: () => void
+}
+
+export function useFilm({ world, paused, still, prefs, pause }: FilmControls, clip: Shot) {
+  const { shot, items, line, alternate, duration, turn = 0 } = clip
+  const current = useRef(clip)
+  current.current = clip
   const [art, loaded] = useState<FilmArt | null>(null)
   const [failed, fallback] = useState(false)
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -41,15 +48,7 @@ export default function Cartoon({
   const elapsed = useRef(0)
   const ready = !!art || failed
   const manual = still || failed
-  const last = shot === script.length - 1
-  const line = script[shot]
-  const audio = useNarration(
-    line,
-    paused || !ready,
-    prefs,
-    hero === 'tosha' ? 'tractor' : undefined,
-    shot,
-  )
+  const audio = useNarration(line, paused || !ready, prefs, alternate ? 'tractor' : undefined, turn)
   const speech = useRef(audio)
   speech.current = audio
   const speed = Math.min(1, prefs.rate / 0.9)
@@ -62,7 +61,7 @@ export default function Cartoon({
       if (!canvas.current?.getContext('2d')) return fallback(true)
       try {
         await Promise.all(
-          ['background', ...filmToys[world]].map(async (key) => {
+          ['background', ...items].map(async (key) => {
             const image = new Image()
             image.src = key === 'background' ? worldPics[world] : toyPic(key)
             await image.decode()
@@ -83,12 +82,11 @@ export default function Cartoon({
       active = false
       document.removeEventListener('visibilitychange', hide)
     }
-  }, [world, pause])
+  }, [world, pause, items])
 
-  function advance(index: number) {
+  useEffect(() => {
     elapsed.current = 0
-    show(index)
-  }
+  }, [shot, turn])
   useEffect(() => {
     const c = canvas.current?.getContext('2d')
     if (!art || !c || failed) return
@@ -105,17 +103,10 @@ export default function Cartoon({
         if (!manual && !paused && !document.hidden)
           elapsed.current += Math.min(0.1, Math.max(0, now - previous) * 0.001) * speed
         previous = now
-        const t = manual ? shotSeconds * 0.95 : Math.min(shotSeconds, elapsed.current)
-        drawCartoon(c, world, art, shot, t, mouth)
-        if (
-          !paused &&
-          !manual &&
-          !document.hidden &&
-          t >= shotSeconds &&
-          !speech.current.speaking
-        ) {
-          if (last) handOver()
-          else advance(shot + 1)
+        const t = manual ? duration * 0.95 : Math.min(duration, elapsed.current)
+        current.current.paint(c, art, t, mouth)
+        if (!paused && !manual && !document.hidden && t >= duration && !speech.current.speaking) {
+          current.current.after?.()
           return
         }
       }
@@ -123,7 +114,27 @@ export default function Cartoon({
     }
     paint(previous)
     return () => cancelAnimationFrame(frame)
-  }, [art, failed, world, shot, manual, paused, speed, last, handOver])
+  }, [art, failed, world, shot, manual, paused, speed, turn, duration, prefs.narrate, line])
+
+  return { audio, manual, failed, ready, canvas, caption }
+}
+
+export default function Cartoon(props: FilmControls & { handOver: () => void }) {
+  const { world, prefs, readAloud, handOver } = props
+  const { script, moves } = cartoons[world]
+  const hero = packs[world].hero
+  const [shot, advance] = useState(0)
+  const last = shot === script.length - 1
+  const line = script[shot]
+  const { audio, manual, failed, ready, canvas, caption } = useFilm(props, {
+    shot,
+    line,
+    alternate: hero === 'tosha',
+    duration: shotSeconds,
+    items: filmToys[world],
+    paint: (c, art, t, mouth) => drawCartoon(c, world, art, shot, t, mouth),
+    after: last ? handOver : () => advance(shot + 1),
+  })
 
   return (
     <section
